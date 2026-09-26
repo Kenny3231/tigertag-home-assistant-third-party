@@ -1,0 +1,244 @@
+"""Tests d'intégration HA : setup, migration, config flow, services, API mobile."""
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.tigertag.api import TigerTagApiClientAuthenticationError
+from custom_components.tigertag.const import (
+    CONF_EMAIL,
+    CONF_FIREBASE_UID,
+    CONF_PASSWORD,
+    CONF_REFRESH_TOKEN,
+    DOMAIN,
+)
+
+from .conftest import FIREBASE_UID, RACK_ID
+
+RED, RED_TWIN, WHITE = "1D01FDF60D1080", "1DFCFBF60D1080", "04AABBCCDDEE11"
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+# ── Setup & entités ──────────────────────────────────────────────────────────
+
+async def test_setup_creates_entities(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+
+    red = hass.states.get(f"sensor.tigertag_{RED.lower()}")
+    assert red is not None
+    assert float(red.state) == 0                    # bobine vide ≠ capacité
+    assert red.attributes["brand"] == "Rosa3D"
+    assert red.attributes["low_stock"] is True
+    assert red.attributes["rack_level"] == 0
+
+    white = hass.states.get(f"sensor.tigertag_{WHITE.lower()}")
+    assert "link_tds" not in white.attributes      # javascript: filtré
+    assert white.attributes["tier"] == "TigerTag+"
+
+    stats = hass.states.get("sensor.tigertag_statistiques")
+    assert int(stats.state) == 2                    # twins dédupliqués
+    assert stats.attributes["low_stock_threshold"] == 250
+
+
+async def test_auth_failure_starts_reauth(hass: HomeAssistant, mock_api, config_entry) -> None:
+    mock_api["inventory"].side_effect = TigerTagApiClientAuthenticationError("expired")
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    flows = hass.config_entries.flow.async_progress()
+    assert any(f["context"]["source"] == "reauth" for f in flows)
+
+
+# ── Migration : le mot de passe disparaît ────────────────────────────────────
+
+async def test_migration_v2_removes_password(hass: HomeAssistant, mock_api) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=2, unique_id=FIREBASE_UID,
+        data={"email": "u@x.io", "password": "S3cret!", "firebase_uid": FIREBASE_UID,
+              "_refresh_token": "old-refresh", "_auth_mode": "password"},
+    )
+    await _setup(hass, entry)
+    assert entry.version == 3
+    assert CONF_PASSWORD not in entry.data
+    assert "S3cret!" not in str(entry.data)
+    assert entry.data[CONF_REFRESH_TOKEN] == "old-refresh"
+
+
+# ── Config flow ──────────────────────────────────────────────────────────────
+
+async def test_config_flow_password_not_stored(hass: HomeAssistant, mock_api) -> None:
+    async def _auth(self, email: str, password: str) -> None:
+        self._firebase_uid, self._refresh_token, self._id_token = FIREBASE_UID, "new-refresh", "id"
+
+    with patch("custom_components.tigertag.api.TigerTagApiClient.authenticate", autospec=True, side_effect=_auth):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"auth_mode": "password"})
+        assert result["step_id"] == "password"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_EMAIL: "u@x.io", CONF_PASSWORD: "S3cret!"},
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_REFRESH_TOKEN] == "new-refresh"
+    assert CONF_PASSWORD not in result["data"]
+    assert result["data"][CONF_FIREBASE_UID] == FIREBASE_UID
+
+
+async def test_config_flow_bad_password(hass: HomeAssistant, mock_api) -> None:
+    with patch("custom_components.tigertag.api.TigerTagApiClient.authenticate",
+               side_effect=TigerTagApiClientAuthenticationError("INVALID_LOGIN_CREDENTIALS")):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"auth_mode": "password"})
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_EMAIL: "u@x.io", CONF_PASSWORD: "bad"},
+        )
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_options_flow(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"scan_interval": 15, "low_stock_threshold": 100},
+    )
+    await hass.async_block_till_done()
+    assert config_entry.options == {"scan_interval": 15, "low_stock_threshold": 100}
+    assert hass.states.get("sensor.tigertag_statistiques").attributes["low_stock_threshold"] == 100
+
+
+# ── Services ─────────────────────────────────────────────────────────────────
+
+async def test_weight_service_updates_twin_atomically(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    await hass.services.async_call(DOMAIN, "update_spool_weight", {"uid": RED.lower(), "weight": 640}, blocking=True)
+    doc_ids = mock_api["set_weight"].call_args.args[0]
+    assert sorted(doc_ids) == sorted([RED, RED_TWIN])
+    assert mock_api["set_weight"].call_args.args[1] == 640
+    await hass.async_block_till_done()
+    assert float(hass.states.get(f"sensor.tigertag_{RED.lower()}").state) == 640
+
+
+async def test_services_reject_unknown_or_malicious_uid(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    for uid in ("../racks/x", "FFFF0000"):
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(DOMAIN, "update_spool_weight", {"uid": uid, "weight": 1}, blocking=True)
+    mock_api["set_weight"].assert_not_called()
+
+
+async def test_rack_frees_occupant_and_refuses_locked_slot(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    # WHITE prend le slot A1 occupé par RED (+ twin) → un seul commit
+    await hass.services.async_call(DOMAIN, "set_spool_rack",
+                                   {"uid": WHITE, "rack_id": RACK_ID, "level": 0, "position": 0}, blocking=True)
+    assignments = mock_api["set_rack_assignments"].call_args.args[0]
+    assert (RED, None, None, None) in assignments and (RED_TWIN, None, None, None) in assignments
+    assert (WHITE, RACK_ID, 0, 0) in assignments
+
+    with pytest.raises(ServiceValidationError):   # slot C4 verrouillé
+        await hass.services.async_call(DOMAIN, "set_spool_rack",
+                                       {"uid": WHITE, "rack_id": RACK_ID, "level": 2, "position": 3}, blocking=True)
+    with pytest.raises(ServiceValidationError):   # hors du rack
+        await hass.services.async_call(DOMAIN, "set_spool_rack",
+                                       {"uid": WHITE, "rack_id": RACK_ID, "level": 9, "position": 0}, blocking=True)
+
+
+# ── API mobile ───────────────────────────────────────────────────────────────
+
+async def _pair(hass: HomeAssistant, hass_ws_client, client) -> tuple[str, dict[str, Any]]:
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "tigertag/mobile/pair_start", "name": "Pixel"})
+    msg = await ws.receive_json()
+    assert msg["success"], msg
+    code = msg["result"]["code"]
+    resp = await client.post("/api/tigertag/mobile/pair", json={"code": code, "device_name": "Pixel"})
+    assert resp.status == 200
+    body = await resp.json()
+    # Le code est à usage unique
+    again = await client.post("/api/tigertag/mobile/pair", json={"code": code})
+    assert again.status == 403
+    return body["token"], body
+
+
+async def test_mobile_pairing_and_scoped_access(
+    hass: HomeAssistant, mock_api, config_entry, hass_ws_client, hass_client_no_auth,
+) -> None:
+    await _setup(hass, config_entry)
+    assert await async_setup_component(hass, "api", {})
+    client = await hass_client_no_auth()
+    token, body = await _pair(hass, hass_ws_client, client)
+    assert token.startswith("ttm1.")
+    auth = {"Authorization": f"Bearer {token}"}
+
+    # Sans jeton / mauvais jeton → 401
+    assert (await client.get("/api/tigertag/mobile/inventory")).status == 401
+    bad = token[:-4] + "AAAA"
+    assert (await client.get("/api/tigertag/mobile/inventory", headers={"Authorization": f"Bearer {bad}"})).status == 401
+
+    # Le jeton d'appareil n'ouvre PAS l'API Home Assistant
+    assert (await client.get("/api/states", headers=auth)).status == 401
+
+    inv = await (await client.get("/api/tigertag/mobile/inventory", headers=auth)).json()
+    assert len(inv["spools"]) == 2
+
+    events = []
+    hass.bus.async_listen("tigertag_nfc_scan", events.append)
+    scan = await client.post("/api/tigertag/mobile/scan", headers=auth,
+                             json={"uid": RED.lower(), "chip": {"id_brand": 19961, "id_material": 38219}})
+    data = await scan.json()
+    await hass.async_block_till_done()
+    assert data["found"] and data["spool"]["weight"] == 0
+    assert data["chip_labels"]["brand"] == "Rosa3D"
+    assert events and events[0].data["uid"] == RED
+
+    w = await client.post("/api/tigertag/mobile/weight", headers=auth, json={"uid": WHITE, "weight": 512})
+    assert w.status == 200
+    assert mock_api["set_weight"].call_args.args == ([WHITE], 512)
+
+    bad_uid = await client.post("/api/tigertag/mobile/weight", headers=auth, json={"uid": "../x/y", "weight": 1})
+    assert bad_uid.status == 400
+
+
+async def test_mobile_revocation_and_bruteforce(
+    hass: HomeAssistant, mock_api, config_entry, hass_ws_client, hass_client_no_auth,
+) -> None:
+    await _setup(hass, config_entry)
+    client = await hass_client_no_auth()
+    token, body = await _pair(hass, hass_ws_client, client)
+    auth = {"Authorization": f"Bearer {token}"}
+    assert (await client.get("/api/tigertag/mobile/device", headers=auth)).status == 200
+
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 2, "type": "tigertag/mobile/revoke", "device_id": body["device_id"]})
+    assert (await ws.receive_json())["result"]["revoked"] is True
+    assert (await client.get("/api/tigertag/mobile/device", headers=auth)).status == 401
+
+    # Anti-bruteforce : après 10 échecs, 429 même avec un jeton plausible
+    for _ in range(10):
+        await client.get("/api/tigertag/mobile/device", headers={"Authorization": "Bearer ttm1.x.y"})
+    assert (await client.get("/api/tigertag/mobile/device", headers=auth)).status == 429
+
+
+async def test_pairing_requires_admin(hass: HomeAssistant, mock_api, config_entry, hass_ws_client, hass_read_only_access_token) -> None:
+    await _setup(hass, config_entry)
+    ws = await hass_ws_client(hass, hass_read_only_access_token)
+    await ws.send_json({"id": 1, "type": "tigertag/mobile/pair_start"})
+    msg = await ws.receive_json()
+    assert not msg["success"]
+    assert msg["error"]["code"] == "unauthorized"

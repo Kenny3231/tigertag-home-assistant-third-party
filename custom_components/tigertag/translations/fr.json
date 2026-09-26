@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "user": {
-        "title": "TigerTag — Authentification",
-        "description": "Choisissez votre mode de connexion Firebase.",
+        "title": "TigerTag — Connexion",
+        "description": "Choisissez comment connecter votre compte TigerTag. Votre mot de passe sert uniquement à obtenir un jeton de session : il n'est jamais enregistré.",
         "data": {
           "auth_mode": "Mode d'authentification"
         }
       },
       "password": {
-        "title": "TigerTag — Email / Mot de passe",
+        "title": "TigerTag — E-mail / mot de passe",
         "description": "Saisissez vos identifiants TigerTag.",
         "data": {
           "email": "Adresse e-mail",
@@ -18,38 +18,59 @@
       },
       "token": {
         "title": "TigerTag — Token",
-        "description": "Collez le refresh token Firebase de l'application [TigerTag-Token 1.0.0.exe](https://github.com/Kenny3231/TigerTag) sur le github.",
+        "description": "Collez le refresh token obtenu avec l'utilitaire TigerTag-Token.",
         "data": {
-          "refresh_token": "Token",
-          "email": "Adresse e-mail (optionnel)"
+          "email": "Adresse e-mail (optionnel)",
+          "refresh_token": "Refresh token"
         },
         "data_description": {
-          "email": "Laissez vide pour utiliser l'identifiant Firebase comme nom."
+          "email": "Uniquement pour nommer l'entrée."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Reconnexion",
+        "description": "La session de {account} a expiré. Saisissez votre mot de passe OU un nouveau refresh token.",
+        "data": {
+          "email": "Adresse e-mail",
+          "password": "Mot de passe",
+          "refresh_token": "Refresh token"
         }
       }
     },
     "error": {
-      "invalid_auth": "Email ou mot de passe invalide.",
-      "invalid_token": "Token invalide ou expiré — obtenez-en un nouveau depuis l'application.",
-      "cannot_connect": "Impossible de se connecter à Firebase. Vérifiez votre connexion.",
-      "unknown": "Erreur inconnue. Consultez les journaux Home Assistant."
+      "invalid_auth": "E-mail ou mot de passe invalide.",
+      "invalid_token": "Token invalide ou expiré.",
+      "cannot_connect": "Impossible de joindre TigerTag / Firebase.",
+      "unknown": "Erreur inattendue — consultez les journaux.",
+      "missing_credentials": "Renseignez le mot de passe ou un refresh token."
     },
     "abort": {
-      "already_configured": "Ce compte TigerTag est déjà configuré."
+      "already_configured": "Ce compte TigerTag est déjà configuré.",
+      "reauth_successful": "Reconnexion réussie.",
+      "wrong_account": "Ces identifiants appartiennent à un autre compte TigerTag.",
+      "unique_id_mismatch": "Ces identifiants appartiennent à un autre compte TigerTag."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Options TigerTag",
-        "description": "Aucune option disponible pour l'instant."
+        "description": "Réglages du rafraîchissement et des alertes.",
+        "data": {
+          "scan_interval": "Intervalle de rafraîchissement",
+          "low_stock_threshold": "Seuil de stock faible"
+        },
+        "data_description": {
+          "scan_interval": "Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore).",
+          "low_stock_threshold": "Une bobine sous ce poids net est signalée en stock faible."
+        }
       }
     }
   },
   "selector": {
     "auth_mode": {
       "options": {
-        "password": "Email / Mot de passe",
+        "password": "E-mail / mot de passe",
         "token": "Token"
       }
     }

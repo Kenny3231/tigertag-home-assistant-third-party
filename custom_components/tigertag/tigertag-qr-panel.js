@@ -1,226 +1,232 @@
 /**
- * TigerTag QR Panel
- * Panel Lovelace pour générer un QR code de configuration
- * à scanner depuis l'app Android TigerTag NFC.
+ * TigerTag — panneau « Appareils mobiles » (v2)
  *
- * Ajouter dans configuration.yaml :
+ * Appaire l'app Android TigerTag NFC sans jamais exposer de token Home Assistant :
+ * HA génère un code à usage unique (10 min) affiché en QR ; l'app l'échange
+ * contre un jeton d'appareil limité à l'API TigerTag et révocable ici.
+ *
+ * configuration.yaml :
  *   panel_custom:
  *     - name: tigertag-qr-panel
- *       sidebar_title: TigerTag QR
- *       sidebar_icon: mdi:qrcode
+ *       sidebar_title: TigerTag NFC
+ *       sidebar_icon: mdi:cellphone-nfc
  *       url_path: tigertag-qr
  *       module_url: /local/tigertag-qr-panel.js
+ *       require_admin: true
  */
+const PANEL_CSS = `
+:host {
+  display: block; min-height: 100%;
+  background: var(--primary-background-color);
+  --tt-green: #1D9E75; --tt-red: #E24B4A;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  font-family: var(--primary-font-family, system-ui, sans-serif);
+  color: var(--primary-text-color);
+}
+* { box-sizing: border-box; }
+.page { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+.hero { display: flex; gap: 16px; align-items: center; margin-bottom: 24px; animation: rise .5s var(--ease-out) both; }
+.hero-ico {
+  width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; flex-shrink: 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tt-green) 30%, transparent), color-mix(in srgb, var(--tt-green) 8%, transparent));
+  color: var(--tt-green);
+}
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
+.sub { font-size: 13px; line-height: 1.55; color: var(--secondary-text-color); margin: 0; }
+.card {
+  background: var(--card-background-color); border-radius: 18px; padding: 20px;
+  box-shadow: var(--ha-card-box-shadow, 0 2px 10px rgba(0,0,0,.08)); margin-bottom: 16px;
+  animation: rise .5s var(--ease-out) both;
+}
+.card:nth-of-type(2) { animation-delay: 60ms; }
+.card:nth-of-type(3) { animation-delay: 120ms; }
+.label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--secondary-text-color); margin-bottom: 12px; }
+.row { display: flex; gap: 10px; }
+input {
+  flex: 1; height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14px;
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--primary-text-color); outline: none; transition: border-color .15s, box-shadow .2s;
+}
+input:focus { border-color: var(--tt-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tt-green) 25%, transparent); }
+button.primary {
+  height: 44px; padding: 0 18px; border-radius: 12px; border: none; cursor: pointer;
+  background: var(--tt-green); color: #fff; font-size: 14px; font-weight: 600;
+  transition: transform .12s, opacity .15s, box-shadow .2s;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--tt-green) 80%, transparent);
+}
+button.primary:hover { opacity: .92; }
+button.primary:active { transform: scale(.96); }
+button.primary:disabled { opacity: .5; cursor: wait; }
+button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--tt-green) 35%, transparent); }
+.note { font-size: 12px; line-height: 1.6; color: var(--secondary-text-color); margin: 12px 0 0; }
+.warn { font-size: 12px; line-height: 1.5; color: #c2410c; background: rgba(249,115,22,.1); border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+.result { display: flex; flex-direction: column; align-items: center; gap: 14px; animation: pop .45s var(--ease-out) both; }
+.qr { width: min(300px, 78vw); background: #fff; padding: 16px; border-radius: 16px; box-shadow: 0 18px 40px -20px rgba(0,0,0,.45); transition: filter .4s, opacity .4s; }
+.qr svg { display: block; width: 100%; height: auto; }
+.qr.expired { filter: blur(6px) grayscale(1); opacity: .4; }
+.timer { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
+ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; align-self: stretch; }
+.dev { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); animation: rise .35s var(--ease-out) both; transition: opacity .25s, transform .25s; }
+.dev:last-child { border-bottom: none; }
+.dev.leave { opacity: 0; transform: translateX(20px); }
+.dev-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--tt-green) 14%, transparent); color: var(--tt-green); flex-shrink: 0; }
+.dev-txt { flex: 1; min-width: 0; }
+.dev-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-meta { font-size: 12px; color: var(--secondary-text-color); }
+.revoke { height: 34px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--divider-color); background: transparent; color: var(--secondary-text-color); cursor: pointer; font-size: 12px; transition: all .15s; }
+.revoke:hover, .revoke.confirm { border-color: var(--tt-red); color: var(--tt-red); }
+.revoke.confirm { background: color-mix(in srgb, var(--tt-red) 10%, transparent); }
+.empty { font-size: 13px; color: var(--secondary-text-color); }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes pop  { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+`;
 
-// QR code library chargée dynamiquement
-const QR_LIB = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+const PHONE_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18" stroke-linecap="round"/></svg>`;
 
 class TigerTagQrPanel extends HTMLElement {
-  connectedCallback() {
-    this._hass = null;
-    this._rendered = false;
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._timer = null;
   }
 
   set hass(hass) {
+    const first = !this._hass;
     this._hass = hass;
-    if (!this._rendered) { this._render(); this._rendered = true; }
+    if (first) this._render();
   }
 
-  async _render() {
-    this.innerHTML = `
-      <style>
-        :host { display:block; }
-        .qr-page {
-          max-width: 480px; margin: 40px auto; padding: 0 20px;
-          font-family: var(--primary-font-family, sans-serif);
-        }
-        h2 { font-size:20px; font-weight:600; margin-bottom:6px; color:var(--primary-text-color); }
-        .sub { font-size:13px; color:var(--secondary-text-color); margin-bottom:24px; line-height:1.6; }
-        .card {
-          background:var(--card-background-color); border-radius:14px;
-          padding:24px; box-shadow:var(--ha-card-box-shadow, 0 2px 8px rgba(0,0,0,.15));
-          margin-bottom:16px;
-        }
-        .card-title { font-size:13px; font-weight:600; color:var(--secondary-text-color);
-          text-transform:uppercase; letter-spacing:.07em; margin-bottom:14px; }
+  disconnectedCallback() { clearInterval(this._timer); }
 
-        /* Token input */
-        .field { margin-bottom:12px; }
-        .field label { display:block; font-size:11px; font-weight:600;
-          color:var(--secondary-text-color); margin-bottom:5px;
-          text-transform:uppercase; letter-spacing:.07em; }
-        .field input {
-          width:100%; padding:9px 12px; border-radius:8px;
-          border:1px solid var(--divider-color);
-          background:var(--secondary-background-color);
-          color:var(--primary-text-color); font-size:13px; outline:none;
-          font-family:monospace;
-        }
-        .field input:focus { border-color:#1D9E75; }
-
-        /* URLs affichées */
-        .url-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-        .url-badge { font-size:10px; padding:2px 7px; border-radius:10px; font-weight:600;
-          white-space:nowrap; }
-        .url-badge-local  { background:rgba(29,158,117,.12); color:#1D9E75; }
-        .url-badge-remote { background:rgba(24,95,165,.12);  color:#185FA5; }
-        .url-val { font-size:12px; color:var(--primary-text-color); font-family:monospace;
-          word-break:break-all; }
-        .url-missing { font-size:12px; color:var(--secondary-text-color); font-style:italic; }
-
-        /* Bouton */
-        .btn-gen {
-          width:100%; padding:12px; margin-top:14px;
-          background:#1D9E75; color:#fff; border:none; border-radius:10px;
-          font-size:14px; font-weight:600; cursor:pointer; transition:opacity .15s;
-        }
-        .btn-gen:hover  { opacity:.88; }
-        .btn-gen:disabled { opacity:.45; cursor:not-allowed; }
-
-        /* QR */
-        .qr-wrap {
-          display:flex; flex-direction:column; align-items:center;
-          gap:14px; padding-top:8px;
-        }
-        #qr-container { background:#fff; padding:14px; border-radius:10px; display:inline-block; }
-        #qr-container canvas, #qr-container img { display:block; }
-
-        .qr-instructions {
-          background:rgba(29,158,117,.07); border:1px solid rgba(29,158,117,.2);
-          border-radius:10px; padding:14px 16px; font-size:12px; line-height:1.7;
-          color:var(--primary-text-color); width:100%;
-        }
-        .qr-instructions strong { color:#1D9E75; }
-        .qr-instructions ol { padding-left:18px; margin-top:6px; }
-
-        .warn { background:rgba(249,115,22,.08); border:1px solid rgba(249,115,22,.25);
-          border-radius:8px; padding:10px 13px; font-size:12px; color:#f97316;
-          margin-top:10px; }
-      </style>
-
-      <div class="qr-page">
-        <h2>📱 TigerTag NFC — Config QR</h2>
-        <p class="sub">
-          Génère un QR code à scanner depuis l'app Android TigerTag NFC
-          pour configurer l'accès à Home Assistant en quelques secondes.
-        </p>
-
+  _render() {
+    const admin = !!this._hass?.user?.is_admin;
+    this.shadowRoot.innerHTML = `
+      <style>${PANEL_CSS}</style>
+      <div class="page">
+        <div class="hero">
+          <div class="hero-ico"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 9.5a3.5 3.5 0 0 1 5 0M8 7.5a6 6 0 0 1 8 0" stroke-linecap="round"/></svg></div>
+          <div>
+            <h1>TigerTag NFC</h1>
+            <p class="sub">Appaire ton téléphone Android pour scanner les bobines et mettre à jour leur poids. Aucun token Home Assistant ne quitte ce serveur.</p>
+          </div>
+        </div>
+        ${admin ? `
         <div class="card">
-          <div class="card-title">URLs Home Assistant</div>
-          <div id="urls-display"></div>
+          <div class="label">Nouvel appareil</div>
+          <div class="row">
+            <input id="name" maxlength="48" placeholder="Nom du téléphone" autocomplete="off"/>
+            <button class="primary" id="gen">Générer le QR</button>
+          </div>
+          <p class="note">Le QR contient un code <strong>à usage unique valable 10 minutes</strong>. Le téléphone reçoit un accès limité à TigerTag (inventaire, scan, poids), révocable à tout moment.</p>
+          <div class="warn" id="warn" hidden></div>
+          <div id="result"></div>
         </div>
-
         <div class="card">
-          <div class="card-title">Token d'accès</div>
-          <div class="field">
-            <label>Long-Lived Access Token</label>
-            <input type="password" id="token-input" placeholder="Colle ton token ici…"/>
-          </div>
-          <div class="warn">
-            ⚠️ Ce token donne accès à ton HA. Ne partage jamais ce QR code publiquement.
-          </div>
-          <button class="btn-gen" id="btn-gen" disabled>Générer le QR code</button>
-        </div>
-
-        <div class="card" id="qr-card" style="display:none">
-          <div class="card-title">QR Code à scanner</div>
-          <div class="qr-wrap">
-            <div id="qr-container"></div>
-            <div class="qr-instructions">
-              <strong>Comment utiliser :</strong>
-              <ol>
-                <li>Ouvre l'app <strong>TigerTag NFC</strong> sur ton téléphone Android</li>
-                <li>Appuie sur <strong>⚙ Configurer Home Assistant</strong></li>
-                <li>Appuie sur <strong>Scanner QR</strong></li>
-                <li>Pointe la caméra vers ce QR code</li>
-                <li>La config est importée automatiquement ✓</li>
-              </ol>
-            </div>
-          </div>
-        </div>
+          <div class="label">Appareils appairés</div>
+          <div id="devices"><div class="empty">Chargement…</div></div>
+        </div>` : `
+        <div class="card"><p class="note">Seul un administrateur Home Assistant peut appairer un téléphone.</p></div>`}
       </div>`;
+    if (!admin) return;
+    const btn = this.shadowRoot.getElementById("gen");
+    const name = this.shadowRoot.getElementById("name");
+    btn.addEventListener("click", () => this._generate(name.value.trim(), btn));
+    name.addEventListener("keydown", e => { if (e.key === "Enter") btn.click(); });
+    this._loadDevices();
+  }
 
-    // Récupérer les URLs depuis /api/config
-    let internalUrl = '', externalUrl = '';
+  async _generate(name, btn) {
+    btn.disabled = true;
     try {
-      const r = await this._hass.connection.sendMessagePromise({ type: 'get_config' });
-      internalUrl = (r.internal_url || '').replace(/\/$/, '');
-      externalUrl = (r.external_url || '').replace(/\/$/, '');
-    } catch (_) {
-      // Fallback : essayer /api/config via REST
-      try {
-        const r2 = await fetch('/api/config', { headers: { Authorization: `Bearer ${this._hass.auth.data.access_token}` } });
-        if (r2.ok) {
-          const d = await r2.json();
-          internalUrl = (d.internal_url || '').replace(/\/$/, '');
-          externalUrl = (d.external_url || '').replace(/\/$/, '');
+      const r = await this._hass.callWS({ type: "tigertag/mobile/pair_start", name });
+      const issues = [];
+      if (!r.local && !r.remote) issues.push("Aucune URL Home Assistant n'est définie (Paramètres → Système → Réseau).");
+      if (r.remote && !r.remote.startsWith("https://")) issues.push("L'URL distante n'est pas en HTTPS : l'app l'ignorera hors du réseau local.");
+      const warn = this.shadowRoot.getElementById("warn");
+      warn.textContent = issues.join(" ");
+      warn.hidden = !issues.length;
+
+      const { default: qrcode } = await import("/tigertag_static/qrcode.mjs");
+      const qr = qrcode(0, "M");
+      qr.addData(JSON.stringify({ v: 2, t: "tigertag-pair", code: r.code, local: r.local, remote: r.remote, home: r.home }));
+      qr.make();
+
+      const result = this.shadowRoot.getElementById("result");
+      result.innerHTML = `
+        <div class="result" style="margin-top:18px">
+          <div class="qr" id="qr" role="img" aria-label="QR code d'appairage">${qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true })}</div>
+          <div class="timer" id="timer"></div>
+          <ol>
+            <li>Ouvre <strong>TigerTag NFC</strong> sur le téléphone</li>
+            <li>Touche <strong>Scanner le QR d'appairage</strong></li>
+            <li>Vise ce code — le téléphone apparaît ci-dessous</li>
+          </ol>
+        </div>`;
+      const timer = this.shadowRoot.getElementById("timer");
+      const box = this.shadowRoot.getElementById("qr");
+      clearInterval(this._timer);
+      const tick = () => {
+        const left = Math.max(0, r.expires - Math.floor(Date.now() / 1000));
+        if (!left) {
+          clearInterval(this._timer);
+          box.classList.add("expired");
+          timer.textContent = "Code expiré — génère un nouveau QR";
+          return;
         }
-      } catch (_) {}
+        timer.textContent = `Expire dans ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+        if (left % 5 === 0) this._loadDevices();
+      };
+      tick();
+      this._timer = setInterval(tick, 1000);
+    } catch (e) {
+      const warn = this.shadowRoot.getElementById("warn");
+      warn.textContent = `Erreur : ${e?.message || e}`;
+      warn.hidden = false;
+    } finally {
+      btn.disabled = false;
     }
-
-    // Afficher les URLs
-    const urlsDiv = this.querySelector('#urls-display');
-    urlsDiv.innerHTML = `
-      <div class="url-row">
-        <span class="url-badge url-badge-local">Local</span>
-        ${internalUrl
-          ? `<span class="url-val">${internalUrl}</span>`
-          : `<span class="url-missing">Non définie dans HA (Paramètres → Système → Réseau)</span>`}
-      </div>
-      <div class="url-row">
-        <span class="url-badge url-badge-remote">Distant</span>
-        ${externalUrl
-          ? `<span class="url-val">${externalUrl}</span>`
-          : `<span class="url-missing">Non définie dans HA (Paramètres → Système → Réseau)</span>`}
-      </div>`;
-
-    // Activer le bouton dès qu'il y a un token
-    const tokenInput = this.querySelector('#token-input');
-    const btnGen = this.querySelector('#btn-gen');
-    tokenInput.addEventListener('input', () => {
-      btnGen.disabled = !tokenInput.value.trim();
-    });
-
-    btnGen.addEventListener('click', () => this._generateQr(tokenInput.value.trim(), internalUrl, externalUrl));
   }
 
-  async _generateQr(token, urlLocal, urlRemote) {
-    if (!token) return;
-    const qrCard = this.querySelector('#qr-card');
-    const qrContainer = this.querySelector('#qr-container');
-    qrContainer.innerHTML = '';
-    qrCard.style.display = '';
-
-    // Payload JSON : format attendu par l'app Android
-    const payload = JSON.stringify({
-      token,
-      url_local:  urlLocal  || '',
-      url_remote: urlRemote || '',
-    });
-
-    // Charger la lib QR dynamiquement
-    if (!window.QRCode) {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = QR_LIB; s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
+  async _loadDevices() {
+    const host = this.shadowRoot.getElementById("devices");
+    if (!host) return;
+    let devices;
+    try {
+      devices = (await this._hass.callWS({ type: "tigertag/mobile/devices" })).devices || [];
+    } catch (e) {
+      host.innerHTML = `<div class="empty">Liste indisponible</div>`;
+      return;
     }
-
-    new window.QRCode(qrContainer, {
-      text: payload,
-      width:  240,
-      height: 240,
-      colorDark:  '#000000',
-      colorLight: '#ffffff',
-      correctLevel: window.QRCode.CorrectLevel.M,
-    });
-
-    qrCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const sig = JSON.stringify(devices);
+    if (host.dataset.sig === sig) return;
+    host.dataset.sig = sig;
+    if (!devices.length) { host.innerHTML = `<div class="empty">Aucun téléphone appairé</div>`; return; }
+    host.replaceChildren(...devices.map(d => {
+      const row = document.createElement("div");
+      row.className = "dev";
+      row.innerHTML = `<div class="dev-ico">${PHONE_SVG}</div>
+        <div class="dev-txt"><div class="dev-name"></div><div class="dev-meta"></div></div>
+        <button class="revoke" type="button">Révoquer</button>`;
+      row.querySelector(".dev-name").textContent = d.name || "Téléphone";
+      row.querySelector(".dev-meta").textContent = d.last_seen
+        ? `Vu le ${new Date(d.last_seen).toLocaleString()}` : "Jamais connecté";
+      const btn = row.querySelector(".revoke");
+      btn.addEventListener("click", async () => {
+        if (!btn.classList.contains("confirm")) {
+          btn.classList.add("confirm");
+          btn.textContent = "Confirmer ?";
+          setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "Révoquer"; }, 3500);
+          return;
+        }
+        btn.disabled = true;
+        await this._hass.callWS({ type: "tigertag/mobile/revoke", device_id: d.id });
+        row.classList.add("leave");
+        setTimeout(() => { host.dataset.sig = ""; this._loadDevices(); }, 260);
+      });
+      return row;
+    }));
   }
 }
 
-customElements.define('tigertag-qr-panel', TigerTagQrPanel);
-console.info('%c TigerTag QR Panel %c v1.0 ',
-  'background:#1D9E75;color:#fff;font-weight:500;padding:2px 6px;border-radius:3px 0 0 3px',
-  'background:#eee;color:#333;padding:2px 6px;border-radius:0 3px 3px 0');
+customElements.define("tigertag-qr-panel", TigerTagQrPanel);

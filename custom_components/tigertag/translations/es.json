@@ -2,55 +2,76 @@
   "config": {
     "step": {
       "user": {
-        "title": "TigerTag — Autenticación",
-        "description": "Elija su método de autenticación de Firebase.",
+        "title": "TigerTag — Inicio de sesión",
+        "description": "Elija cómo conectar su cuenta TigerTag. La contraseña solo se usa para obtener un token de sesión y nunca se guarda.",
         "data": {
           "auth_mode": "Modo de autenticación"
         }
       },
       "password": {
-        "title": "TigerTag — Correo / Contraseña",
-        "description": "Introduzca sus credenciales de TigerTag.",
+        "title": "TigerTag — Correo / contraseña",
+        "description": "Introduzca sus credenciales TigerTag.",
         "data": {
           "email": "Correo electrónico",
           "password": "Contraseña"
         }
       },
       "token": {
-        "title": "TigerTag — Token de Firebase",
-        "description": "Pegue el token de la aplicación [TigerTag-Token 1.0.0.exe](https://github.com/Kenny3231/TigerTag) en GitHub.",
+        "title": "TigerTag — Token",
+        "description": "Pegue el refresh token obtenido con la utilidad TigerTag-Token.",
         "data": {
           "email": "Correo electrónico (opcional)",
-          "refresh_token": "Token"
+          "refresh_token": "Refresh token"
         },
         "data_description": {
-          "email": "Déjelo vacío para usar el UID de Firebase como nombre."
+          "email": "Solo para nombrar la entrada."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Reconexión",
+        "description": "La sesión de {account} ha caducado. Introduzca su contraseña O un nuevo refresh token.",
+        "data": {
+          "email": "Correo electrónico",
+          "password": "Contraseña",
+          "refresh_token": "Refresh token"
         }
       }
     },
     "error": {
-      "invalid_auth": "Correo o contraseña incorrectos.",
-      "invalid_token": "Token inválido o expirado.",
-      "cannot_connect": "No se puede conectar a Firebase.",
-      "unknown": "Error desconocido. Revise los registros."
+      "invalid_auth": "Correo o contraseña no válidos.",
+      "invalid_token": "Token no válido o caducado.",
+      "cannot_connect": "No se puede contactar con TigerTag / Firebase.",
+      "unknown": "Error inesperado — consulte los registros.",
+      "missing_credentials": "Introduzca la contraseña o un refresh token."
     },
     "abort": {
-      "already_configured": "Esta cuenta TigerTag ya está configurada."
+      "already_configured": "Esta cuenta TigerTag ya está configurada.",
+      "reauth_successful": "Reconexión correcta.",
+      "wrong_account": "Estas credenciales pertenecen a otra cuenta TigerTag.",
+      "unique_id_mismatch": "Estas credenciales pertenecen a otra cuenta TigerTag."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Opciones de TigerTag",
-        "description": "No hay opciones disponibles."
+        "description": "Actualización y alertas.",
+        "data": {
+          "scan_interval": "Intervalo de actualización",
+          "low_stock_threshold": "Umbral de stock bajo"
+        },
+        "data_description": {
+          "scan_interval": "Mínimo 5 min (recomendación de TigerTag para limitar la carga de Firestore).",
+          "low_stock_threshold": "Una bobina por debajo de este peso neto se marca como stock bajo."
+        }
       }
     }
   },
   "selector": {
     "auth_mode": {
       "options": {
-        "password": "Correo / Contraseña",
-        "token": "Token (desde la app)"
+        "password": "Correo / contraseña",
+        "token": "Token"
       }
     }
   }

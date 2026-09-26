@@ -1,5 +1,6 @@
 /**
- * TigerTag Card v4.0
+ * TigerTag Card v5.0
+ * - v5 : appairage mobile sécurisé (plus de token HA), transitions, toasts d'erreur
  * - Logo "link" SVG inline pour Twin Tag
  * - Bouton refresh
  * - Tare masterspool modifiable par bobine
@@ -8,7 +9,7 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-const VERSION = "4.1.0";
+const VERSION = "5.0.0";
 
 // SVG "link / chaîne" inspiré de Flaticon #455691
 const LINK_SVG = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -364,6 +365,173 @@ table.tt-table tr.low-stock td { color:var(--tt-red); }
 .tt-table-color { width:32px; height:32px; border-radius:6px; }
 .tt-table-bar { height:3px; border-radius:2px; background:var(--divider-color); margin-top:3px; min-width:60px; }
 .tt-table-bar-fill { height:100%; border-radius:2px; }
+
+/* ══ v5 — Motion & polish ═══════════════════════════════════════════════
+   Couche finale : surcharge les règles précédentes (même spécificité,
+   déclarée plus tard). Courbes « expo out » pour les entrées, « standard »
+   pour les états, et tout est coupé si l'utilisateur réduit les animations. */
+:host {
+  --tt-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --tt-ease-std: cubic-bezier(.2, 0, 0, 1);
+  --tt-ease-in:  cubic-bezier(.4, 0, 1, 1);
+  --tt-dur-1: 140ms;
+  --tt-dur-2: 240ms;
+  --tt-dur-3: 420ms;
+  --tt-radius: 14px;
+  --tt-shadow-1: 0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.04);
+  --tt-shadow-2: 0 10px 28px -12px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.08);
+  --tt-focus: 0 0 0 3px color-mix(in srgb, var(--tt-green) 35%, transparent);
+}
+
+/* Toolbar & champs */
+.tt-search, .tt-btn-refresh, .tt-view-btn, .tt-filter, .tt-w-input, .tt-tare-input, .tt-loc-sel {
+  transition: border-color var(--tt-dur-1) var(--tt-ease-std), background-color var(--tt-dur-1) var(--tt-ease-std),
+              color var(--tt-dur-1) var(--tt-ease-std), box-shadow var(--tt-dur-2) var(--tt-ease-std),
+              transform var(--tt-dur-1) var(--tt-ease-std);
+}
+.tt-search:focus { box-shadow: var(--tt-focus); }
+.tt-btn-refresh:active, .tt-view-btn:active, .tt-filter:active, .tt-btn-save:active,
+.tt-btn-ams:active, .tt-qr-btn:active { transform: scale(.96); }
+.tt-filter.active { box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--tt-green) 70%, transparent); }
+
+/* Cartes bobines : entrée en cascade + élévation au survol */
+.tt-grid { gap: 12px; }
+.tt-spool {
+  border-radius: var(--tt-radius);
+  box-shadow: var(--tt-shadow-1);
+  transition: transform var(--tt-dur-2) var(--tt-ease-out), box-shadow var(--tt-dur-2) var(--tt-ease-out),
+              border-color var(--tt-dur-1) var(--tt-ease-std);
+  will-change: transform;
+}
+.tt-spool.tt-enter { animation: tt-rise var(--tt-dur-3) var(--tt-ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
+.tt-spool:hover { transform: translateY(-3px); box-shadow: var(--tt-shadow-2); }
+.tt-spool:active { transform: translateY(-1px) scale(.985); transition-duration: var(--tt-dur-1); }
+.tt-spool-img { transition: transform var(--tt-dur-3) var(--tt-ease-out); }
+.tt-spool:hover .tt-spool-img { transform: scale(1.05); }
+.tt-bar, .tt-w-bar, .tt-table-bar { overflow: hidden; }
+.tt-bar-fill, .tt-w-bar-fill, .tt-table-bar-fill {
+  transition: width 700ms var(--tt-ease-out), background-color var(--tt-dur-2) var(--tt-ease-std);
+  transform-origin: left; animation: tt-grow 800ms var(--tt-ease-out) both;
+}
+.tt-spool.low-stock .tt-spool-weight { color: var(--tt-red); }
+
+/* Overlay flouté en fondu (plus de display:none brutal) */
+.tt-overlay {
+  display: block; opacity: 0; visibility: hidden; pointer-events: none;
+  background: rgba(8, 12, 18, .38);
+  backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px);
+  transition: opacity var(--tt-dur-3) var(--tt-ease-out), backdrop-filter var(--tt-dur-3) var(--tt-ease-out),
+              visibility 0s linear var(--tt-dur-3);
+}
+.tt-overlay.open {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  transition: opacity var(--tt-dur-3) var(--tt-ease-out), backdrop-filter var(--tt-dur-3) var(--tt-ease-out), visibility 0s;
+}
+
+/* Panneau latéral : glisse + contenu en cascade */
+.tt-panel {
+  transform: translateX(104%);
+  transition: transform 460ms var(--tt-ease-out), box-shadow 460ms var(--tt-ease-out);
+  box-shadow: none; border-radius: 18px 0 0 18px;
+}
+.tt-panel.open { transform: translateX(0); box-shadow: -18px 0 48px -18px rgba(0,0,0,.45); }
+.tt-panel.open > * { animation: tt-fade-up var(--tt-dur-3) var(--tt-ease-out) both; }
+.tt-panel.open > *:nth-child(2) { animation-delay: 40ms; }
+.tt-panel.open > *:nth-child(3) { animation-delay: 80ms; }
+.tt-panel.open > *:nth-child(4) { animation-delay: 120ms; }
+.tt-panel.open > *:nth-child(n+5) { animation-delay: 160ms; }
+@media (max-width: 700px) {
+  .tt-panel { border-radius: 0; transform: translateY(100%); }
+  .tt-panel.open { transform: translateY(0); }
+}
+.tt-panel-close { transition: background-color var(--tt-dur-1) var(--tt-ease-std), transform var(--tt-dur-2) var(--tt-ease-out); }
+.tt-panel-close:hover { transform: rotate(90deg); }
+
+/* Onglets : soulignement animé + fondu du contenu */
+.tt-tab { position: relative; border-bottom-color: transparent !important; transition: color var(--tt-dur-1) var(--tt-ease-std); }
+.tt-tab::after {
+  content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--tt-green); transform: scaleX(0); transition: transform var(--tt-dur-2) var(--tt-ease-out);
+}
+.tt-tab.active::after { transform: scaleX(1); }
+.tt-tab-content.active { animation: tt-fade-up var(--tt-dur-2) var(--tt-ease-out) both; }
+
+/* Modale d'appairage */
+.tt-qr-overlay {
+  display: flex; opacity: 0; visibility: hidden; pointer-events: none;
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  transition: opacity var(--tt-dur-2) var(--tt-ease-out), visibility 0s linear var(--tt-dur-2);
+}
+.tt-qr-overlay.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--tt-dur-2) var(--tt-ease-out), visibility 0s; }
+.tt-qr-modal { border-radius: 20px; transform: translateY(14px) scale(.97); transition: transform var(--tt-dur-3) var(--tt-ease-out); }
+.tt-qr-overlay.open .tt-qr-modal { transform: none; }
+.tt-qr-note { font-size: 11px; line-height: 1.6; color: var(--secondary-text-color); margin-top: 10px; }
+.tt-qr-note strong { color: var(--primary-text-color); }
+.tt-qr-btn { margin-top: 10px; transition: opacity var(--tt-dur-1), transform var(--tt-dur-1) var(--tt-ease-std); }
+.tt-qr-result.tt-reveal { animation: tt-pop var(--tt-dur-3) var(--tt-ease-out) both; }
+#tt-qr-container { width: min(260px, 70vw); padding: 14px; box-shadow: var(--tt-shadow-2); transition: filter var(--tt-dur-3), opacity var(--tt-dur-3); }
+#tt-qr-container svg { display: block; width: 100%; height: auto; }
+#tt-qr-container.expired { filter: blur(6px) grayscale(1); opacity: .45; }
+.tt-qr-timer { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
+.tt-qr-steps { font-size: 12px; line-height: 1.8; padding-left: 18px; color: var(--primary-text-color); align-self: stretch; }
+.tt-dev-list { display: flex; flex-direction: column; gap: 6px; }
+.tt-dev-empty { font-size: 12px; color: var(--secondary-text-color); padding: 4px 0; }
+.tt-dev-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+  background: var(--card-background-color); animation: tt-fade-up var(--tt-dur-2) var(--tt-ease-out) both;
+  transition: opacity var(--tt-dur-2), transform var(--tt-dur-2) var(--tt-ease-in);
+}
+.tt-dev-row.tt-leave { opacity: 0; transform: translateX(16px); }
+.tt-dev-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--tt-green) 14%, transparent); color: var(--tt-green); flex-shrink: 0; }
+.tt-dev-txt { flex: 1; min-width: 0; }
+.tt-dev-name { font-size: 13px; font-weight: 500; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-dev-meta { font-size: 11px; color: var(--secondary-text-color); }
+.tt-dev-revoke {
+  height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--divider-color);
+  background: transparent; color: var(--secondary-text-color); font-size: 11px; cursor: pointer;
+  transition: all var(--tt-dur-1) var(--tt-ease-std);
+}
+.tt-dev-revoke:hover, .tt-dev-revoke.confirm { border-color: var(--tt-red); color: var(--tt-red); }
+.tt-dev-revoke.confirm { background: color-mix(in srgb, var(--tt-red) 10%, transparent); }
+
+/* Toasts */
+.tt-toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 400;
+  display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.tt-toast {
+  max-width: min(420px, 92vw); padding: 10px 16px; border-radius: 12px; font-size: 13px; line-height: 1.4;
+  color: #fff; background: #1f2630; box-shadow: var(--tt-shadow-2);
+  animation: tt-toast-in var(--tt-dur-3) var(--tt-ease-out) both;
+  transition: opacity var(--tt-dur-2), transform var(--tt-dur-2) var(--tt-ease-in);
+}
+.tt-toast-ok  { background: #127a5b; }
+.tt-toast-err { background: #b3261e; }
+.tt-toast.out { opacity: 0; transform: translateY(8px); }
+
+/* Accessibilité : focus visible au clavier, cibles tactiles */
+button:focus-visible, input:focus-visible, select:focus-visible, .tt-spool:focus-visible, .tt-tab:focus-visible {
+  outline: none; box-shadow: var(--tt-focus);
+}
+@media (pointer: coarse) {
+  .tt-filter { padding: 8px 14px; font-size: 12px; }
+  .tt-panel-close { width: 40px; height: 40px; }
+  .tt-btn-refresh, .tt-view-btn { height: 44px; min-width: 44px; }
+}
+
+@keyframes tt-rise    { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes tt-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tt-pop     { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes tt-grow    { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes tt-toast-in { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important;
+    transition-duration: 1ms !important; scroll-behavior: auto !important;
+  }
+}
+
 `;
 
 class TigerTagCard extends HTMLElement {
@@ -390,12 +558,21 @@ class TigerTagCard extends HTMLElement {
   /* ── Cycle de vie Web Component ──────────────────────────────────────── */
 
   connectedCallback() {
+    // Échap ferme la modale puis le panneau
+    this._onKey = this._onKey || (e => {
+      if (e.key !== "Escape") return;
+      if (this._domQrOverlay?.classList.contains("open")) this._closeQrPopup();
+      else if (this._selected) this._closePanel();
+    });
+    window.addEventListener("keydown", this._onKey);
     // Souscrire aux événements NFC dès que la carte est dans le DOM.
     // Si _hass n'est pas encore là, _subscribeNfc() sera rappelé depuis set hass.
     this._subscribeNfc();
   }
 
   disconnectedCallback() {
+    window.removeEventListener("keydown", this._onKey);
+    clearInterval(this._qrTimer);
     // Libérer la souscription NFC quand la carte est retirée du DOM.
     this._unsubscribeNfc();
   }
@@ -432,7 +609,7 @@ class TigerTagCard extends HTMLElement {
                || spools.find(s => s.twin_uid && s.twin_uid.toUpperCase() === uid);
 
     if (!spool) {
-      console.warn("[TigerTag] NFC scan — bobine introuvable pour UID:", uid);
+      this._toast(`Bobine ${uid} absente de l'inventaire TigerTag`, "info");
       return;
     }
     this._openPanel(spool);
@@ -648,7 +825,7 @@ class TigerTagCard extends HTMLElement {
     if (this._config.showQr !== false) {
       const qrBtn = document.createElement("button");
       qrBtn.className = "tt-btn-refresh";
-      qrBtn.title = "Générer le QR code de configuration — App TigerHome NFC";
+      qrBtn.title = "Appairer l'app mobile TigerTag NFC";
       qrBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none"/><path d="M14 14h3v3h-3zm3 0h3v3h-3zm0 3v3h-3m3 0h3v-3"/></svg>`;
       qrBtn.addEventListener("click", () => this._openQrPopup());
       tb.appendChild(qrBtn);
@@ -745,150 +922,204 @@ class TigerTagCard extends HTMLElement {
     btn.classList.add("spinning");
     try {
       await this._hass.callService("tigertag", "refresh", {});
-    } catch(e) { console.error("[TigerTagCard] refresh:", e); }
+    } catch(e) { this._fail("refresh", e); }
     finally {
       setTimeout(() => { this._refreshing = false; btn.classList.remove("spinning"); }, 1500);
     }
   }
 
-  /* ── Popup QR code ───────────────────────────────────────────────────── */
+  /* ── Appairage de l'app mobile TigerTag NFC ──────────────────────────── */
+  // Sécurité : plus aucun token Home Assistant n'est saisi, stocké dans le
+  // navigateur ni mis dans un QR. HA génère un code à usage unique (10 min)
+  // que l'app échange contre un jeton d'appareil limité et révocable.
   async _openQrPopup() {
     if (!this._domQrOverlay) return;
-
-    const LS_KEY = "tigertag_ha_token";
-    const savedToken = localStorage.getItem(LS_KEY) || "";
-
-    // Récupérer les URLs HA
-    let internalUrl = "", externalUrl = "";
-    try {
-      const cfg = await this._hass.connection.sendMessagePromise({ type: "get_config" });
-      internalUrl = (cfg.internal_url || "").replace(/\/$/, "");
-      externalUrl = (cfg.external_url || "").replace(/\/$/, "");
-    } catch (_) {}
-
-    const urlRow = (badge, cls, url) => url
-      ? `<div class="tt-qr-url-row"><span class="tt-qr-badge ${cls}">${badge}</span><span class="tt-qr-url-val">${this._esc(url)}</span></div>`
-      : `<div class="tt-qr-url-row"><span class="tt-qr-badge ${cls}">${badge}</span><span class="tt-qr-url-miss">Non définie dans HA (Paramètres → Réseau)</span></div>`;
+    const isAdmin = !!this._hass?.user?.is_admin;
+    const closeSvg = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="2" y1="2" x2="12" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="2" x2="2" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
     const modal = document.createElement("div");
     modal.className = "tt-qr-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-label", "Appairer un téléphone");
     modal.innerHTML = `
       <div class="tt-qr-head">
-        <div class="tt-qr-head-title">📱 TigerTag NFC — QR de configuration</div>
-        <button class="tt-panel-close" id="tt-qr-close">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="2" y1="2" x2="12" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="2" x2="2" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        </button>
+        <div class="tt-qr-head-title">Appairer l'app TigerTag NFC</div>
+        <button class="tt-panel-close" data-act="close" aria-label="Fermer">${closeSvg}</button>
       </div>
       <div class="tt-qr-body">
+        ${isAdmin ? `
         <div class="tt-qr-section">
-          <div class="tt-qr-section-title">URLs Home Assistant</div>
-          ${urlRow("Local",  "tt-qr-badge-local",  internalUrl)}
-          ${urlRow("Distant","tt-qr-badge-remote", externalUrl)}
-        </div>
-        <div class="tt-qr-section">
-          <div class="tt-qr-section-title">Token d'accès</div>
+          <div class="tt-qr-section-title">Nouvel appareil</div>
           <div class="tt-qr-field">
-            <label>Long-Lived Access Token</label>
-            <div class="tt-qr-token-wrap">
-              <input type="password" class="tt-qr-token-input" id="tt-qr-token"
-                placeholder="Colle ton token ici…"
-                value="${this._esc(savedToken)}" autocomplete="off"/>
-              <button class="tt-qr-eye" id="tt-qr-eye" title="Afficher / masquer">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="tt-qr-eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              </button>
-            </div>
-            <div class="tt-qr-warn">⚠️ Ce token donne accès à ton HA. Ne partage jamais ce QR code publiquement. Il est sauvegardé localement dans ce navigateur.</div>
+            <label for="tt-pair-name">Nom du téléphone</label>
+            <input id="tt-pair-name" class="tt-qr-token-input" maxlength="48" autocomplete="off" placeholder="ex. Téléphone atelier"/>
           </div>
-          <button class="tt-qr-btn" id="tt-qr-gen" ${savedToken ? "" : "disabled"}>Générer le QR code</button>
+          <button class="tt-qr-btn" data-act="gen">Générer le QR d'appairage</button>
+          <div class="tt-qr-note">Le QR contient un code <strong>à usage unique valable 10 minutes</strong>, jamais ton token Home Assistant. Le téléphone reçoit un accès limité à TigerTag (inventaire, scan, poids), révocable ci-dessous.</div>
+          <div class="tt-qr-warn" id="tt-qr-urlwarn" hidden></div>
         </div>
-        <div class="tt-qr-section" id="tt-qr-result" style="display:none">
-          <div class="tt-qr-section-title">QR Code à scanner</div>
+        <div class="tt-qr-section tt-qr-result" id="tt-qr-result" hidden>
           <div class="tt-qr-code-wrap">
-            <div id="tt-qr-container"></div>
-            <div class="tt-qr-instructions">
-              <strong>Comment utiliser :</strong>
-              <ol>
-                <li>Ouvre l'app <strong>TigerTag NFC</strong> sur ton téléphone Android</li>
-                <li>Appuie sur <strong>⚙ Configurer Home Assistant</strong></li>
-                <li>Appuie sur <strong>Scanner QR</strong></li>
-                <li>Pointe la caméra vers ce QR code — la config est importée ✓</li>
-              </ol>
-            </div>
+            <div id="tt-qr-container" role="img" aria-label="QR code d'appairage"></div>
+            <div class="tt-qr-timer" id="tt-qr-timer"></div>
+            <ol class="tt-qr-steps">
+              <li>Ouvre <strong>TigerTag NFC</strong> sur le téléphone</li>
+              <li>Touche <strong>Scanner le QR d'appairage</strong></li>
+              <li>Vise ce code — l'appareil apparaît dans la liste</li>
+            </ol>
           </div>
         </div>
+        <div class="tt-qr-section">
+          <div class="tt-qr-section-title">Appareils appairés</div>
+          <div class="tt-dev-list" id="tt-dev-list"><div class="tt-dev-empty">Chargement…</div></div>
+        </div>` : `
+        <div class="tt-qr-section">
+          <div class="tt-qr-note">Seul un administrateur Home Assistant peut appairer ou révoquer un téléphone.</div>
+        </div>`}
       </div>`;
 
-    this._domQrOverlay.innerHTML = "";
-    this._domQrOverlay.appendChild(modal);
+    this._domQrOverlay.replaceChildren(modal);
     this._domQrOverlay.classList.add("open");
+    modal.querySelector('[data-act="close"]').addEventListener("click", () => this._closeQrPopup());
+    if (!isAdmin) return;
 
-    // Listeners
-    modal.querySelector("#tt-qr-close").addEventListener("click", () => this._closeQrPopup());
-
-    const tokenInput = modal.querySelector("#tt-qr-token");
-    const genBtn     = modal.querySelector("#tt-qr-gen");
-    const eyeBtn     = modal.querySelector("#tt-qr-eye");
-
-    eyeBtn.addEventListener("click", () => {
-      const show = tokenInput.type === "password";
-      tokenInput.type = show ? "text" : "password";
-      // Changer l'icône œil/barré
-      eyeBtn.querySelector("svg").innerHTML = show
-        ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
-        : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
-    });
-
-    tokenInput.addEventListener("input", () => {
-      genBtn.disabled = !tokenInput.value.trim();
-    });
-
-    genBtn.addEventListener("click", async () => {
-      const token = tokenInput.value.trim();
-      if (!token) return;
-      // Sauvegarder dans localStorage
-      localStorage.setItem(LS_KEY, token);
-      await this._generateQr(modal, token, internalUrl, externalUrl);
-    });
-
-    // Si un token est déjà là, générer directement
-    if (savedToken) {
-      await this._generateQr(modal, savedToken, internalUrl, externalUrl);
-    }
+    const nameInput = modal.querySelector("#tt-pair-name");
+    const genBtn    = modal.querySelector('[data-act="gen"]');
+    genBtn.addEventListener("click", () => this._generatePairing(modal, nameInput.value.trim(), genBtn));
+    nameInput.addEventListener("keydown", e => { if (e.key === "Enter") genBtn.click(); });
+    setTimeout(() => nameInput.focus(), 60);
+    this._refreshDevices(modal);
   }
 
   _closeQrPopup() {
+    clearInterval(this._qrTimer);
+    this._qrTimer = null;
     if (this._domQrOverlay) this._domQrOverlay.classList.remove("open");
   }
 
-  async _generateQr(modal, token, urlLocal, urlRemote) {
-    const resultSec  = modal.querySelector("#tt-qr-result");
-    const qrContainer = modal.querySelector("#tt-qr-container");
-    qrContainer.innerHTML = "";
-    resultSec.style.display = "";
+  async _generatePairing(modal, name, btn) {
+    btn.disabled = true;
+    const label = btn.textContent;
+    btn.textContent = "Génération…";
+    try {
+      const r = await this._hass.callWS({ type: "tigertag/mobile/pair_start", name });
+      const warn = modal.querySelector("#tt-qr-urlwarn");
+      const issues = [];
+      if (!r.local && !r.remote) issues.push("Aucune URL Home Assistant n'est définie (Paramètres → Système → Réseau).");
+      if (r.remote && !r.remote.startsWith("https://")) issues.push("L'URL distante n'est pas en HTTPS : l'app l'ignorera hors du réseau local.");
+      warn.textContent = issues.join(" ");
+      warn.hidden = !issues.length;
 
-    const payload = JSON.stringify({
-      token,
-      url_local:  urlLocal  || "",
-      url_remote: urlRemote || "",
-    });
+      const payload = JSON.stringify({ v: 2, t: "tigertag-pair", code: r.code, local: r.local, remote: r.remote, home: r.home });
+      const { default: qrcode } = await import("/tigertag_static/qrcode.mjs");
+      const qr = qrcode(0, "M");
+      qr.addData(payload);
+      qr.make();
+      const box = modal.querySelector("#tt-qr-container");
+      box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      box.classList.remove("expired");
 
-    // Charger qrcodejs si nécessaire (dans le document principal, pas le Shadow DOM)
-    if (!window.QRCode) {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
-        s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
+      const result = modal.querySelector("#tt-qr-result");
+      result.hidden = false;
+      result.classList.remove("tt-reveal"); void result.offsetWidth; result.classList.add("tt-reveal");
+      result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+      const timer = modal.querySelector("#tt-qr-timer");
+      clearInterval(this._qrTimer);
+      const tick = () => {
+        const left = Math.max(0, r.expires - Math.floor(Date.now() / 1000));
+        if (left <= 0) {
+          clearInterval(this._qrTimer);
+          box.classList.add("expired");
+          timer.textContent = "Code expiré — génère un nouveau QR";
+          return;
+        }
+        timer.textContent = `Expire dans ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+        if (left % 5 === 0) this._refreshDevices(modal);
+      };
+      tick();
+      this._qrTimer = setInterval(tick, 1000);
+    } catch (e) {
+      this._fail("Appairage", e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
     }
+  }
 
-    new window.QRCode(qrContainer, {
-      text: payload, width: 220, height: 220,
-      colorDark: "#000000", colorLight: "#ffffff",
-      correctLevel: window.QRCode.CorrectLevel.M,
-    });
+  async _refreshDevices(modal) {
+    const list = modal.querySelector("#tt-dev-list");
+    if (!list) return;
+    let devices = [];
+    try {
+      devices = (await this._hass.callWS({ type: "tigertag/mobile/devices" })).devices || [];
+    } catch (e) {
+      list.innerHTML = `<div class="tt-dev-empty">Liste indisponible</div>`;
+      return;
+    }
+    const sig = JSON.stringify(devices);
+    if (list.dataset.sig === sig) return;
+    list.dataset.sig = sig;
+    if (!devices.length) {
+      list.innerHTML = `<div class="tt-dev-empty">Aucun téléphone appairé</div>`;
+      return;
+    }
+    list.replaceChildren(...devices.map(d => {
+      const row = document.createElement("div");
+      row.className = "tt-dev-row";
+      const seen = d.last_seen ? this._relTime(Math.floor(new Date(d.last_seen).getTime() / 1000)) : "—";
+      row.innerHTML = `
+        <div class="tt-dev-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18" stroke-linecap="round"/></svg></div>
+        <div class="tt-dev-txt"><div class="tt-dev-name"></div><div class="tt-dev-meta">Vu il y a ${this._esc(seen)}</div></div>
+        <button class="tt-dev-revoke" type="button">Révoquer</button>`;
+      row.querySelector(".tt-dev-name").textContent = d.name || "Téléphone";
+      const btn = row.querySelector(".tt-dev-revoke");
+      btn.addEventListener("click", async () => {
+        if (!btn.classList.contains("confirm")) {
+          btn.classList.add("confirm");
+          btn.textContent = "Confirmer ?";
+          setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "Révoquer"; }, 3500);
+          return;
+        }
+        btn.disabled = true;
+        try {
+          await this._hass.callWS({ type: "tigertag/mobile/revoke", device_id: d.id });
+          row.classList.add("tt-leave");
+          setTimeout(() => { list.dataset.sig = ""; this._refreshDevices(modal); }, 260);
+          this._toast(`${d.name || "Téléphone"} révoqué`, "ok");
+        } catch (e) {
+          btn.disabled = false;
+          this._fail("Révocation", e);
+        }
+      });
+      return row;
+    }));
+  }
 
-    resultSec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  /* ── Retours utilisateur ─────────────────────────────────────────────── */
+  _toast(message, kind = "info") {
+    if (!this.shadowRoot) return;
+    let host = this.shadowRoot.querySelector(".tt-toasts");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "tt-toasts";
+      host.setAttribute("role", "status");
+      host.setAttribute("aria-live", "polite");
+      this.shadowRoot.appendChild(host);
+    }
+    const t = document.createElement("div");
+    t.className = `tt-toast tt-toast-${kind}`;
+    t.textContent = message;
+    host.appendChild(t);
+    setTimeout(() => t.classList.add("out"), 3600);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  _fail(context, err) {
+    console.error(`[TigerTagCard] ${context}:`, err);
+    const msg = err?.message || err?.error?.message || String(err || "erreur inconnue");
+    this._toast(`${context} : ${msg}`, "err");
   }
 
   /* ── Données ─────────────────────────────────────────────────────────── */
@@ -975,7 +1206,7 @@ class TigerTagCard extends HTMLElement {
     const all = this._deduplicated(this._allSpools());
     const q   = this._search.toLowerCase();
     const f   = this._filter;
-    const thr = 250;
+    const thr = this._lowThreshold();
     const filtered = all.filter(s => {
       const mq = !q || s.name.toLowerCase().includes(q) || s.brand.toLowerCase().includes(q)
                || s.material.toLowerCase().includes(q)  || s.uid.toLowerCase().includes(q);
@@ -1023,7 +1254,7 @@ class TigerTagCard extends HTMLElement {
     if (!this._domGrid) return;
     this._buildFilters();
     const spools = this._filtered();
-    const thr    = 250;
+    const thr    = this._lowThreshold();
 
     if (this._viewMode === 'table') {
       this._domGrid.parentElement.style.display = "none";
@@ -1064,6 +1295,8 @@ class TigerTagCard extends HTMLElement {
         const newEl = this._spoolCard(s, thr);
         newEl.dataset.uid      = s.uid;
         newEl.dataset.cardHash = cardHash;
+        newEl.classList.add("tt-enter");
+        newEl.style.setProperty("--i", Math.min(idx, 20));
         const ref = this._domGrid.children[idx];
         if (ref) this._domGrid.insertBefore(newEl, ref);
         else      this._domGrid.appendChild(newEl);
@@ -1408,6 +1641,10 @@ class TigerTagCard extends HTMLElement {
       <div class="tt-bar"><div class="tt-bar-fill" style="width:${pct}%;background:${bc}"></div></div>`;
     card.appendChild(body);
     card.addEventListener("click", () => this._openPanel(s));
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `${s.name || "Bobine"} — ${Math.round(s.weight)} g`);
+    card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._openPanel(s); } });
     return card;
   }
 
@@ -1690,7 +1927,7 @@ class TigerTagCard extends HTMLElement {
           uid: s.uid, weight: net, container_weight: 0,
         });
         s.weight = net;
-      } catch(e) { console.error("[TigerTagCard] saveWeight:", e); }
+      } catch(e) { this._fail("saveWeight", e); }
       finally { saveB_.disabled = false; saveB_.textContent = "Enregistrer"; }
     });
 
@@ -1706,7 +1943,7 @@ class TigerTagCard extends HTMLElement {
         if (rng_) { rng_.min = v; rng_.max = s.capacity + v; rng_.value = brutCurrent; }
         tSave_.textContent = "Appliquer ✓";
         setTimeout(() => { tSave_.textContent = "Appliquer"; }, 1500);
-      } catch(e) { console.warn("[TigerTagCard] saveTare:", e); tSave_.textContent = "Appliquer"; }
+      } catch(e) { this._fail("saveTare", e); tSave_.textContent = "Appliquer"; }
     };
     if (tSave_) tSave_.addEventListener("click", saveTareAndResync);
 
@@ -1716,10 +1953,10 @@ class TigerTagCard extends HTMLElement {
       const tSec = document.createElement("div");
       tSec.innerHTML = `<div class="tt-section-label">Paramètres d'impression</div>
         <div class="tt-temp-grid">
-          ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${s.nozzle_min||"?"}–${s.nozzle_max||"?"} °C</div></div>`:""}
-          ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${s.bed_min||"?"}–${s.bed_max||"?"} °C</div></div>`:""}
-          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${s.dry_temp} °C</div></div>`:""}
-          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${s.dry_time} h</div></div>`:""}
+          ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${this._esc(s.nozzle_min||"?")}–${this._esc(s.nozzle_max||"?")} °C</div></div>`:""}
+          ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${this._esc(s.bed_min||"?")}–${this._esc(s.bed_max||"?")} °C</div></div>`:""}
+          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${this._esc(s.dry_temp)} °C</div></div>`:""}
+          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${this._esc(s.dry_time)} h</div></div>`:""}
         </div>`;
       bodyInfo.appendChild(tSec);
     }
@@ -1803,7 +2040,7 @@ class TigerTagCard extends HTMLElement {
         uid: s.uid, weight: w, container_weight: s.tare || 0,
       });
       this._editWeight = null;
-    } catch(e) { console.error("[TigerTagCard] saveWeight:", e); }
+    } catch(e) { this._fail("saveWeight", e); }
     finally { if (btn) { btn.disabled = false; btn.textContent = "Enregistrer"; } }
   }
 
@@ -1820,7 +2057,7 @@ class TigerTagCard extends HTMLElement {
       // fermer/rouvrir le panneau
       s.tare         = v;
       s.tare_custom  = v;
-    } catch(e) { console.warn("[TigerTagCard] saveTare:", e); }
+    } catch(e) { this._fail("saveTare", e); }
     finally { btn.textContent = "Appliquer ✓"; setTimeout(() => { btn.textContent = "Appliquer"; }, 1500); }
   }
 
@@ -1874,7 +2111,7 @@ class TigerTagCard extends HTMLElement {
 
       this._refreshPanelTags(s);
       this._refreshSpoolCard(s);
-    } catch(e) { console.error("[TigerTagCard] setRack:", e); }
+    } catch(e) { this._fail("setRack", e); }
   }
 
   async _setAms(s, entityId) {
@@ -1925,7 +2162,7 @@ class TigerTagCard extends HTMLElement {
         this._refreshPanelTags(s);
         this._refreshSpoolCard(s);
         this._refreshEmplacementTab(s);
-      } catch(e) { console.error("[TigerTagCard] setAms:", e); }
+      } catch(e) { this._fail("setAms", e); }
 
     } else {
       try {
@@ -1938,7 +2175,7 @@ class TigerTagCard extends HTMLElement {
         this._refreshPanelTags(s);
         this._refreshSpoolCard(s);
         this._refreshEmplacementTab(s);
-      } catch(e) { console.error("[TigerTagCard] removeAms:", e); }
+      } catch(e) { this._fail("removeAms", e); }
     }
   }
 
@@ -2138,7 +2375,7 @@ class TigerTagCard extends HTMLElement {
       await this._hass.callService("tigertag", "set_bambu_ams_filament", {
         uid: s.uid, tray_entity_id: s.ams_entity,
       });
-    } catch(e) { console.error("[TigerTagCard] pushToAms:", e); }
+    } catch(e) { this._fail("pushToAms", e); }
   }
 
   /* ── Utils ───────────────────────────────────────────────────────────── */
@@ -2665,7 +2902,7 @@ class TigerTagCard extends HTMLElement {
         fillRackPos(this._rackState.rack_id || "");
         setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
       } catch(e) {
-        console.error("[TigerTagCard] assign:", e);
+        this._fail("assign", e);
         validateBtn.textContent = "Erreur";
         setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
       } finally {
@@ -2730,7 +2967,7 @@ class TigerTagCard extends HTMLElement {
       const entry = list.find(e => e.entity_id === trays[0].entity_id);
       deviceId = entry?.device_id || null;
       if (!deviceId) console.warn("[TigerTag] device_id introuvable pour", trays[0].entity_id, "dans", list.length, "entrées");
-    } catch(e) { console.warn("[TigerTag] entity_registry:", e); }
+    } catch(e) { this._fail("entity_registry", e); }
 
     if (!deviceId) {
       // Fallback : utiliser la table interne directement
@@ -2775,7 +3012,7 @@ class TigerTagCard extends HTMLElement {
       }
       if (profileList) profileList.textContent = "Aucun profil reçu — vérifier ha-bambulab";
     } catch(e) {
-      console.error("[TigerTag] fetchProfiles:", e);
+      this._fail("fetchProfiles", e);
       if (profileList) profileList.textContent = "Erreur lors du chargement";
     }
   }
@@ -2874,8 +3111,14 @@ class TigerTagCard extends HTMLElement {
     d.innerHTML = `<svg width="40" height="40" viewBox="0 0 40 40" fill="none" opacity=".25"><circle cx="20" cy="20" r="15" stroke="var(--primary-text-color)" stroke-width="1.5"/><path d="M13 20L20 13L27 20L20 27Z" stroke="var(--primary-text-color)" stroke-width="1.5" fill="none"/></svg>`;
     return d;
   }
+  _lowThreshold() {
+    const st = this._hass?.states?.["sensor.tigertag_statistiques"];
+    const v = Number(st?.attributes?.low_stock_threshold);
+    return Number.isFinite(v) ? v : 250;
+  }
+
   _esc(s) {
-    return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+    return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   }
 }
 

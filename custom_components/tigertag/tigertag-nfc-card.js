@@ -229,6 +229,173 @@ input[type=range].tt-range { width: 100%; margin: 0 0 8px; cursor: pointer; acce
   border-radius: 6px;
 }
 .nfc-btn-reset:hover { color: var(--primary-text-color); background: var(--secondary-background-color); }
+
+/* ══ v5 — Motion & polish ═══════════════════════════════════════════════
+   Couche finale : surcharge les règles précédentes (même spécificité,
+   déclarée plus tard). Courbes « expo out » pour les entrées, « standard »
+   pour les états, et tout est coupé si l'utilisateur réduit les animations. */
+:host {
+  --tt-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --tt-ease-std: cubic-bezier(.2, 0, 0, 1);
+  --tt-ease-in:  cubic-bezier(.4, 0, 1, 1);
+  --tt-dur-1: 140ms;
+  --tt-dur-2: 240ms;
+  --tt-dur-3: 420ms;
+  --tt-radius: 14px;
+  --tt-shadow-1: 0 1px 2px rgba(0,0,0,.06), 0 1px 1px rgba(0,0,0,.04);
+  --tt-shadow-2: 0 10px 28px -12px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.08);
+  --tt-focus: 0 0 0 3px color-mix(in srgb, var(--tt-green) 35%, transparent);
+}
+
+/* Toolbar & champs */
+.tt-search, .tt-btn-refresh, .tt-view-btn, .tt-filter, .tt-w-input, .tt-tare-input, .tt-loc-sel {
+  transition: border-color var(--tt-dur-1) var(--tt-ease-std), background-color var(--tt-dur-1) var(--tt-ease-std),
+              color var(--tt-dur-1) var(--tt-ease-std), box-shadow var(--tt-dur-2) var(--tt-ease-std),
+              transform var(--tt-dur-1) var(--tt-ease-std);
+}
+.tt-search:focus { box-shadow: var(--tt-focus); }
+.tt-btn-refresh:active, .tt-view-btn:active, .tt-filter:active, .tt-btn-save:active,
+.tt-btn-ams:active, .tt-qr-btn:active { transform: scale(.96); }
+.tt-filter.active { box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--tt-green) 70%, transparent); }
+
+/* Cartes bobines : entrée en cascade + élévation au survol */
+.tt-grid { gap: 12px; }
+.tt-spool {
+  border-radius: var(--tt-radius);
+  box-shadow: var(--tt-shadow-1);
+  transition: transform var(--tt-dur-2) var(--tt-ease-out), box-shadow var(--tt-dur-2) var(--tt-ease-out),
+              border-color var(--tt-dur-1) var(--tt-ease-std);
+  will-change: transform;
+}
+.tt-spool.tt-enter { animation: tt-rise var(--tt-dur-3) var(--tt-ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
+.tt-spool:hover { transform: translateY(-3px); box-shadow: var(--tt-shadow-2); }
+.tt-spool:active { transform: translateY(-1px) scale(.985); transition-duration: var(--tt-dur-1); }
+.tt-spool-img { transition: transform var(--tt-dur-3) var(--tt-ease-out); }
+.tt-spool:hover .tt-spool-img { transform: scale(1.05); }
+.tt-bar, .tt-w-bar, .tt-table-bar { overflow: hidden; }
+.tt-bar-fill, .tt-w-bar-fill, .tt-table-bar-fill {
+  transition: width 700ms var(--tt-ease-out), background-color var(--tt-dur-2) var(--tt-ease-std);
+  transform-origin: left; animation: tt-grow 800ms var(--tt-ease-out) both;
+}
+.tt-spool.low-stock .tt-spool-weight { color: var(--tt-red); }
+
+/* Overlay flouté en fondu (plus de display:none brutal) */
+.tt-overlay {
+  display: block; opacity: 0; visibility: hidden; pointer-events: none;
+  background: rgba(8, 12, 18, .38);
+  backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px);
+  transition: opacity var(--tt-dur-3) var(--tt-ease-out), backdrop-filter var(--tt-dur-3) var(--tt-ease-out),
+              visibility 0s linear var(--tt-dur-3);
+}
+.tt-overlay.open {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  transition: opacity var(--tt-dur-3) var(--tt-ease-out), backdrop-filter var(--tt-dur-3) var(--tt-ease-out), visibility 0s;
+}
+
+/* Panneau latéral : glisse + contenu en cascade */
+.tt-panel {
+  transform: translateX(104%);
+  transition: transform 460ms var(--tt-ease-out), box-shadow 460ms var(--tt-ease-out);
+  box-shadow: none; border-radius: 18px 0 0 18px;
+}
+.tt-panel.open { transform: translateX(0); box-shadow: -18px 0 48px -18px rgba(0,0,0,.45); }
+.tt-panel.open > * { animation: tt-fade-up var(--tt-dur-3) var(--tt-ease-out) both; }
+.tt-panel.open > *:nth-child(2) { animation-delay: 40ms; }
+.tt-panel.open > *:nth-child(3) { animation-delay: 80ms; }
+.tt-panel.open > *:nth-child(4) { animation-delay: 120ms; }
+.tt-panel.open > *:nth-child(n+5) { animation-delay: 160ms; }
+@media (max-width: 700px) {
+  .tt-panel { border-radius: 0; transform: translateY(100%); }
+  .tt-panel.open { transform: translateY(0); }
+}
+.tt-panel-close { transition: background-color var(--tt-dur-1) var(--tt-ease-std), transform var(--tt-dur-2) var(--tt-ease-out); }
+.tt-panel-close:hover { transform: rotate(90deg); }
+
+/* Onglets : soulignement animé + fondu du contenu */
+.tt-tab { position: relative; border-bottom-color: transparent !important; transition: color var(--tt-dur-1) var(--tt-ease-std); }
+.tt-tab::after {
+  content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--tt-green); transform: scaleX(0); transition: transform var(--tt-dur-2) var(--tt-ease-out);
+}
+.tt-tab.active::after { transform: scaleX(1); }
+.tt-tab-content.active { animation: tt-fade-up var(--tt-dur-2) var(--tt-ease-out) both; }
+
+/* Modale d'appairage */
+.tt-qr-overlay {
+  display: flex; opacity: 0; visibility: hidden; pointer-events: none;
+  backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  transition: opacity var(--tt-dur-2) var(--tt-ease-out), visibility 0s linear var(--tt-dur-2);
+}
+.tt-qr-overlay.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--tt-dur-2) var(--tt-ease-out), visibility 0s; }
+.tt-qr-modal { border-radius: 20px; transform: translateY(14px) scale(.97); transition: transform var(--tt-dur-3) var(--tt-ease-out); }
+.tt-qr-overlay.open .tt-qr-modal { transform: none; }
+.tt-qr-note { font-size: 11px; line-height: 1.6; color: var(--secondary-text-color); margin-top: 10px; }
+.tt-qr-note strong { color: var(--primary-text-color); }
+.tt-qr-btn { margin-top: 10px; transition: opacity var(--tt-dur-1), transform var(--tt-dur-1) var(--tt-ease-std); }
+.tt-qr-result.tt-reveal { animation: tt-pop var(--tt-dur-3) var(--tt-ease-out) both; }
+#tt-qr-container { width: min(260px, 70vw); padding: 14px; box-shadow: var(--tt-shadow-2); transition: filter var(--tt-dur-3), opacity var(--tt-dur-3); }
+#tt-qr-container svg { display: block; width: 100%; height: auto; }
+#tt-qr-container.expired { filter: blur(6px) grayscale(1); opacity: .45; }
+.tt-qr-timer { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
+.tt-qr-steps { font-size: 12px; line-height: 1.8; padding-left: 18px; color: var(--primary-text-color); align-self: stretch; }
+.tt-dev-list { display: flex; flex-direction: column; gap: 6px; }
+.tt-dev-empty { font-size: 12px; color: var(--secondary-text-color); padding: 4px 0; }
+.tt-dev-row {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+  background: var(--card-background-color); animation: tt-fade-up var(--tt-dur-2) var(--tt-ease-out) both;
+  transition: opacity var(--tt-dur-2), transform var(--tt-dur-2) var(--tt-ease-in);
+}
+.tt-dev-row.tt-leave { opacity: 0; transform: translateX(16px); }
+.tt-dev-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--tt-green) 14%, transparent); color: var(--tt-green); flex-shrink: 0; }
+.tt-dev-txt { flex: 1; min-width: 0; }
+.tt-dev-name { font-size: 13px; font-weight: 500; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-dev-meta { font-size: 11px; color: var(--secondary-text-color); }
+.tt-dev-revoke {
+  height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--divider-color);
+  background: transparent; color: var(--secondary-text-color); font-size: 11px; cursor: pointer;
+  transition: all var(--tt-dur-1) var(--tt-ease-std);
+}
+.tt-dev-revoke:hover, .tt-dev-revoke.confirm { border-color: var(--tt-red); color: var(--tt-red); }
+.tt-dev-revoke.confirm { background: color-mix(in srgb, var(--tt-red) 10%, transparent); }
+
+/* Toasts */
+.tt-toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 400;
+  display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.tt-toast {
+  max-width: min(420px, 92vw); padding: 10px 16px; border-radius: 12px; font-size: 13px; line-height: 1.4;
+  color: #fff; background: #1f2630; box-shadow: var(--tt-shadow-2);
+  animation: tt-toast-in var(--tt-dur-3) var(--tt-ease-out) both;
+  transition: opacity var(--tt-dur-2), transform var(--tt-dur-2) var(--tt-ease-in);
+}
+.tt-toast-ok  { background: #127a5b; }
+.tt-toast-err { background: #b3261e; }
+.tt-toast.out { opacity: 0; transform: translateY(8px); }
+
+/* Accessibilité : focus visible au clavier, cibles tactiles */
+button:focus-visible, input:focus-visible, select:focus-visible, .tt-spool:focus-visible, .tt-tab:focus-visible {
+  outline: none; box-shadow: var(--tt-focus);
+}
+@media (pointer: coarse) {
+  .tt-filter { padding: 8px 14px; font-size: 12px; }
+  .tt-panel-close { width: 40px; height: 40px; }
+  .tt-btn-refresh, .tt-view-btn { height: 44px; min-width: 44px; }
+}
+
+@keyframes tt-rise    { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes tt-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tt-pop     { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes tt-grow    { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes tt-toast-in { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important;
+    transition-duration: 1ms !important; scroll-behavior: auto !important;
+  }
+}
+
 `;
 
 
@@ -651,7 +818,7 @@ class TigerTagNfcCard extends HTMLElement {
     btn.classList.add("spinning");
     try {
       await this._hass.callService("tigertag", "refresh", {});
-    } catch(e) { console.error("[TigerTagCard] refresh:", e); }
+    } catch(e) { this._fail("refresh", e); }
     finally {
       setTimeout(() => { this._refreshing = false; btn.classList.remove("spinning"); }, 1500);
     }
@@ -741,7 +908,7 @@ class TigerTagNfcCard extends HTMLElement {
     const all = this._deduplicated(this._allSpools());
     const q   = this._search.toLowerCase();
     const f   = this._filter;
-    const thr = 250;
+    const thr = this._lowThreshold();
     const filtered = all.filter(s => {
       const mq = !q || s.name.toLowerCase().includes(q) || s.brand.toLowerCase().includes(q)
                || s.material.toLowerCase().includes(q)  || s.uid.toLowerCase().includes(q);
@@ -789,7 +956,7 @@ class TigerTagNfcCard extends HTMLElement {
     if (!this._domGrid) return;
     this._buildFilters();
     const spools = this._filtered();
-    const thr    = 250;
+    const thr    = this._lowThreshold();
 
     if (this._viewMode === 'table') {
       this._domGrid.parentElement.style.display = "none";
@@ -1466,7 +1633,7 @@ class TigerTagNfcCard extends HTMLElement {
           uid: s.uid, weight: net, container_weight: 0,
         });
         s.weight = net;
-      } catch(e) { console.error("[TigerTagCard] saveWeight:", e); }
+      } catch(e) { this._fail("saveWeight", e); }
       finally { saveB_.disabled = false; saveB_.textContent = "Enregistrer"; }
     });
 
@@ -1482,7 +1649,7 @@ class TigerTagNfcCard extends HTMLElement {
         if (rng_) { rng_.min = v; rng_.max = s.capacity + v; rng_.value = brutCurrent; }
         tSave_.textContent = "Appliquer ✓";
         setTimeout(() => { tSave_.textContent = "Appliquer"; }, 1500);
-      } catch(e) { console.warn("[TigerTagCard] saveTare:", e); tSave_.textContent = "Appliquer"; }
+      } catch(e) { this._fail("saveTare", e); tSave_.textContent = "Appliquer"; }
     };
     if (tSave_) tSave_.addEventListener("click", saveTareAndResync);
 
@@ -1492,10 +1659,10 @@ class TigerTagNfcCard extends HTMLElement {
       const tSec = document.createElement("div");
       tSec.innerHTML = `<div class="tt-section-label">Paramètres d'impression</div>
         <div class="tt-temp-grid">
-          ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${s.nozzle_min||"?"}–${s.nozzle_max||"?"} °C</div></div>`:""}
-          ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${s.bed_min||"?"}–${s.bed_max||"?"} °C</div></div>`:""}
-          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${s.dry_temp} °C</div></div>`:""}
-          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${s.dry_time} h</div></div>`:""}
+          ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${this._esc(s.nozzle_min||"?")}–${this._esc(s.nozzle_max||"?")} °C</div></div>`:""}
+          ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${this._esc(s.bed_min||"?")}–${this._esc(s.bed_max||"?")} °C</div></div>`:""}
+          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${this._esc(s.dry_temp)} °C</div></div>`:""}
+          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${this._esc(s.dry_time)} h</div></div>`:""}
         </div>`;
       bodyInfo.appendChild(tSec);
     }
@@ -1582,7 +1749,7 @@ class TigerTagNfcCard extends HTMLElement {
         uid: s.uid, weight: w, container_weight: s.tare || 0,
       });
       this._editWeight = null;
-    } catch(e) { console.error("[TigerTagCard] saveWeight:", e); }
+    } catch(e) { this._fail("saveWeight", e); }
     finally { if (btn) { btn.disabled = false; btn.textContent = "Enregistrer"; } }
   }
 
@@ -1599,7 +1766,7 @@ class TigerTagNfcCard extends HTMLElement {
       // fermer/rouvrir le panneau
       s.tare         = v;
       s.tare_custom  = v;
-    } catch(e) { console.warn("[TigerTagCard] saveTare:", e); }
+    } catch(e) { this._fail("saveTare", e); }
     finally { btn.textContent = "Appliquer ✓"; setTimeout(() => { btn.textContent = "Appliquer"; }, 1500); }
   }
 
@@ -1653,7 +1820,7 @@ class TigerTagNfcCard extends HTMLElement {
 
       this._refreshPanelTags(s);
       this._refreshSpoolCard(s);
-    } catch(e) { console.error("[TigerTagCard] setRack:", e); }
+    } catch(e) { this._fail("setRack", e); }
   }
 
   async _setAms(s, entityId) {
@@ -1704,7 +1871,7 @@ class TigerTagNfcCard extends HTMLElement {
         this._refreshPanelTags(s);
         this._refreshSpoolCard(s);
         this._refreshEmplacementTab(s);
-      } catch(e) { console.error("[TigerTagCard] setAms:", e); }
+      } catch(e) { this._fail("setAms", e); }
 
     } else {
       try {
@@ -1717,7 +1884,7 @@ class TigerTagNfcCard extends HTMLElement {
         this._refreshPanelTags(s);
         this._refreshSpoolCard(s);
         this._refreshEmplacementTab(s);
-      } catch(e) { console.error("[TigerTagCard] removeAms:", e); }
+      } catch(e) { this._fail("removeAms", e); }
     }
   }
 
@@ -1841,7 +2008,7 @@ class TigerTagNfcCard extends HTMLElement {
       await this._hass.callService("tigertag", "set_bambu_ams_filament", {
         uid: s.uid, tray_entity_id: s.ams_entity,
       });
-    } catch(e) { console.error("[TigerTagCard] pushToAms:", e); }
+    } catch(e) { this._fail("pushToAms", e); }
   }
 
   /* ── Utils ───────────────────────────────────────────────────────────── */
@@ -2368,7 +2535,7 @@ class TigerTagNfcCard extends HTMLElement {
         fillRackPos(this._rackState.rack_id || "");
         setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
       } catch(e) {
-        console.error("[TigerTagCard] assign:", e);
+        this._fail("assign", e);
         validateBtn.textContent = "Erreur";
         setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
       } finally {
@@ -2433,7 +2600,7 @@ class TigerTagNfcCard extends HTMLElement {
       const entry = list.find(e => e.entity_id === trays[0].entity_id);
       deviceId = entry?.device_id || null;
       if (!deviceId) console.warn("[TigerTag] device_id introuvable pour", trays[0].entity_id, "dans", list.length, "entrées");
-    } catch(e) { console.warn("[TigerTag] entity_registry:", e); }
+    } catch(e) { this._fail("entity_registry", e); }
 
     if (!deviceId) {
       // Fallback : utiliser la table interne directement
@@ -2478,7 +2645,7 @@ class TigerTagNfcCard extends HTMLElement {
       }
       if (profileList) profileList.textContent = "Aucun profil reçu — vérifier ha-bambulab";
     } catch(e) {
-      console.error("[TigerTag] fetchProfiles:", e);
+      this._fail("fetchProfiles", e);
       if (profileList) profileList.textContent = "Erreur lors du chargement";
     }
   }
@@ -2574,8 +2741,36 @@ class TigerTagNfcCard extends HTMLElement {
     d.innerHTML = `<svg width="40" height="40" viewBox="0 0 40 40" fill="none" opacity=".25"><circle cx="20" cy="20" r="15" stroke="var(--primary-text-color)" stroke-width="1.5"/><path d="M13 20L20 13L27 20L20 27Z" stroke="var(--primary-text-color)" stroke-width="1.5" fill="none"/></svg>`;
     return d;
   }
+  _toast(message, kind = "info") {
+    if (!this.shadowRoot) return;
+    let host = this.shadowRoot.querySelector(".tt-toasts");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "tt-toasts";
+      host.setAttribute("role", "status");
+      this.shadowRoot.appendChild(host);
+    }
+    const t = document.createElement("div");
+    t.className = `tt-toast tt-toast-${kind}`;
+    t.textContent = message;
+    host.appendChild(t);
+    setTimeout(() => t.classList.add("out"), 3600);
+    setTimeout(() => t.remove(), 4000);
+  }
+
+  _fail(context, err) {
+    console.error(`[TigerTag NFC] ${context}:`, err);
+    this._toast(`${context} : ${err?.message || err || "erreur inconnue"}`, "err");
+  }
+
+  _lowThreshold() {
+    const st = this._hass?.states?.["sensor.tigertag_statistiques"];
+    const v = Number(st?.attributes?.low_stock_threshold);
+    return Number.isFinite(v) ? v : 250;
+  }
+
   _esc(s) {
-    return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+    return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   }
 }
 
@@ -2785,7 +2980,7 @@ class TigerTagNfcCardEditor extends HTMLElement {
   }
 
   _esc(s) {
-    return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+    return String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   }
 }
 
