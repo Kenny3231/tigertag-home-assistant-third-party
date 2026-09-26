@@ -121,7 +121,8 @@ class MobileDeviceManager:
         device_id = secrets.token_hex(8)
         secret    = secrets.token_urlsafe(32)
         self._devices[device_id] = {
-            "name":      (device_name or pairing["name"] or "Téléphone")[:48],
+            # Le nom saisi par l'administrateur dans HA prime sur celui envoyé par l'app
+            "name":      (pairing["name"] or device_name or "Téléphone")[:48],
             "platform":  (platform or "android")[:16],
             "hash":      _hash(secret),
             "created":   _now_iso(),
@@ -168,6 +169,9 @@ class MobileDeviceManager:
         return len(window) >= FAIL_LIMIT
 
     def record_failure(self, ip: str) -> None:
+        if len(self._failures) > 1000:   # borne mémoire : on oublie les IP inactives
+            cutoff = time.time() - FAIL_WINDOW_S
+            self._failures = {k: v for k, v in self._failures.items() if v and v[-1] >= cutoff}
         self._failures.setdefault(ip, deque(maxlen=FAIL_LIMIT * 2)).append(time.time())
 
     def clear_failures(self, ip: str) -> None:
