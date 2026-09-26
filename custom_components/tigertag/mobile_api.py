@@ -33,7 +33,9 @@ from aiohttp import web
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.json import json_dumps
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 
@@ -302,7 +304,7 @@ def _ip(request: web.Request) -> str:
 
 
 def _json(data: Any, status: int = HTTPStatus.OK) -> web.Response:
-    resp = web.json_response(data, status=status)
+    resp = web.json_response(data, status=status, dumps=json_dumps)
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -386,6 +388,7 @@ class MobileDeviceView(_MobileView):
             "home": self.manager.hass.config.location_name,
             "low_stock_threshold": coord.low_stock_threshold,
             "last_sync": coord.last_update_success,
+            **_home_urls(self.manager.hass),
         })
 
     async def delete(self, request: web.Request) -> web.Response:
@@ -496,6 +499,139 @@ class MobileWeightView(_MobileView):
         return _json({"ok": True, "spool": spool_payload(coord, spool) if spool else None})
 
 
+# ── Équivalents restreints de l'API HA (app TigerHome NFC) ───────────────────
+# L'app historique lisait /api/states et appelait /api/services avec un token
+# administrateur. Ces vues n'exposent QUE les capteurs TigerTag, les slots AMS
+# Bambu Lab et les services TigerTag.
+
+MOBILE_SERVICES = frozenset({
+    "update_spool_weight", "set_spool_tare", "set_spool_rack",
+    "set_bambu_ams_filament", "nfc_scan", "refresh",
+})
+
+_PROFILES_SCHEMA = vol.Schema({
+    vol.Required("uid"): vol.All(str, vol.Length(min=4, max=64)),
+    vol.Required("tray_entity_id"): vol.All(str, vol.Length(min=3, max=255)),
+}, extra=vol.REMOVE_EXTRA)
+
+
+def _is_bambu_tray(state: Any) -> bool:
+    attrs = state.attributes
+    return state.domain == "sensor" and "tray_uuid" in attrs and "tag_uid" in attrs
+
+
+def _is_exposed(state: Any) -> bool:
+    """Entités lisibles par un appareil mobile : capteurs TigerTag + slots AMS Bambu."""
+    return state.entity_id.startswith("sensor.tigertag_") or _is_bambu_tray(state)
+
+
+def _state_payload(state: Any) -> dict[str, Any]:
+    return {
+        "entity_id":    state.entity_id,
+        "state":        state.state,
+        "attributes":   dict(state.attributes),
+        "last_changed": state.last_changed.isoformat(),
+        "last_updated": state.last_updated.isoformat(),
+    }
+
+
+class MobileStatesView(_MobileView):
+    """Équivalent filtré de GET /api/states."""
+    url  = "/api/tigertag/mobile/states"
+    name = "api:tigertag:mobile:states"
+
+    async def get(self, request: web.Request) -> web.Response:
+        auth = await self._auth(request)
+        if isinstance(auth, web.Response):
+            return auth
+        states = [_state_payload(s) for s in self.manager.hass.states.async_all("sensor") if _is_exposed(s)]
+        return _json(states)
+
+
+class MobileStateView(_MobileView):
+    """Équivalent filtré de GET /api/states/{entity_id}."""
+    url  = "/api/tigertag/mobile/states/{entity_id}"
+    name = "api:tigertag:mobile:state"
+
+    async def get(self, request: web.Request, entity_id: str) -> web.Response:
+        auth = await self._auth(request)
+        if isinstance(auth, web.Response):
+            return auth
+        state = self.manager.hass.states.get(entity_id)
+        if state is None:
+            return _json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+        if not _is_exposed(state):
+            return _json({"error": "forbidden"}, HTTPStatus.FORBIDDEN)
+        return _json(_state_payload(state))
+
+
+class MobileServiceView(_MobileView):
+    """Équivalent restreint de POST /api/services/tigertag/{service}."""
+    url  = "/api/tigertag/mobile/services/{service}"
+    name = "api:tigertag:mobile:service"
+
+    async def post(self, request: web.Request, service: str) -> web.Response:
+        auth = await self._auth(request)
+        if isinstance(auth, web.Response):
+            return auth
+        if service not in MOBILE_SERVICES:
+            return _json({"error": "forbidden"}, HTTPStatus.FORBIDDEN)
+        try:
+            data = await request.json() if request.can_read_body else {}
+        except ValueError:
+            return _json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
+        if not isinstance(data, dict):
+            return _json({"error": "bad_request"}, HTTPStatus.BAD_REQUEST)
+        hass = self.manager.hass
+        if service == "set_bambu_ams_filament":
+            tray = hass.states.get(str(data.get("tray_entity_id", "")))
+            if tray is None or not _is_bambu_tray(tray):
+                return _json({"error": "bad_request", "detail": "Slot AMS inconnu"}, HTTPStatus.BAD_REQUEST)
+        try:
+            await hass.services.async_call(DOMAIN, service, data, blocking=True)
+        except (vol.Invalid, ServiceValidationError) as err:
+            return _json({"error": "bad_request", "detail": str(err)[:200]}, HTTPStatus.BAD_REQUEST)
+        except HomeAssistantError as err:
+            return _json({"error": "failed", "detail": str(err)[:200]}, HTTPStatus.BAD_GATEWAY)
+        _LOGGER.debug("Service %s appelé par l'appareil %s", service, auth[1]["name"])
+        return _json({"ok": True})
+
+
+class MobileBambuProfilesView(_MobileView):
+    """
+    Profils filament Bambu compatibles pour une bobine et un slot AMS.
+    Remplace la séquence WebSocket de l'app (registre d'entités → device_id →
+    fetch_bambu_profiles → attente d'un state_changed) par un seul appel.
+    """
+    url  = "/api/tigertag/mobile/bambu_profiles"
+    name = "api:tigertag:mobile:bambu_profiles"
+
+    async def post(self, request: web.Request) -> web.Response:
+        auth = await self._auth(request)
+        if isinstance(auth, web.Response):
+            return auth
+        body = await self._body(request, _PROFILES_SCHEMA)
+        if isinstance(body, web.Response):
+            return body
+        hass = self.manager.hass
+        tray = hass.states.get(body["tray_entity_id"])
+        if tray is None or not _is_bambu_tray(tray):
+            return _json({"error": "bad_request", "detail": "Slot AMS inconnu"}, HTTPStatus.BAD_REQUEST)
+        entry = er.async_get(hass).async_get(tray.entity_id)
+        device_id = entry.device_id if entry else None
+        if not device_id:
+            return _json({"error": "not_found", "detail": "Imprimante introuvable"}, HTTPStatus.NOT_FOUND)
+        try:
+            await hass.services.async_call(
+                DOMAIN, "fetch_bambu_profiles", {"device_id": device_id, "uid": body["uid"]}, blocking=True,
+            )
+        except (vol.Invalid, HomeAssistantError) as err:
+            return _json({"error": "failed", "detail": str(err)[:200]}, HTTPStatus.BAD_GATEWAY)
+        coord = _coordinator(hass)
+        profiles = ((coord.data or {}).get("bambu_profiles", {}).get(device_id) or {}).get("profiles", [])
+        return _json({"device_id": device_id, "profiles": profiles})
+
+
 # ── Websocket (administrateurs HA uniquement) ────────────────────────────────
 
 def _home_urls(hass: HomeAssistant) -> dict[str, str]:
@@ -558,7 +694,8 @@ async def async_setup_mobile_api(hass: HomeAssistant) -> None:
     await manager.async_load()
     hass.data[_DATA_KEY] = manager
     for view in (MobilePairView, MobileDeviceView, MobileInventoryView,
-                 MobileSpoolView, MobileScanView, MobileWeightView):
+                 MobileSpoolView, MobileScanView, MobileWeightView,
+                 MobileStatesView, MobileStateView, MobileServiceView, MobileBambuProfilesView):
         hass.http.register_view(view(manager))
     for command in (ws_pair_start, ws_devices, ws_revoke):
         websocket_api.async_register_command(hass, command)

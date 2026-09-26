@@ -242,3 +242,43 @@ async def test_pairing_requires_admin(hass: HomeAssistant, mock_api, config_entr
     msg = await ws.receive_json()
     assert not msg["success"]
     assert msg["error"]["code"] == "unauthorized"
+
+
+async def test_mobile_scoped_states_and_services(
+    hass: HomeAssistant, mock_api, config_entry, hass_ws_client, hass_client_no_auth,
+) -> None:
+    """Équivalents restreints de /api/states et /api/services pour l'app TigerHome."""
+    await _setup(hass, config_entry)
+    hass.states.async_set("sensor.p2s_ams_1_emplacement_1", "PLA", {"tray_uuid": "x", "tag_uid": "0"})
+    hass.states.async_set("light.salon", "on")
+    hass.states.async_set("sensor.secret_temperature", "21")
+    client = await hass_client_no_auth()
+    token, _ = await _pair(hass, hass_ws_client, client)
+    auth = {"Authorization": f"Bearer {token}"}
+
+    states = await (await client.get("/api/tigertag/mobile/states", headers=auth)).json()
+    ids = {s["entity_id"] for s in states}
+    assert "sensor.tigertag_statistiques" in ids and "sensor.p2s_ams_1_emplacement_1" in ids
+    assert "light.salon" not in ids and "sensor.secret_temperature" not in ids
+
+    one = await client.get(f"/api/tigertag/mobile/states/sensor.tigertag_{RED.lower()}", headers=auth)
+    assert one.status == 200 and (await one.json())["attributes"]["uid"] == RED
+    assert (await client.get("/api/tigertag/mobile/states/sensor.secret_temperature", headers=auth)).status == 403
+    assert (await client.get("/api/tigertag/mobile/states/light.salon", headers=auth)).status == 403
+
+    ok = await client.post("/api/tigertag/mobile/services/update_spool_weight", headers=auth,
+                           json={"uid": WHITE, "weight": 300, "container_weight": 0})
+    assert ok.status == 200
+    assert mock_api["set_weight"].call_args.args == ([WHITE], 300)
+
+    bad = await client.post("/api/tigertag/mobile/services/update_spool_weight", headers=auth,
+                            json={"uid": "../x", "weight": 1})
+    assert bad.status == 400
+    assert (await client.post("/api/tigertag/mobile/services/fetch_bambu_profiles", headers=auth, json={})).status == 403
+    assert (await client.post("/api/tigertag/mobile/services/../../homeassistant/restart", headers=auth, json={})).status in (403, 404)
+    wrong_tray = await client.post("/api/tigertag/mobile/services/set_bambu_ams_filament", headers=auth,
+                                   json={"uid": WHITE, "tray_entity_id": "light.salon"})
+    assert wrong_tray.status == 400
+    no_dev = await client.post("/api/tigertag/mobile/bambu_profiles", headers=auth,
+                               json={"uid": WHITE, "tray_entity_id": "sensor.p2s_ams_1_emplacement_1"})
+    assert no_dev.status == 404   # entité sans appareil dans le registre
