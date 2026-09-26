@@ -200,6 +200,7 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             # Emplacement (rack et AMS sont exclusifs)
             "ams_location":  None if d.get("rack_id") else self.coordinator.get_location(self.uid),
             "rack_id":       d.get("rack_id"),
+            "rack_name":     ((self.coordinator.data or {}).get("racks") or {}).get(d.get("rack_id") or "", {}).get("name"),
             "rack_level":    d.get("spool_level"),     # 0-based (A = 0)
             "rack_position": d.get("spool_position"),  # 0-based (1 = 0)
         }
