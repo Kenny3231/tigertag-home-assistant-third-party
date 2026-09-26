@@ -7,6 +7,61 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.0.0] — 2026-09-26
+
+> ⚠️ **Changement de sécurité** : à la mise à jour, l'entrée TigerTag est migrée et **le mot de passe
+> est supprimé** de Home Assistant. Seul le refresh token est conservé. Les téléphones appairés avec
+> l'ancienne app (token HA longue durée) doivent être ré-appairés avec l'app v2 — puis **supprimez
+> l'ancien token longue durée** dans votre profil HA (Sécurité → Jetons d'accès longue durée).
+
+### Sécurité
+- **Mot de passe jamais stocké** : il ne sert qu'à obtenir un refresh token ; migration v2→v3 qui le retire des entrées existantes.
+- **Réauthentification** HA native (`ConfigEntryAuthFailed`) quand la session TigerTag expire.
+- **API mobile à portée limitée** (`mobile_api.py`) : appairage par code à usage unique (10 min), jetons d'appareil
+  (`ttm1.<id>.<secret>`) dont seul le SHA-256 est stocké, comparaison en temps constant, révocation, limitation
+  des échecs par IP (429) + bannissement IP natif HA. Le jeton n'ouvre aucune autre API Home Assistant.
+- **Carte** : suppression du token HA dans `localStorage` et dans le QR ; plus aucun script chargé depuis un CDN
+  (générateur QR embarqué dans `www/qrcode.mjs`, servi par HA).
+- **Firestore** : validation stricte des UID / rack_id (anti injection de chemin), écritures atomiques
+  (`documents:commit`) avec `currentDocument.exists` (une écriture ne peut plus créer de document).
+- Liens et images limités à `http(s)` ; températures échappées dans la carte ; diagnostics masqués.
+
+### Alignement avec l'écosystème officiel TigerTag
+- Lectures paginées bornées (`pageSize` 200 inventaire / 50 racks) — exigence des futures Security Rules.
+- `updated_at` horodaté par le serveur à chaque écriture, `last_update` en ms.
+- Lecture rack : objet `rack.*` prioritaire, repli sur les anciens champs plats si `rack` est absent.
+- `lockedSlots` des racks respectés ; étage / position hors du rack refusés.
+- Nouveaux attributs : `tier` (TigerTag / TigerTag+ / TigerTag Init / TigerData / TigerData+), `td`, `message`,
+  `emoji`, `id_product`, `link_tips`, `low_stock` ; statistiques `low_stock_uids`, `count_digital`.
+
+### Ajouté
+- Options : intervalle de rafraîchissement (≥ 5 min) et seuil de stock faible.
+- Service `tigertag.nfc_scan` documenté ; diagnostics HA.
+- Carte : fenêtre d'appairage (QR, compte à rebours, code copiable, liste des téléphones, révocation),
+  toasts d'erreur, transitions (cascade, panneau glissant, overlay flouté, onglets animés),
+  accessibilité clavier (Échap, Entrée, focus visible), `prefers-reduced-motion`.
+- Panneau `tigertag-qr-panel` réécrit (servi par l'intégration — il renvoyait 404).
+- Application Android **TigerTag NFC v2** (`mobile/tigertag_nfc`) reconstruite : voir `mobile/README.md`.
+- 27 tests (pytest-homeassistant-custom-component) + tests Flutter.
+
+### Corrigé
+- Bobine vide (0 g) affichée à sa capacité pleine (`0 or measure_gr`).
+- Éjection de l'occupant d'un slot (régression `level`/`position` vs `spool_level`/`spool_position`).
+- Le capteur `sensor.tigertag_statistiques` était supprimé du registre à chaque démarrage.
+- `async_timeout` absent de Home Assistant 2026 (remplacé par `asyncio.timeout`).
+- Erreurs d'authentification Firebase (HTTP 400) remontées en « impossible de se connecter ».
+- Correction automatique des twins relancée à chaque rafraîchissement en tâche orpheline.
+- Recherche de bobine en O(n) répétée pour chaque attribut (index par UID).
+
+---
+
+## [2.1.0] — 2026-06-09 (version déployée, non publiée)
+
+- Service `nfc_scan` + carte `tigertag-nfc-card`, panneau QR, tare stockée dans Firestore (`container_weight`),
+  exclusion mutuelle rack ↔ AMS.
+
+---
+
 ## [2.0.6] — 2026-05-10
 
 ### Corrigé

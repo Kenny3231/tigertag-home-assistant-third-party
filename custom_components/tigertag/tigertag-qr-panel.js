@@ -64,6 +64,9 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, v
 .qr { width: min(300px, 78vw); background: #fff; padding: 16px; border-radius: 16px; box-shadow: 0 18px 40px -20px rgba(0,0,0,.45); transition: filter .4s, opacity .4s; }
 .qr svg { display: block; width: 100%; height: auto; }
 .qr.expired { filter: blur(6px) grayscale(1); opacity: .4; }
+.code { font: 12px/1.4 ui-monospace, monospace; color: var(--secondary-text-color); background: var(--secondary-background-color);
+  border: 1px dashed var(--divider-color); border-radius: 10px; padding: 8px 12px; cursor: pointer; word-break: break-all; max-width: 100%; }
+.code[data-copied]::after { content: "  ✓ copié"; color: var(--tt-green); }
 .timer { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
 ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; align-self: stretch; }
 .dev { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); animation: rise .35s var(--ease-out) both; transition: opacity .25s, transform .25s; }
@@ -157,12 +160,16 @@ class TigerTagQrPanel extends HTMLElement {
         <div class="result" style="margin-top:18px">
           <div class="qr" id="qr" role="img" aria-label="QR code d'appairage">${qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true })}</div>
           <div class="timer" id="timer"></div>
+          <button class="code" id="code" type="button" title="Copier le code (saisie manuelle dans l'app)"></button>
           <ol>
             <li>Ouvre <strong>TigerTag NFC</strong> sur le téléphone</li>
             <li>Touche <strong>Scanner le QR d'appairage</strong></li>
             <li>Vise ce code — le téléphone apparaît ci-dessous</li>
           </ol>
         </div>`;
+      const codeBtn = this.shadowRoot.getElementById("code");
+      codeBtn.textContent = r.code;
+      codeBtn.onclick = () => navigator.clipboard?.writeText(r.code).then(() => { codeBtn.dataset.copied = "1"; });
       const timer = this.shadowRoot.getElementById("timer");
       const box = this.shadowRoot.getElementById("qr");
       clearInterval(this._timer);

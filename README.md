@@ -1,7 +1,7 @@
 # TigerTag — Intégration Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![GitHub release](https://img.shields.io/github/release/Kenny3231/TigerTag.svg)](https://github.com/Kenny3231/TigerTag/releases)
+[![GitHub release](https://img.shields.io/github/release/Kenny3231/tigertag-home-assistant-third-party.svg)](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases)
 ![Maintenance](https://img.shields.io/maintenance/yes/2026.svg)
 
 > **⚠️ Avertissement** : Cette intégration est un projet communautaire **non officiel et non affilié** à TigerTag Project. Elle utilise l'API publique de TigerTag et n'est pas endorsée, soutenue ou maintenue par TigerTag Project.
@@ -30,6 +30,8 @@ Elle inclut :
 - 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
 - 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
 - 🌍 **Traductions** — Français, English, Español, Deutsch, Nederlands
+- 📱 **App Android TigerTag NFC** — scanne une bobine, affiche sa fiche et met à jour son poids (appairage sécurisé, voir plus bas)
+- 🔐 **Sécurité v3** — mot de passe jamais stocké, jetons d'appareil limités et révocables, écritures Firestore atomiques et validées
 
 ---
 
@@ -71,25 +73,47 @@ Elle inclut :
 Choisissez votre mode d'authentification :
 
 #### Mode Email / Mot de passe
-Renseignez votre adresse e-mail et mot de passe TigerTag.
+Renseignez votre adresse e-mail et mot de passe TigerTag. Le mot de passe sert **uniquement** à obtenir
+un jeton de session Firebase : il n'est **jamais enregistré** dans Home Assistant (depuis la v3).
+Si la session expire, Home Assistant affiche une notification « Réauthentification requise ».
 
 #### Mode Token
 Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.0.0.exe](https://github.com/Kenny3231/TigerTag) disponible sur GitHub. L'adresse e-mail est optionnelle dans ce mode.
 
-### 2. Ajouter la ressource Lovelace (mode YAML uniquement)
+### 2. Options
 
-Si votre Lovelace est en **mode YAML**, ajoutez dans `configuration.yaml` :
+**Paramètres → Appareils et services → TigerTag → Configurer** :
+
+| Option | Défaut | Description |
+|--------|--------|-------------|
+| Intervalle de rafraîchissement | 5 min | Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
+| Seuil de stock faible | 250 g | Utilisé par le capteur statistiques, les cartes et l'app mobile |
+
+### 3. Ajouter les ressources Lovelace (mode YAML uniquement)
+
+Les fichiers sont servis directement par l'intégration. En **mode YAML**, ajoutez dans `configuration.yaml` :
 
 ```yaml
 lovelace:
   resources:
     - url: /local/tigertag-card.js
       type: module
+    - url: /local/tigertag-nfc-card.js
+      type: module
+
+# Optionnel : panneau latéral d'appairage des téléphones (réservé aux admins)
+panel_custom:
+  - name: tigertag-qr-panel
+    sidebar_title: TigerTag NFC
+    sidebar_icon: mdi:cellphone-nfc
+    url_path: tigertag-qr
+    module_url: /local/tigertag-qr-panel.js
+    require_admin: true
 ```
 
 En **mode UI**, la ressource est enregistrée automatiquement.
 
-### 3. Ajouter la carte au dashboard
+### 4. Ajouter la carte au dashboard
 
 ```yaml
 type: custom:tigertag-card
@@ -97,6 +121,42 @@ grid_options:
   columns: 48
   rows: auto
 ```
+
+---
+
+## Application mobile TigerTag NFC (Android)
+
+Le code source est dans [`mobile/tigertag_nfc`](mobile/tigertag_nfc) (Flutter).
+
+1. Installez l'APK sur le téléphone (voir [mobile/README.md](mobile/README.md)).
+2. Dans Home Assistant, ouvrez la carte TigerTag → bouton **QR** (ou le panneau *TigerTag NFC*), donnez un nom au téléphone → **Générer le QR d'appairage**.
+3. Dans l'app : **Scanner le QR d'appairage**. C'est tout.
+
+Ensuite : posez le téléphone sur une bobine → la fiche s'ouvre (poids, emplacement, températures, TD HueForge,
+contenu de la puce décodé hors-ligne) et, si l'option est active, la carte TigerTag de Home Assistant affiche la même bobine.
+
+### Modèle de sécurité
+
+| Avant (v1/v2) | Maintenant (v3) |
+|---------------|-----------------|
+| Token HA *longue durée* (accès **administrateur complet** à la maison) saisi dans la carte, stocké dans le `localStorage` du navigateur et mis **en clair dans le QR** | Le QR contient un **code à usage unique valable 10 min** ; l'app l'échange contre un **jeton d'appareil** |
+| Token stocké en clair dans les préférences Android | Jeton dans le **Keystore Android** (EncryptedSharedPreferences), sauvegardes Android désactivées |
+| Le token ouvrait toute l'API Home Assistant | Le jeton n'ouvre **que** `/api/tigertag/mobile/*` : inventaire, scan, poids — rien d'autre |
+| Aucune révocation | Liste des appareils + **révocation** dans la carte / le panneau |
+| Lib QR chargée depuis un CDN externe | Lib QR embarquée, servie par Home Assistant |
+| — | Home Assistant ne stocke que le **SHA-256** du jeton ; anti-bruteforce (429) + bannissement IP natif HA |
+| — | L'app refuse d'envoyer le jeton en **HTTP hors du réseau local** (HTTPS obligatoire à distance) |
+
+API exposée (authentification `Authorization: Bearer ttm1.<id>.<secret>`) :
+
+| Méthode | Chemin | Rôle |
+|---------|--------|------|
+| POST | `/api/tigertag/mobile/pair` | échange du code d'appairage (sans jeton) |
+| GET / DELETE | `/api/tigertag/mobile/device` | état / désappairage par l'app |
+| GET | `/api/tigertag/mobile/inventory` | liste des bobines (twins dédupliqués) |
+| GET | `/api/tigertag/mobile/spool/{uid}` | fiche d'une bobine |
+| POST | `/api/tigertag/mobile/scan` | scan NFC (ouvre la fiche dans HA, résout les libellés de la puce) |
+| POST | `/api/tigertag/mobile/weight` | mise à jour du poids (twin inclus) |
 
 ---
 
@@ -135,7 +195,11 @@ Pour chaque bobine TigerTag :
 | `rack_position` | Position dans le niveau (index 0-based, affiché 1/2/3 dans la carte) |
 | `has_twin` | `true` si la bobine a 2 puces RFID |
 | `twin_uid` | UID de la puce jumelle |
-| `is_plus` | `true` si TigerTag+ (image officielle disponible) |
+| `is_plus` | `true` si TigerTag+ / TigerData+ |
+| `tier` | `TigerTag`, `TigerTag+`, `TigerTag Init`, `TigerData`, `TigerData+` (terminologie officielle) |
+| `td` | Transmission Distance HueForge |
+| `message` / `emoji` | Message libre de la puce |
+| `low_stock` | `true` sous le seuil configuré |
 | `container_weight` | Tare officielle (g) |
 | `link_msds/tds/rohs/reach` | Liens vers les fiches techniques |
 
@@ -145,7 +209,9 @@ Pour chaque bobine TigerTag :
 |----------|-------------|
 | `count_unique` | Nombre de bobines uniques |
 | `total_weight_kg` | Poids total du stock (kg) |
-| `count_low_stock` | Bobines en stock faible (< 250 g) |
+| `count_low_stock` | Bobines sous le seuil de stock faible (option, 250 g par défaut) |
+| `low_stock_uids` | Liste des UID en stock faible (pratique pour les automatisations) |
+| `count_digital` | Bobines TigerData (sans puce) |
 | `racks` | Grille complète des racks avec position de chaque bobine |
 
 ---
@@ -210,6 +276,19 @@ Force un rafraîchissement immédiat de l'inventaire.
 service: tigertag.refresh
 ```
 
+### `tigertag.nfc_scan`
+Ouvre la fiche d'une bobine dans les cartes TigerTag (événement `tigertag_nfc_scan`). Pratique avec une
+étiquette NFC lue par l'app compagnon Home Assistant.
+
+```yaml
+service: tigertag.nfc_scan
+data:
+  uid: "1D01FDF60D1080"
+```
+
+> Depuis la v3, tous les services **échouent explicitement** (UID inconnu, slot verrouillé, rack hors limites,
+> écriture Firestore refusée…) au lieu d'ignorer l'erreur : la carte affiche un message.
+
 ---
 
 ## Règles métier importantes
@@ -217,7 +296,9 @@ service: tigertag.refresh
 - **Rack ↔ AMS exclusifs** : assigner un rack efface l'emplacement AMS, et vice versa
 - **Un seul occupant par slot** : assigner une bobine à un slot occupé éjecte automatiquement l'occupant
 - **Firebase prioritaire** : en cas de désynchronisation, les données Firestore ont toujours raison au prochain refresh
-- **Twin Tag** : toutes les opérations rack et poids sont propagées aux deux UIDs simultanément
+- **Twin Tag** : toutes les opérations rack et poids sont propagées aux deux UIDs dans **un seul commit Firestore atomique**
+- **Slots verrouillés** : les `lockedSlots` définis dans Tiger Studio Manager sont respectés
+- **Jamais de création** : une écriture vers une bobine inexistante est refusée (`currentDocument.exists`)
 
 ---
 
@@ -282,8 +363,11 @@ Les contributions sont les bienvenues ! N'hésitez pas à ouvrir une issue ou un
 
 ```
 custom_components/tigertag/
-├── __init__.py          # Setup, services, enregistrement carte Lovelace
-├── api.py               # Client Firebase REST (auth, Firestore, racks)
+├── __init__.py          # Setup, migration v3, fichiers front
+├── api.py               # Client Firebase REST (auth, Firestore paginé, commits atomiques)
+├── services.py          # Services HA (validation, erreurs explicites)
+├── mobile_api.py        # API mobile : appairage, jetons d'appareil, anti-bruteforce
+├── diagnostics.py       # Diagnostics (données sensibles masquées)
 ├── bambu.py             # Traduction TigerTag → protocole AMS Bambu Lab
 ├── config_flow.py       # Interface de configuration HA (email/password ou token)
 ├── const.py             # Constantes
@@ -291,8 +375,11 @@ custom_components/tigertag/
 ├── helpers.py           # Fonctions partagées
 ├── number.py            # Entités poids modifiables
 ├── sensor.py            # Entités sensors + statistiques
-├── storage.py           # Persistance locale (AMS, tares, tokens, références)
-├── tigertag-card.js     # Carte Lovelace custom
+├── storage.py           # Persistance locale (emplacements AMS, profils, références)
+├── tigertag-card.js     # Carte Lovelace custom (+ appairage mobile)
+├── tigertag-nfc-card.js # Carte « scanner NFC »
+├── tigertag-qr-panel.js # Panneau latéral d'appairage
+├── www/qrcode.mjs       # Générateur QR embarqué (MIT)
 ├── services.yaml        # Déclaration des services
 ├── manifest.json        # Manifeste HACS
 └── translations/        # Traductions FR/EN/DE/ES/NL
@@ -301,6 +388,14 @@ custom_components/tigertag/
     ├── de.json
     ├── es.json
     └── nl.json
+```
+
+### Tests
+
+```bash
+pip install pytest-homeassistant-custom-component
+pytest            # migration, config flow, services, API mobile, sécurité
+cd mobile/tigertag_nfc && flutter test
 ```
 
 ---

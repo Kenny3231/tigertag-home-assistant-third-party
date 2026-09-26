@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  - Seules les autorités de certification du système sont acceptées
+    (les CA installées par l'utilisateur ne permettent pas d'intercepter le TLS).
+  - Le HTTP en clair reste techniquement possible car Home Assistant est souvent
+    joint en http://192.168.x.x:8123 sur le réseau local ; l'app (lib/api.dart)
+    refuse d'envoyer le jeton en HTTP vers toute adresse qui n'est pas locale.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

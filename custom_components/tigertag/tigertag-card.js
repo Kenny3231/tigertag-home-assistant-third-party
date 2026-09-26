@@ -473,6 +473,9 @@ table.tt-table tr.low-stock td { color:var(--tt-red); }
 #tt-qr-container { width: min(260px, 70vw); padding: 14px; box-shadow: var(--tt-shadow-2); transition: filter var(--tt-dur-3), opacity var(--tt-dur-3); }
 #tt-qr-container svg { display: block; width: 100%; height: auto; }
 #tt-qr-container.expired { filter: blur(6px) grayscale(1); opacity: .45; }
+.tt-qr-code-txt { font: 11px/1.4 ui-monospace, monospace; color: var(--secondary-text-color); background: var(--card-background-color);
+  border: 1px dashed var(--divider-color); border-radius: 8px; padding: 6px 10px; cursor: pointer; word-break: break-all; max-width: 100%; }
+.tt-qr-code-txt:hover { color: var(--primary-text-color); border-color: var(--tt-green); }
 .tt-qr-timer { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
 .tt-qr-steps { font-size: 12px; line-height: 1.8; padding-left: 18px; color: var(--primary-text-color); align-self: stretch; }
 .tt-dev-list { display: flex; flex-direction: column; gap: 6px; }
@@ -963,6 +966,7 @@ class TigerTagCard extends HTMLElement {
           <div class="tt-qr-code-wrap">
             <div id="tt-qr-container" role="img" aria-label="QR code d'appairage"></div>
             <div class="tt-qr-timer" id="tt-qr-timer"></div>
+            <button class="tt-qr-code-txt" id="tt-qr-code-txt" type="button" title="Copier le code (saisie manuelle dans l'app)"></button>
             <ol class="tt-qr-steps">
               <li>Ouvre <strong>TigerTag NFC</strong> sur le téléphone</li>
               <li>Touche <strong>Scanner le QR d'appairage</strong></li>
@@ -1019,6 +1023,9 @@ class TigerTagCard extends HTMLElement {
       const box = modal.querySelector("#tt-qr-container");
       box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
       box.classList.remove("expired");
+      const codeBtn = modal.querySelector("#tt-qr-code-txt");
+      codeBtn.textContent = r.code;
+      codeBtn.onclick = () => navigator.clipboard?.writeText(r.code).then(() => this._toast("Code copié", "ok"));
 
       const result = modal.querySelector("#tt-qr-result");
       result.hidden = false;
