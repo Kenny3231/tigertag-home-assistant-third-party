@@ -8,7 +8,7 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-const VERSION = "4.0.0";
+const VERSION = "4.1.0";
 
 // SVG "link / chaîne" inspiré de Flaticon #455691
 const LINK_SVG = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -22,6 +22,7 @@ const CSS = `
   --tt-green: #1D9E75;
   --tt-red:   #E24B4A;
   --tt-blue:  #185FA5;
+  --tt-cyan:  #06B6D4;
   --tt-panel-w: 340px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -221,6 +222,75 @@ input[type=range].tt-range { width: 100%; margin: 0 0 8px; cursor: pointer; acce
 
 .tt-empty { grid-column: 1/-1; text-align: center; padding: 3rem; color: var(--secondary-text-color); font-size: 13px; }
 
+/* ── Popup QR code ── */
+.tt-qr-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 200;
+  align-items: center; justify-content: center;
+}
+.tt-qr-overlay.open { display: flex; }
+.tt-qr-modal {
+  background: var(--card-background-color); border-radius: 14px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.28); width: min(460px, 95vw);
+  max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+}
+.tt-qr-head {
+  display: flex; align-items: center; padding: 14px 16px;
+  border-bottom: 1px solid var(--divider-color); gap: 8px; flex-shrink: 0;
+}
+.tt-qr-head-title { flex: 1; font-size: 14px; font-weight: 500; color: var(--primary-text-color); }
+.tt-qr-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.tt-qr-section { background: var(--secondary-background-color); border-radius: 10px; padding: 12px 14px; }
+.tt-qr-section-title { font-size: 10px; font-weight: 600; color: var(--secondary-text-color);
+  text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; }
+.tt-qr-url-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.tt-qr-url-row:last-child { margin-bottom: 0; }
+.tt-qr-badge { font-size: 9px; padding: 2px 6px; border-radius: 8px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.tt-qr-badge-local  { background: rgba(29,158,117,.15); color: #1D9E75; }
+.tt-qr-badge-remote { background: rgba(24,95,165,.15); color: #185FA5; }
+.tt-qr-url-val { font-size: 11px; font-family: monospace; color: var(--primary-text-color); word-break: break-all; }
+.tt-qr-url-miss { font-size: 11px; color: var(--secondary-text-color); font-style: italic; }
+.tt-qr-field label {
+  display: block; font-size: 10px; font-weight: 600; color: var(--secondary-text-color);
+  text-transform: uppercase; letter-spacing: .07em; margin-bottom: 5px;
+}
+.tt-qr-token-wrap { display: flex; gap: 6px; align-items: center; }
+.tt-qr-token-input {
+  flex: 1; height: 34px; padding: 0 10px; font-size: 12px; font-family: monospace;
+  border-radius: 8px; border: 1px solid var(--divider-color);
+  background: var(--card-background-color); color: var(--primary-text-color); outline: none;
+}
+.tt-qr-token-input:focus { border-color: var(--tt-green); }
+.tt-qr-eye {
+  height: 34px; width: 34px; border-radius: 8px; border: 1px solid var(--divider-color);
+  background: var(--card-background-color); color: var(--secondary-text-color);
+  cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.tt-qr-eye:hover { border-color: var(--tt-green); color: var(--tt-green); }
+.tt-qr-warn {
+  font-size: 11px; color: #f97316;
+  background: rgba(249,115,22,.08); border: 1px solid rgba(249,115,22,.2);
+  border-radius: 7px; padding: 8px 10px; margin-top: 8px;
+}
+.tt-qr-btn {
+  width: 100%; height: 38px; border-radius: 8px; border: none;
+  background: var(--tt-green); color: #fff; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: opacity .15s; margin-top: 2px;
+}
+.tt-qr-btn:hover { opacity: .88; }
+.tt-qr-btn:disabled { opacity: .4; cursor: not-allowed; }
+.tt-qr-code-wrap {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+#tt-qr-container { background: #fff; padding: 12px; border-radius: 10px; display: inline-block; }
+#tt-qr-container canvas, #tt-qr-container img { display: block; }
+.tt-qr-instructions {
+  background: rgba(29,158,117,.07); border: 1px solid rgba(29,158,117,.2);
+  border-radius: 8px; padding: 12px 14px; font-size: 11px; line-height: 1.7;
+  color: var(--primary-text-color); width: 100%;
+}
+.tt-qr-instructions strong { color: var(--tt-green); }
+.tt-qr-instructions ol { padding-left: 16px; margin-top: 4px; }
+
 /* ── Panneau — structure principale ── */
 .tt-panel { display:flex; flex-direction:column; overflow:hidden; }
 .tt-panel-head { flex-shrink:0; }
@@ -309,23 +379,104 @@ class TigerTagCard extends HTMLElement {
     this._initialized = false;
     this._refreshing  = false;
     this._domGrid = this._domOverlay = this._domPanel = this._domFilters = null;
-    this._viewMode = 'grid';   // sera mis à jour par setConfig
-    this._dataHash = null;     // hash des données pour éviter les re-renders inutiles
-    this._sortCol  = 'name';   // colonne de tri courante
-    this._sortDir  = 1;        // 1=asc -1=desc
-    this._domTable = null;
+    this._viewMode       = 'grid';   // sera mis à jour par setConfig
+    this._dataHash       = null;     // hash des données pour éviter les re-renders inutiles
+    this._sortCol        = 'name';   // colonne de tri courante
+    this._sortDir        = 1;        // 1=asc -1=desc
+    this._domTable       = null;
+    this._nfcUnsubscribe = null;     // unsubscribe du bus HA pour les événements NFC
   }
 
+  /* ── Cycle de vie Web Component ──────────────────────────────────────── */
+
+  connectedCallback() {
+    // Souscrire aux événements NFC dès que la carte est dans le DOM.
+    // Si _hass n'est pas encore là, _subscribeNfc() sera rappelé depuis set hass.
+    this._subscribeNfc();
+  }
+
+  disconnectedCallback() {
+    // Libérer la souscription NFC quand la carte est retirée du DOM.
+    this._unsubscribeNfc();
+  }
+
+  _subscribeNfc() {
+    if (this._nfcUnsubscribe) return;           // déjà souscrit
+    if (!this._hass?.connection) return;         // connexion HA pas encore disponible
+    if (this._config.nfcSelection === false) return; // désactivé par config
+
+    this._nfcUnsubscribe = this._hass.connection.subscribeEvents(
+      (event) => this._onNfcScan(event),
+      "tigertag_nfc_scan"
+    );
+  }
+
+  _unsubscribeNfc() {
+    if (!this._nfcUnsubscribe) return;
+    // subscribeEvents retourne une Promise<unsubscribe_fn>
+    Promise.resolve(this._nfcUnsubscribe).then(unsub => {
+      if (typeof unsub === "function") unsub();
+    }).catch(() => {});
+    this._nfcUnsubscribe = null;
+  }
+
+  _onNfcScan(event) {
+    if (this._config.nfcSelection === false) return;
+    // event.data.uid = UID hex (uppercase depuis Python / Firestore)
+    const uid = (event?.data?.uid || "").toUpperCase();
+    if (!uid) return;
+
+    const spools = this._allSpools();
+    // Chercher par uid principal ou twin_uid
+    const spool = spools.find(s => s.uid.toUpperCase() === uid)
+               || spools.find(s => s.twin_uid && s.twin_uid.toUpperCase() === uid);
+
+    if (!spool) {
+      console.warn("[TigerTag] NFC scan — bobine introuvable pour UID:", uid);
+      return;
+    }
+    this._openPanel(spool);
+  }
+
+  /* ── Configuration ───────────────────────────────────────────────────── */
+
   setConfig(cfg) {
-    this._config   = { title: cfg.title || null, defaultView: cfg.default_view || 'grid' };
-    // Initialiser le mode vue depuis la config — setConfig est appelé avant _initDOM
+    const prevNfc = this._config?.nfcSelection;
+    const tabs = cfg.tabs || {};
+    this._config = {
+      title:        cfg.title        || null,
+      defaultView:  cfg.default_view || 'grid',
+      nfcSelection: cfg.nfc_selection !== false,
+      showQr:       cfg.show_qr !== false,
+      showInfo:     tabs.info      !== false,
+      showWeight:   tabs.weight    !== false,
+      showLocation: tabs.location  !== false,
+      defaultTab:   cfg.default_tab || 'info',
+    };
+    // Garantir que le defaultTab correspond à un onglet activé
+    const enabled = ['info','weight','location'].filter(k => this._config['show' + k.charAt(0).toUpperCase() + k.slice(1)]);
+    if (!enabled.includes(this._config.defaultTab)) this._config.defaultTab = enabled[0] || 'info';
+
     this._viewMode = this._config.defaultView;
+
+    if (prevNfc !== undefined && prevNfc !== this._config.nfcSelection) {
+      if (this._config.nfcSelection) this._subscribeNfc();
+      else this._unsubscribeNfc();
+    }
+  }
+
+  static getConfigElement() {
+    return document.createElement("tigertag-card-editor");
   }
   static getStubConfig() { return { type: "custom:tigertag-card" }; }
 
   set hass(hass) {
     this._hass = hass;
     if (!this._initialized) { this._initDOM(); this._initialized = true; }
+
+    // Souscrire aux événements NFC maintenant que la connexion HA est disponible
+    // (peut arriver après connectedCallback si hass arrive plus tard)
+    this._subscribeNfc();
 
     // Ne re-render la grille que si les données ont réellement changé.
     // HA appelle set hass très fréquemment (toutes les secondes) — sans ce
@@ -493,6 +644,16 @@ class TigerTagCard extends HTMLElement {
     refreshBtn.addEventListener("click", () => this._doRefresh(refreshBtn));
     tb.appendChild(refreshBtn);
 
+    // Bouton QR code (config app NFC) — affiché selon config
+    if (this._config.showQr !== false) {
+      const qrBtn = document.createElement("button");
+      qrBtn.className = "tt-btn-refresh";
+      qrBtn.title = "Générer le QR code de configuration — App TigerHome NFC";
+      qrBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="5" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="16" y="5" width="3" height="3" fill="currentColor" stroke="none"/><rect x="5" y="16" width="3" height="3" fill="currentColor" stroke="none"/><path d="M14 14h3v3h-3zm3 0h3v3h-3zm0 3v3h-3m3 0h3v-3"/></svg>`;
+      qrBtn.addEventListener("click", () => this._openQrPopup());
+      tb.appendChild(qrBtn);
+    }
+
     // Toggle Grille / Tableau
     const viewToggle = document.createElement("div");
     viewToggle.className = "tt-view-toggle";
@@ -547,7 +708,14 @@ class TigerTagCard extends HTMLElement {
 
     this._amsState = { tray: null, profile: null, uid: null, spool: null };
 
-    this.shadowRoot.replaceChildren(style, root, this._domOverlay, this._domPanel);
+    // Popup QR (initialisée vide, remplie à la demande)
+    this._domQrOverlay = document.createElement("div");
+    this._domQrOverlay.className = "tt-qr-overlay";
+    this._domQrOverlay.addEventListener("click", e => {
+      if (e.target === this._domQrOverlay) this._closeQrPopup();
+    });
+
+    this.shadowRoot.replaceChildren(style, root, this._domOverlay, this._domPanel, this._domQrOverlay);
     this._buildFilters();
   }
 
@@ -581,6 +749,146 @@ class TigerTagCard extends HTMLElement {
     finally {
       setTimeout(() => { this._refreshing = false; btn.classList.remove("spinning"); }, 1500);
     }
+  }
+
+  /* ── Popup QR code ───────────────────────────────────────────────────── */
+  async _openQrPopup() {
+    if (!this._domQrOverlay) return;
+
+    const LS_KEY = "tigertag_ha_token";
+    const savedToken = localStorage.getItem(LS_KEY) || "";
+
+    // Récupérer les URLs HA
+    let internalUrl = "", externalUrl = "";
+    try {
+      const cfg = await this._hass.connection.sendMessagePromise({ type: "get_config" });
+      internalUrl = (cfg.internal_url || "").replace(/\/$/, "");
+      externalUrl = (cfg.external_url || "").replace(/\/$/, "");
+    } catch (_) {}
+
+    const urlRow = (badge, cls, url) => url
+      ? `<div class="tt-qr-url-row"><span class="tt-qr-badge ${cls}">${badge}</span><span class="tt-qr-url-val">${this._esc(url)}</span></div>`
+      : `<div class="tt-qr-url-row"><span class="tt-qr-badge ${cls}">${badge}</span><span class="tt-qr-url-miss">Non définie dans HA (Paramètres → Réseau)</span></div>`;
+
+    const modal = document.createElement("div");
+    modal.className = "tt-qr-modal";
+    modal.innerHTML = `
+      <div class="tt-qr-head">
+        <div class="tt-qr-head-title">📱 TigerTag NFC — QR de configuration</div>
+        <button class="tt-panel-close" id="tt-qr-close">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="2" y1="2" x2="12" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="2" x2="2" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="tt-qr-body">
+        <div class="tt-qr-section">
+          <div class="tt-qr-section-title">URLs Home Assistant</div>
+          ${urlRow("Local",  "tt-qr-badge-local",  internalUrl)}
+          ${urlRow("Distant","tt-qr-badge-remote", externalUrl)}
+        </div>
+        <div class="tt-qr-section">
+          <div class="tt-qr-section-title">Token d'accès</div>
+          <div class="tt-qr-field">
+            <label>Long-Lived Access Token</label>
+            <div class="tt-qr-token-wrap">
+              <input type="password" class="tt-qr-token-input" id="tt-qr-token"
+                placeholder="Colle ton token ici…"
+                value="${this._esc(savedToken)}" autocomplete="off"/>
+              <button class="tt-qr-eye" id="tt-qr-eye" title="Afficher / masquer">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="tt-qr-eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <div class="tt-qr-warn">⚠️ Ce token donne accès à ton HA. Ne partage jamais ce QR code publiquement. Il est sauvegardé localement dans ce navigateur.</div>
+          </div>
+          <button class="tt-qr-btn" id="tt-qr-gen" ${savedToken ? "" : "disabled"}>Générer le QR code</button>
+        </div>
+        <div class="tt-qr-section" id="tt-qr-result" style="display:none">
+          <div class="tt-qr-section-title">QR Code à scanner</div>
+          <div class="tt-qr-code-wrap">
+            <div id="tt-qr-container"></div>
+            <div class="tt-qr-instructions">
+              <strong>Comment utiliser :</strong>
+              <ol>
+                <li>Ouvre l'app <strong>TigerTag NFC</strong> sur ton téléphone Android</li>
+                <li>Appuie sur <strong>⚙ Configurer Home Assistant</strong></li>
+                <li>Appuie sur <strong>Scanner QR</strong></li>
+                <li>Pointe la caméra vers ce QR code — la config est importée ✓</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    this._domQrOverlay.innerHTML = "";
+    this._domQrOverlay.appendChild(modal);
+    this._domQrOverlay.classList.add("open");
+
+    // Listeners
+    modal.querySelector("#tt-qr-close").addEventListener("click", () => this._closeQrPopup());
+
+    const tokenInput = modal.querySelector("#tt-qr-token");
+    const genBtn     = modal.querySelector("#tt-qr-gen");
+    const eyeBtn     = modal.querySelector("#tt-qr-eye");
+
+    eyeBtn.addEventListener("click", () => {
+      const show = tokenInput.type === "password";
+      tokenInput.type = show ? "text" : "password";
+      // Changer l'icône œil/barré
+      eyeBtn.querySelector("svg").innerHTML = show
+        ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>`
+        : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+    });
+
+    tokenInput.addEventListener("input", () => {
+      genBtn.disabled = !tokenInput.value.trim();
+    });
+
+    genBtn.addEventListener("click", async () => {
+      const token = tokenInput.value.trim();
+      if (!token) return;
+      // Sauvegarder dans localStorage
+      localStorage.setItem(LS_KEY, token);
+      await this._generateQr(modal, token, internalUrl, externalUrl);
+    });
+
+    // Si un token est déjà là, générer directement
+    if (savedToken) {
+      await this._generateQr(modal, savedToken, internalUrl, externalUrl);
+    }
+  }
+
+  _closeQrPopup() {
+    if (this._domQrOverlay) this._domQrOverlay.classList.remove("open");
+  }
+
+  async _generateQr(modal, token, urlLocal, urlRemote) {
+    const resultSec  = modal.querySelector("#tt-qr-result");
+    const qrContainer = modal.querySelector("#tt-qr-container");
+    qrContainer.innerHTML = "";
+    resultSec.style.display = "";
+
+    const payload = JSON.stringify({
+      token,
+      url_local:  urlLocal  || "",
+      url_remote: urlRemote || "",
+    });
+
+    // Charger qrcodejs si nécessaire (dans le document principal, pas le Shadow DOM)
+    if (!window.QRCode) {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+        s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    new window.QRCode(qrContainer, {
+      text: payload, width: 220, height: 220,
+      colorDark: "#000000", colorLight: "#ffffff",
+      correctLevel: window.QRCode.CorrectLevel.M,
+    });
+
+    resultSec.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   /* ── Données ─────────────────────────────────────────────────────────── */
@@ -1070,7 +1378,10 @@ class TigerTagCard extends HTMLElement {
     if (s.ams_entity && this._hass && this._hass.states[s.ams_entity]) {
       const trayState = this._hass.states[s.ams_entity];
       amsLabel = trayState.attributes.friendly_name || s.ams_entity;
-      amsLabel = amsLabel.replace(/emplacement\s*/i, "T").replace(/\s+/g, " ").trim();
+      amsLabel = amsLabel
+        .replace(/emplacement\s*/i, "T")
+        .replace(/externalspool/i, "External").replace(/\s*bobine externe\s*/i, "")
+        .replace(/\s+/g, " ").trim();
     }
 
     // Badges en overlay sur l'image — ordre : emplacement → TigerTag/TigerTag+
@@ -1143,8 +1454,8 @@ class TigerTagCard extends HTMLElement {
     metaEl.textContent = nameParts;
     titleWrap.appendChild(titleEl);
     titleWrap.appendChild(metaEl);
-    head.appendChild(closeBtn);
     head.appendChild(titleWrap);
+    head.appendChild(closeBtn);
     frag.appendChild(head);
 
     // ── 1. Image / SVG ─────────────────────────────────────────────────────
@@ -1210,36 +1521,58 @@ class TigerTagCard extends HTMLElement {
     const scrollZone = document.createElement("div");
     scrollZone.className = "tt-panel-scroll";
 
-    // ── 4. Split Poids / Emplacement ───────────────────────────────────────
+    // ── 4. Tabs dynamiques selon config (Infos / Poids / Emplacement) ────────
     const splitWrap = document.createElement("div");
     splitWrap.className = "tt-panel-split";
     splitWrap.style.cssText = "overflow:hidden";
 
-    // Toggle Poids / Emplacement
+    const ALL_TABS = [
+      { key: "info",     label: "ℹ Infos",  show: this._config.showInfo     !== false },
+      { key: "weight",   label: "⚖ Poids",  show: this._config.showWeight   !== false },
+      { key: "location", label: "📍 Empl.", show: this._config.showLocation !== false },
+    ];
+    const visibleTabs = ALL_TABS.filter(t => t.show).length ? ALL_TABS.filter(t => t.show) : ALL_TABS;
+    const defaultTabKey = this._config.defaultTab || "info";
+    const defaultIdx    = Math.max(0, visibleTabs.findIndex(t => t.key === defaultTabKey));
+
     const toggleRow = document.createElement("div");
     toggleRow.className = "tt-tabs";
-    const tabPoids = document.createElement("div");
-    tabPoids.className = "tt-tab active"; tabPoids.textContent = "⚖ Poids";
-    const tabEmpl = document.createElement("div");
-    tabEmpl.className = "tt-tab"; tabEmpl.textContent = "📍 Emplacement";
-    toggleRow.appendChild(tabPoids); toggleRow.appendChild(tabEmpl);
-    splitWrap.appendChild(toggleRow);
+
+    // Onglet Infos
+    const bodyInfo = document.createElement("div");
+    bodyInfo.className = "tt-tab-content";
+    bodyInfo.style.cssText = "padding:12px;overflow:hidden;gap:12px";
 
     // Onglet Poids
     const bodyPoids = document.createElement("div");
-    bodyPoids.className = "tt-tab-content active";
+    bodyPoids.className = "tt-tab-content";
     bodyPoids.style.cssText = "padding:12px;overflow:hidden";
 
     // Onglet Emplacement
     const bodyEmpl = document.createElement("div");
     bodyEmpl.className = "tt-tab-content";
 
+    const bodyByKey = { info: bodyInfo, weight: bodyPoids, location: bodyEmpl };
+    const tabEls = [], bodyEls = [];
+
     const switchTab = (i) => {
-      [tabPoids, tabEmpl].forEach((t,j) => t.classList.toggle("active", i===j));
-      [bodyPoids, bodyEmpl].forEach((b,j) => b.classList.toggle("active", i===j));
+      tabEls.forEach((t, j)  => t.classList.toggle("active", i === j));
+      bodyEls.forEach((b, j) => { b.classList.toggle("active", i === j); b.style.display = (i === j) ? "flex" : "none"; });
     };
-    tabPoids.addEventListener("click", () => switchTab(0));
-    tabEmpl.addEventListener("click",  () => switchTab(1));
+
+    visibleTabs.forEach((t, i) => {
+      const btn = document.createElement("div");
+      btn.className = "tt-tab" + (i === defaultIdx ? " active" : "");
+      btn.textContent = t.label;
+      btn.addEventListener("click", () => switchTab(i));
+      toggleRow.appendChild(btn);
+      tabEls.push(btn);
+      const body = bodyByKey[t.key];
+      body.style.display = (i === defaultIdx) ? "flex" : "none";
+      if (i === defaultIdx) body.classList.add("active");
+      bodyEls.push(body);
+    });
+    splitWrap.appendChild(toggleRow);
 
     // Contenu onglet Poids
     const pct = this._pct(w, s.capacity);
@@ -1377,17 +1710,10 @@ class TigerTagCard extends HTMLElement {
     };
     if (tSave_) tSave_.addEventListener("click", saveTareAndResync);
 
-    splitWrap.appendChild(bodyPoids);
-
-    // Contenu onglet Emplacement
-    this._buildEmplacementTab(bodyEmpl, s);
-    splitWrap.appendChild(bodyEmpl);
-    scrollZone.appendChild(splitWrap);
-
-    // ── 5. Paramètres d'impression ──────────────────────────────────────────
+    // ── Contenu onglet Infos : températures + détails + liens ───────────────
+    // Paramètres d'impression
     if (s.nozzle_min || s.nozzle_max || s.bed_min || s.bed_max || s.dry_temp) {
       const tSec = document.createElement("div");
-      tSec.style.padding = "12px 12px 12px";
       tSec.innerHTML = `<div class="tt-section-label">Paramètres d'impression</div>
         <div class="tt-temp-grid">
           ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${s.nozzle_min||"?"}–${s.nozzle_max||"?"} °C</div></div>`:""}
@@ -1395,12 +1721,10 @@ class TigerTagCard extends HTMLElement {
           ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${s.dry_temp} °C</div></div>`:""}
           ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${s.dry_time} h</div></div>`:""}
         </div>`;
-      scrollZone.appendChild(tSec);
+      bodyInfo.appendChild(tSec);
     }
 
-    // ── 6. Détails ─────────────────────────────────────────────────────────
-    const detSec = document.createElement("div");
-    detSec.style.padding = "0 12px 12px";
+    // Détails
     const detItems = [
       ["UID",      s.uid],
       ["SKU",      s.sku],
@@ -1410,6 +1734,7 @@ class TigerTagCard extends HTMLElement {
     ].filter(([,v]) => v);
 
     if (detItems.length) {
+      const detSec = document.createElement("div");
       detSec.innerHTML = `<div class="tt-section-label">Détails</div>`;
       const dl = document.createElement("dl");
       dl.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:11px;margin:0";
@@ -1423,6 +1748,7 @@ class TigerTagCard extends HTMLElement {
         dl.appendChild(dt); dl.appendChild(dd);
       });
       detSec.appendChild(dl);
+      bodyInfo.appendChild(detSec);
     }
 
     // Liens
@@ -1436,8 +1762,10 @@ class TigerTagCard extends HTMLElement {
     ].filter(([,v]) => v && v !== "--");
 
     if (links.length) {
+      const linkSec = document.createElement("div");
+      linkSec.innerHTML = `<div class="tt-section-label">Liens</div>`;
       const linkRow = document.createElement("div");
-      linkRow.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:8px";
+      linkRow.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:4px";
       links.forEach(([label, url]) => {
         const a = document.createElement("a");
         a.href = url; a.target = "_blank";
@@ -1445,10 +1773,21 @@ class TigerTagCard extends HTMLElement {
         a.textContent = label;
         linkRow.appendChild(a);
       });
-      detSec.appendChild(linkRow);
+      linkSec.appendChild(linkRow);
+      bodyInfo.appendChild(linkSec);
     }
 
-    if (detItems.length || links.length) scrollZone.appendChild(detSec);
+    if (!s.nozzle_min && !s.nozzle_max && !s.bed_min && !s.bed_max && !s.dry_temp && !detItems.length && !links.length) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "font-size:12px;color:var(--secondary-text-color);padding:8px 0";
+      empty.textContent = "Aucune information disponible pour cette bobine.";
+      bodyInfo.appendChild(empty);
+    }
+
+    // Peupler emplacement puis appendre dans l'ordre des tabs visibles
+    if (visibleTabs.some(t => t.key === "location")) this._buildEmplacementTab(bodyEmpl, s);
+    visibleTabs.forEach(t => splitWrap.appendChild(bodyByKey[t.key]));
+    scrollZone.appendChild(splitWrap);
 
     frag.appendChild(scrollZone);
     return frag;
@@ -1609,46 +1948,122 @@ class TigerTagCard extends HTMLElement {
 
     panel.querySelectorAll("[data-slot-eid]").forEach(slot => {
       const eid = slot.dataset.slotEid;
-      if (eid !== s.ams_entity) return;
 
-      // Bordure verte
-      slot.style.border = "2px solid var(--tt-green)";
+      if (eid === s.ams_entity) {
+        // ── Slot cible : afficher les données TigerTag (cyan = emplacement actuel) ──
+        slot.style.border = "2px solid var(--tt-cyan)";
+        slot.innerHTML = "";
 
-      // Vider et reconstruire le contenu du slot avec les données TigerTag
-      slot.innerHTML = "";
+        const pct = Math.round(this._pct(s.weight, s.capacity));
+        const col = s.color_hex || "#888888";
 
-      const pct = Math.round(this._pct(s.weight, s.capacity));
-      const col = s.color_hex || "#888888";
+        const fill = document.createElement("div");
+        fill.style.cssText = `position:absolute;bottom:0;width:100%;height:${pct}%;background:${col}22`;
+        slot.appendChild(fill);
 
-      // Barre de remplissage
-      const fill = document.createElement("div");
-      fill.style.cssText = `position:absolute;bottom:0;width:100%;height:${pct}%;background:${col}22`;
-      slot.appendChild(fill);
+        const pctLbl = document.createElement("div");
+        pctLbl.style.cssText = `position:absolute;bottom:2px;width:100%;text-align:center;font-size:9px;font-weight:500;color:${col}`;
+        pctLbl.textContent = pct + "%";
+        slot.appendChild(pctLbl);
 
-      // Pourcentage
-      const pctLbl = document.createElement("div");
-      pctLbl.style.cssText = `position:absolute;bottom:2px;width:100%;text-align:center;font-size:9px;font-weight:500;color:${col}`;
-      pctLbl.textContent = pct + "%";
-      slot.appendChild(pctLbl);
+        const dot = document.createElement("div");
+        dot.style.cssText = `position:absolute;top:5px;left:50%;transform:translateX(-50%);
+          width:11px;height:11px;border-radius:50%;background:${col};
+          border:0.5px solid var(--card-background-color)`;
+        slot.appendChild(dot);
 
-      // Dot couleur
-      const dot = document.createElement("div");
-      dot.style.cssText = `position:absolute;top:5px;left:50%;transform:translateX(-50%);
-        width:11px;height:11px;border-radius:50%;background:${col};
-        border:0.5px solid var(--card-background-color)`;
-      slot.appendChild(dot);
+        const colEl = slot.parentElement;
+        if (colEl) {
+          const nameLbl = colEl.children[2];
+          const badge   = colEl.children[3];
+          if (nameLbl) nameLbl.textContent = s.name || "—";
+          if (badge) {
+            badge.style.background = s.is_plus ? "#fff3e0" : "#e8f5e9";
+            badge.style.color      = s.is_plus ? "#bf360c" : "#1b5e20";
+            badge.textContent      = s.is_plus ? "TigerTag+" : "TigerTag";
+          }
+        }
 
-      // Le slot (bar-wrap) est children[1] du col
-      // Structure col.children : [0]=lbl(T4), [1]=slot(bar-wrap), [2]=name, [3]=badge
-      const colEl = slot.parentElement;
-      if (colEl) {
-        const nameLbl = colEl.children[2];
-        const badge   = colEl.children[3];
-        if (nameLbl) nameLbl.textContent = s.name || "—";
-        if (badge) {
-          badge.style.background = s.is_plus ? "#fff3e0" : "#e8f5e9";
-          badge.style.color      = s.is_plus ? "#bf360c" : "#1b5e20";
-          badge.textContent      = s.is_plus ? "TigerTag+" : "TigerTag";
+      } else {
+        // ── Autres slots : vérifier si une autre bobine TigerTag y est ──────
+        // _allSpools() lit hass.states (source de vérité pour les autres bobines)
+        // On exclut aussi le twin_uid (muté localement mais hass.states encore stale)
+        const excludeUids = new Set([s.uid, s.twin_uid].filter(Boolean));
+        const otherSpool = this._allSpools().find(
+          sp => sp.ams_entity === eid && !excludeUids.has(sp.uid)
+        );
+        if (otherSpool) return; // Laisser l'affichage TigerTag de l'autre bobine intact
+
+        // Ce slot n'a plus de bobine TigerTag → reset vers état Bambu / Vide
+        delete slot.dataset.slotSelected;
+
+        const trayState = this._hass?.states?.[eid];
+        if (!trayState) {
+          slot.style.border = "0.5px solid var(--divider-color)";
+          slot.innerHTML = "";
+          return;
+        }
+
+        const a        = trayState.attributes;
+        const tagUid   = (a.tag_uid || "").replace(/0/g, "");
+        const hasRfid  = tagUid.length > 0;
+        const remain   = (a.remain != null && a.remain >= 0) ? a.remain : null;
+        const isActive = a.active;
+
+        let dotColor  = "var(--divider-color)";
+        let fillColor = "transparent";
+        if (hasRfid) {
+          let rawCol = a.tray_color || (a.cols && a.cols[0]) || "";
+          rawCol = rawCol.replace(/^#/, "").slice(0, 6);
+          dotColor  = rawCol.length === 6 ? "#" + rawCol : "#888888";
+          fillColor = dotColor + "22";
+        }
+
+        slot.style.border = "0.5px solid var(--divider-color)";
+        slot.innerHTML = "";
+
+        if (remain !== null) {
+          const fill = document.createElement("div");
+          fill.style.cssText = `position:absolute;bottom:0;width:100%;height:${remain}%;background:${fillColor};transition:height .3s`;
+          slot.appendChild(fill);
+          const pctLbl = document.createElement("div");
+          pctLbl.style.cssText = `position:absolute;bottom:2px;width:100%;text-align:center;font-size:9px;font-weight:500;color:${dotColor}`;
+          pctLbl.textContent = remain + "%";
+          slot.appendChild(pctLbl);
+        } else if (!hasRfid) {
+          const emptyLbl = document.createElement("div");
+          emptyLbl.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--secondary-text-color)";
+          emptyLbl.textContent = "Vide";
+          slot.appendChild(emptyLbl);
+        }
+
+        const dot = document.createElement("div");
+        dot.style.cssText = `position:absolute;top:5px;left:50%;transform:translateX(-50%);width:11px;height:11px;border-radius:50%;background:${dotColor};border:0.5px solid var(--card-background-color)`;
+        slot.appendChild(dot);
+
+        if (isActive) {
+          const act = document.createElement("div");
+          act.style.cssText = "position:absolute;top:2px;right:3px;font-size:8px;color:var(--tt-green)";
+          act.textContent = "▶";
+          slot.appendChild(act);
+        }
+
+        const colEl = slot.parentElement;
+        if (colEl) {
+          const nameLbl = colEl.children[2];
+          const badge   = colEl.children[3];
+          if (nameLbl) nameLbl.textContent = hasRfid ? (a.type || "Bambu") : "—";
+          if (badge) {
+            if (hasRfid) {
+              badge.style.background = "#f3e5f5";
+              badge.style.color      = "#6a1b9a";
+              badge.textContent      = "Bambu Lab";
+            } else {
+              badge.style.background = "";
+              badge.style.color      = "var(--secondary-text-color)";
+              badge.textContent      = "—";
+            }
+          }
         }
       }
     });
@@ -1842,8 +2257,8 @@ class TigerTagCard extends HTMLElement {
         for (let i = 0; i < nbPos; i++) {
           const isCurrent  = (level === getCurLevel() && i === getCurPos()); // slot actuel de cette bobine
           const isOccupied = !!(occupied[level] && occupied[level][i] !== undefined);
-          // Rouge si slot actuel OU occupé par une autre bobine
-          const dot = (isCurrent || isOccupied) ? "🔴" : "🟢";
+          // 🔵 = emplacement actuel de cette bobine  🔴 = pris par une autre  🟢 = libre
+          const dot = isCurrent ? "🔵" : isOccupied ? "🔴" : "🟢";
           const o   = document.createElement("option");
           o.value   = i;
           o.textContent = `${dot} ${posLabel_human(i)}`;
@@ -2033,7 +2448,7 @@ class TigerTagCard extends HTMLElement {
           slot.dataset.slotEid = e.entity_id;
           slot.style.cssText = `
             width:100%;border-radius:6px;height:80px;position:relative;overflow:hidden;
-            border:${isCurrent ? "2px solid var(--tt-green)" : "0.5px solid var(--divider-color)"};
+            border:${isCurrent ? "2px solid var(--tt-cyan)" : "0.5px solid var(--divider-color)"};
             background:var(--secondary-background-color);
           `;
 
@@ -2255,7 +2670,7 @@ class TigerTagCard extends HTMLElement {
         setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
       } finally {
         validateBtn.disabled = false;
-        refreshBtn();
+        _refreshAssignBtn();
       }
     });
     container.appendChild(validateBtn);
@@ -2443,7 +2858,10 @@ class TigerTagCard extends HTMLElement {
     _shortAmsName(entityId) {
     if (!entityId || !this._hass || !this._hass.states[entityId]) return entityId;
     const name = this._hass.states[entityId].attributes.friendly_name || entityId;
-    return name.replace(/emplacement\s*/i,"T").trim();
+    return name
+      .replace(/emplacement\s*/i, "T")
+      .replace(/externalspool/i, "External").replace(/\s*bobine externe\s*/i, "")
+      .replace(/\s+/g, " ").trim();
   }
   _pct(w,c)      { return Math.round(Math.max(0, Math.min(100, w/(c||1000)*100))); }
   _barColor(w,c) {
@@ -2462,6 +2880,342 @@ class TigerTagCard extends HTMLElement {
 }
 
 customElements.define("tigertag-card", TigerTagCard);
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Éditeur visuel Lovelace — TigerTagCardEditor
+   Affiché dans l'UI d'édition de carte de HA quand on clique "Modifier"
+   ══════════════════════════════════════════════════════════════════════════ */
+
+const EDITOR_CSS = `
+:host { display: block; font-family: var(--primary-font-family, sans-serif); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+.ed-form { display: flex; flex-direction: column; gap: 18px; padding: 4px 0; }
+
+.ed-field { display: flex; flex-direction: column; gap: 5px; }
+.ed-label {
+  font-size: 11px; font-weight: 500; color: var(--secondary-text-color);
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.ed-input {
+  height: 36px; padding: 0 10px; font-size: 13px;
+  border-radius: 8px; border: 1px solid var(--divider-color);
+  background: var(--card-background-color); color: var(--primary-text-color);
+  outline: none; transition: border-color .15s; width: 100%;
+}
+.ed-input:focus { border-color: #1D9E75; }
+
+/* Sélecteur de vue — boutons radio visuels */
+.ed-view-group { display: flex; gap: 6px; }
+.ed-view-btn {
+  flex: 1; height: 56px; border-radius: 8px;
+  border: 1px solid var(--divider-color); background: var(--card-background-color);
+  color: var(--secondary-text-color); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 5px; font-size: 11px;
+  transition: all .12s; user-select: none;
+}
+.ed-view-btn:hover { border-color: #1D9E75; color: #1D9E75; }
+.ed-view-btn.active { border: 2px solid #1D9E75; color: #1D9E75; background: color-mix(in srgb, #1D9E75 8%, transparent); }
+.ed-view-btn svg { width: 18px; height: 18px; }
+
+/* Toggle NFC */
+.ed-toggle-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--secondary-background-color);
+  border-radius: 8px; padding: 10px 12px;
+}
+.ed-toggle-label { font-size: 13px; color: var(--primary-text-color); }
+.ed-toggle-sub   { font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; }
+
+.ed-toggle {
+  position: relative; width: 40px; height: 22px; flex-shrink: 0;
+}
+.ed-toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+.ed-toggle-track {
+  position: absolute; inset: 0; border-radius: 11px;
+  background: var(--divider-color); transition: background .2s; cursor: pointer;
+}
+.ed-toggle input:checked + .ed-toggle-track { background: #1D9E75; }
+.ed-toggle-thumb {
+  position: absolute; top: 3px; left: 3px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+  transition: transform .2s; pointer-events: none;
+}
+.ed-toggle input:checked ~ .ed-toggle-thumb { transform: translateX(18px); }
+
+.ed-hint { font-size: 11px; color: var(--secondary-text-color); line-height: 1.4; }
+`;
+
+class TigerTagCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+  }
+
+  setConfig(cfg) {
+    const tabs = cfg.tabs || {};
+    this._config = {
+      ...cfg,
+      title:         cfg.title         || "",
+      default_view:  cfg.default_view  || "grid",
+      nfc_selection: cfg.nfc_selection !== false,
+      show_qr:       cfg.show_qr !== false,
+      tabs: {
+        info:     tabs.info     !== false,
+        weight:   tabs.weight   !== false,
+        location: tabs.location !== false,
+      },
+      default_tab: cfg.default_tab || "info",
+    };
+    this._render();
+  }
+
+  _fire(partial) {
+    // Merger le partial dans la config complète puis émettre
+    this._config = { ...this._config, ...partial };
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config: this._config },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+
+  _render() {
+    const style = document.createElement("style");
+    style.textContent = EDITOR_CSS;
+
+    const form = document.createElement("div");
+    form.className = "ed-form";
+
+    // ── Titre ──────────────────────────────────────────────────────────────
+    const titleField = document.createElement("div");
+    titleField.className = "ed-field";
+    titleField.innerHTML = `<div class="ed-label">Titre de la carte</div>`;
+    const titleInput = document.createElement("input");
+    titleInput.className = "ed-input";
+    titleInput.type = "text";
+    titleInput.placeholder = "TigerTag (laisser vide pour masquer)";
+    titleInput.value = this._config.title || "";
+    titleInput.addEventListener("input", e => {
+      this._config = { ...this._config, title: e.target.value || null };
+      this._fire(this._config);
+    });
+    titleField.appendChild(titleInput);
+    form.appendChild(titleField);
+
+    // ── Vue par défaut ─────────────────────────────────────────────────────
+    const viewField = document.createElement("div");
+    viewField.className = "ed-field";
+    viewField.innerHTML = `<div class="ed-label">Vue par défaut</div>`;
+
+    const viewGroup = document.createElement("div");
+    viewGroup.className = "ed-view-group";
+
+    const makeViewBtn = (value, label, svgPath) => {
+      const btn = document.createElement("button");
+      btn.className = "ed-view-btn" + (this._config.default_view === value ? " active" : "");
+      btn.type = "button";
+      btn.innerHTML = `<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">${svgPath}</svg><span>${label}</span>`;
+      btn.addEventListener("click", () => {
+        viewGroup.querySelectorAll(".ed-view-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        this._config = { ...this._config, default_view: value };
+        this._fire(this._config);
+      });
+      return btn;
+    };
+
+    const btnGrid = makeViewBtn(
+      "grid", "Grille",
+      `<rect x="1" y="1" width="6" height="6" rx="1"/>
+       <rect x="11" y="1" width="6" height="6" rx="1"/>
+       <rect x="1" y="11" width="6" height="6" rx="1"/>
+       <rect x="11" y="11" width="6" height="6" rx="1"/>`
+    );
+    const btnTable = makeViewBtn(
+      "table", "Tableau",
+      `<rect x="1" y="1" width="16" height="4" rx="1"/>
+       <rect x="1" y="7" width="16" height="4" rx="1"/>
+       <rect x="1" y="13" width="16" height="4" rx="1"/>`
+    );
+    viewGroup.appendChild(btnGrid);
+    viewGroup.appendChild(btnTable);
+    viewField.appendChild(viewGroup);
+    form.appendChild(viewField);
+
+    // ── Sélection NFC ──────────────────────────────────────────────────────
+    const nfcField = document.createElement("div");
+    nfcField.className = "ed-field";
+    nfcField.innerHTML = `<div class="ed-label">Application TigerHome NFC</div>`;
+
+    const toggleRow = document.createElement("div");
+    toggleRow.className = "ed-toggle-row";
+
+    const toggleLabels = document.createElement("div");
+    toggleLabels.innerHTML = `
+      <div class="ed-toggle-label">Sélection automatique via NFC</div>
+      <div class="ed-toggle-sub">Scanner une puce ouvre automatiquement la bobine dans la carte</div>`;
+
+    const toggleWrap = document.createElement("label");
+    toggleWrap.className = "ed-toggle";
+    toggleWrap.title = "Activer / désactiver la sélection NFC";
+
+    const toggleInput = document.createElement("input");
+    toggleInput.type = "checkbox";
+    toggleInput.checked = this._config.nfc_selection !== false;
+
+    const toggleTrack = document.createElement("div");
+    toggleTrack.className = "ed-toggle-track";
+    const toggleThumb = document.createElement("div");
+    toggleThumb.className = "ed-toggle-thumb";
+
+    toggleInput.addEventListener("change", e => {
+      this._config = { ...this._config, nfc_selection: e.target.checked };
+      this._fire(this._config);
+    });
+
+    toggleWrap.appendChild(toggleInput);
+    toggleWrap.appendChild(toggleTrack);
+    toggleWrap.appendChild(toggleThumb);
+
+    toggleRow.appendChild(toggleLabels);
+    toggleRow.appendChild(toggleWrap);
+    nfcField.appendChild(toggleRow);
+
+    const hint = document.createElement("div");
+    hint.className = "ed-hint";
+    hint.textContent = "Désactiver si tu as plusieurs cartes TigerHome sur le même tableau de bord et que tu ne veux pas qu'elles réagissent toutes en même temps au scan NFC.";
+    nfcField.appendChild(hint);
+
+    // ── Bouton QR code ─────────────────────────────────────────────────────
+    const qrToggleRow = document.createElement("div");
+    qrToggleRow.className = "ed-toggle-row";
+    qrToggleRow.style.marginTop = "8px";
+
+    const qrLabels = document.createElement("div");
+    qrLabels.innerHTML = `
+      <div class="ed-toggle-label">Bouton QR code</div>
+      <div class="ed-toggle-sub">Affiche l'icône QR dans la barre d'outils pour configurer l'app TigerHome NFC</div>`;
+
+    const qrToggleWrap = document.createElement("label");
+    qrToggleWrap.className = "ed-toggle";
+    qrToggleWrap.title = "Afficher / masquer le bouton QR code";
+
+    const qrToggleInput = document.createElement("input");
+    qrToggleInput.type = "checkbox";
+    qrToggleInput.checked = this._config.show_qr !== false;
+
+    const qrTrack = document.createElement("div"); qrTrack.className = "ed-toggle-track";
+    const qrThumb = document.createElement("div"); qrThumb.className = "ed-toggle-thumb";
+
+    qrToggleInput.addEventListener("change", e => {
+      this._config = { ...this._config, show_qr: e.target.checked };
+      this._fire(this._config);
+    });
+
+    qrToggleWrap.appendChild(qrToggleInput);
+    qrToggleWrap.appendChild(qrTrack);
+    qrToggleWrap.appendChild(qrThumb);
+    qrToggleRow.appendChild(qrLabels);
+    qrToggleRow.appendChild(qrToggleWrap);
+    nfcField.appendChild(qrToggleRow);
+
+    form.appendChild(nfcField);
+
+    // ── Onglets du panneau détail ──────────────────────────────────────────
+    const tabsField = document.createElement("div");
+    tabsField.className = "ed-field";
+    tabsField.innerHTML = `<div class="ed-label">Onglets dans le panneau détail</div>`;
+
+    const tabsDef = [
+      { key: "info",     label: "ℹ Infos",       sub: "Températures, détails, liens" },
+      { key: "weight",   label: "⚖ Poids",       sub: "Slider, saisie manuelle, tare" },
+      { key: "location", label: "📍 Emplacement", sub: "Rack de stockage, AMS Bambu Lab" },
+    ];
+
+    const tabsGrid = document.createElement("div");
+    tabsGrid.style.cssText = "display:flex;flex-direction:column;gap:6px";
+
+    const rebuildDefaultSel = () => {
+      defSel.innerHTML = "";
+      tabsDef.forEach(({ key, label }) => {
+        if (this._config.tabs[key] === false) return;
+        const opt = document.createElement("option");
+        opt.value = key; opt.textContent = label;
+        if (key === this._config.default_tab) opt.selected = true;
+        defSel.appendChild(opt);
+      });
+      const opts = [...defSel.options].map(o => o.value);
+      if (!opts.includes(this._config.default_tab)) {
+        this._config.default_tab = opts[0] || "info";
+        defSel.value = this._config.default_tab;
+      }
+    };
+
+    tabsDef.forEach(({ key, label, sub }) => {
+      const row = document.createElement("div");
+      row.className = "ed-toggle-row";
+
+      const labels = document.createElement("div");
+      labels.innerHTML = `<div class="ed-toggle-label">${label}</div>
+        <div class="ed-toggle-sub">${sub}</div>`;
+
+      const tog = document.createElement("label");
+      tog.className = "ed-toggle";
+      const inp = document.createElement("input");
+      inp.type = "checkbox"; inp.checked = this._config.tabs[key] !== false;
+      const track = document.createElement("div"); track.className = "ed-toggle-track";
+      const thumb = document.createElement("div"); thumb.className = "ed-toggle-thumb";
+      tog.appendChild(inp); tog.appendChild(track); tog.appendChild(thumb);
+
+      inp.addEventListener("change", e => {
+        this._config.tabs[key] = e.target.checked;
+        // Empêcher de tout décocher
+        const checked = tabsDef.filter(t => this._config.tabs[t.key] !== false);
+        if (!checked.length) { inp.checked = true; this._config.tabs[key] = true; }
+        rebuildDefaultSel();
+        this._fire(this._config);
+      });
+
+      row.appendChild(labels);
+      row.appendChild(tog);
+      tabsGrid.appendChild(row);
+    });
+
+    tabsField.appendChild(tabsGrid);
+    form.appendChild(tabsField);
+
+    // ── Onglet par défaut ──────────────────────────────────────────────────
+    const defaultTabField = document.createElement("div");
+    defaultTabField.className = "ed-field";
+    defaultTabField.innerHTML = `<div class="ed-label">Onglet ouvert par défaut</div>`;
+
+    const defSel = document.createElement("select");
+    defSel.style.cssText = "height:36px;padding:0 10px;font-size:13px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);outline:none;width:100%;cursor:pointer";
+    defSel.addEventListener("change", e => {
+      this._config.default_tab = e.target.value;
+      this._fire(this._config);
+    });
+
+    const defHint = document.createElement("div");
+    defHint.className = "ed-hint";
+    defHint.textContent = "L'onglet affiché en premier à l'ouverture du panneau détail.";
+
+    defaultTabField.appendChild(defSel);
+    defaultTabField.appendChild(defHint);
+    form.appendChild(defaultTabField);
+
+    // Init options (après que defSel soit dans le DOM et tabsDef disponible)
+    rebuildDefaultSel();
+
+    this.shadowRoot.replaceChildren(style, form);
+  }
+}
+
+customElements.define("tigertag-card-editor", TigerTagCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type:"tigertag-card", name:"TigerTag Card", description:"Gestion inventaire filaments TigerTag", preview:false });
 console.info(`%c TigerTag Card %c v${VERSION} `,"background:#1D9E75;color:#fff;font-weight:500;padding:2px 6px;border-radius:3px 0 0 3px","background:#eee;color:#333;padding:2px 6px;border-radius:0 3px 3px 0");

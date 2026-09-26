@@ -38,6 +38,13 @@ PLATFORMS: list[Platform] = [Platform.NUMBER, Platform.SENSOR]
 _CARD_URL  = "/local/tigertag-card.js"
 _CARD_PATH = "tigertag-card.js"
 
+# Carte NFC — fichier séparé, même convention
+_NFC_CARD_URL  = "/local/tigertag-nfc-card.js"
+_NFC_CARD_PATH = "tigertag-nfc-card.js"
+
+# Nom de l'événement HA émis lors d'un scan NFC
+EVENT_NFC_SCAN = "tigertag_nfc_scan"
+
 # ── Schémas de validation des services ─────────────────────────────────────
 
 _UPDATE_WEIGHT_SCHEMA = vol.Schema({
@@ -71,6 +78,10 @@ _BAMBU_AMS_SCHEMA = vol.Schema({
 _FETCH_PROFILES_SCHEMA = vol.Schema({
     vol.Required("device_id"): cv.string,
     vol.Required("uid"):       cv.string,
+})
+
+_NFC_SCAN_SCHEMA = vol.Schema({
+    vol.Required("uid"): cv.string,
 })
 
 
@@ -181,9 +192,9 @@ def _make_set_rack_handler(hass: HomeAssistant, entry_id: str):
                 if sp_uid == uid:
                     continue  # c'est la bobine qu'on déplace, pas un conflit
                 if (
-                    sp.get("rack_id")       == rack_id
-                    and sp.get("spool_level")    == level
-                    and sp.get("spool_position") == position
+                    sp.get("rack_id")  == rack_id
+                    and sp.get("level")    == level
+                    and sp.get("position") == position
                 ):
                     _LOGGER.info(
                         "Slot (%s, étage=%d, pos=%d) occupé par %s → libération",
@@ -217,23 +228,31 @@ def _make_set_rack_handler(hass: HomeAssistant, entry_id: str):
             _LOGGER.error("Erreur set_spool_rack uid=%s : %s", uid, err)
             return
 
-        # 3. Si on place dans un rack → effacer la location AMS (virtuelle) EN PREMIER
-        #    La bobine reste physiquement dans le tray Bambu mais n'est plus suivie dans HA.
-        if rack_id:
-            spool = inventory.get(uid) or {}
-            ams_location = coordinator.get_location(uid)
-            if ams_location:
+        # 3. Mise à jour de la location AMS selon le contexte :
+        #    - Si rack_id fourni → on place dans un rack : effacer la location AMS
+        #      (la bobine n'est plus dans une imprimante, exclusion mutuelle)
+        #    - Si rack_id=None → on retire totalement l'emplacement : effacer aussi AMS
+        #      (cas "Retirer l'emplacement" depuis l'app/widget)
+        #    Dans les deux cas la location AMS de la bobine + son twin est vidée.
+        spool = inventory.get(uid) or {}
+        ams_location = coordinator.get_location(uid)
+        if ams_location:
+            _LOGGER.info(
+                "Bobine %s : suppression de l'emplacement AMS (%s) — %s",
+                uid, ams_location,
+                "déplacée vers rack" if rack_id else "retrait total",
+            )
+            await coordinator.async_set_location(uid, None)
+        # Propager au twin si présent
+        twin_uid_raw = spool.get("twin_tag_uid")
+        if twin_uid_raw:
+            twin_uid_str = str(twin_uid_raw).upper()
+            if coordinator.get_location(twin_uid_str):
                 _LOGGER.info(
-                    "Bobine %s déplacée vers rack — suppression de l'emplacement AMS (%s)",
-                    uid, ams_location,
+                    "Twin %s : suppression de l'emplacement AMS",
+                    twin_uid_str,
                 )
-                await coordinator.async_set_location(uid, None)
-            # Propager au twin si nécessaire
-            twin_uid_raw = spool.get("twin_tag_uid")
-            if twin_uid_raw:
-                twin_uid_str = str(twin_uid_raw).upper()
-                if coordinator.get_location(twin_uid_str):
-                    await coordinator.async_set_location(twin_uid_str, None)
+                await coordinator.async_set_location(twin_uid_str, None)
 
         # 4. Propager rack au twin si présent
         spool    = inventory.get(uid) or {}
@@ -250,13 +269,24 @@ def _make_set_rack_handler(hass: HomeAssistant, entry_id: str):
                     "Propagation rack twin %s échouée (non bloquant) : %s", twin_uid, err
                 )
 
+        # 5. Push immédiat des locations (UI réactive sans attendre le refresh)
+        coordinator.async_set_updated_data({
+            **(coordinator.data or {}),
+            "locations": coordinator.storage.locations,
+        })
+
         await coordinator.async_request_refresh()
 
     return handle
 
 
 def _make_set_tare_handler(hass: HomeAssistant, entry_id: str):
-    """Handler du service set_spool_tare."""
+    """Handler du service set_spool_tare.
+
+    Écrit container_weight dans Firestore sur la bobine principale et son twin
+    (si présent). Aucune donnée locale : la tare est désormais la source de
+    vérité Firestore, visible depuis toutes les apps.
+    """
 
     async def handle(call: ServiceCall) -> None:
         coordinator = _get_coordinator(hass, entry_id)
@@ -266,14 +296,20 @@ def _make_set_tare_handler(hass: HomeAssistant, entry_id: str):
         uid    = str(call.data["uid"]).upper()
         tare_g = int(call.data["tare"])
 
-        _LOGGER.debug("Tare custom bobine %s → %d g", uid, tare_g)
-        await coordinator.async_set_tare(uid, tare_g)
+        spool    = resolve_spool(coordinator, uid)
+        twin_uid = str(spool["twin_tag_uid"]).upper() if spool and spool.get("twin_tag_uid") else None
 
-        # Mise à jour immédiate sans attendre le prochain cycle
-        coordinator.async_set_updated_data({
-            **(coordinator.data or {}),
-            "tares": coordinator.storage.tares,
-        })
+        _LOGGER.debug("container_weight bobine %s → %d g (twin=%s)", uid, tare_g, twin_uid)
+
+        try:
+            await coordinator.client.set_container_weight(
+                uid=uid,
+                tare_g=tare_g,
+                twin_uid=twin_uid,
+            )
+            await coordinator.async_request_refresh()
+        except Exception as err:
+            _LOGGER.error("Erreur set_spool_tare uid=%s : %s", uid, err)
 
     return handle
 
@@ -282,10 +318,16 @@ def _make_bambu_ams_handler(hass: HomeAssistant, entry_id: str):
     """
     Handler du service set_bambu_ams_filament.
 
-    Flux :
-    1. Libérer l'ancien slot AMS si occupé par une autre bobine TigerTag
-    2. Construire et envoyer le payload MQTT via ha-bambulab
-    3. Persister l'emplacement AMS et le profil filament choisi
+    Flux (refonte) :
+    1. Résoudre la bobine et son twin éventuel
+    2. Libérer l'ancien occupant du slot AMS (si différent UID)
+    3. PERSISTER la location AMS (storage HA local) — bobine + twin
+    4. VIDER le rack en Firestore (rack_id, rack.*) — bobine + twin
+       Garantit l'exclusion mutuelle entre rack et imprimante.
+    5. Persister le profil filament
+    6. Push immédiat des entités (async_set_updated_data)
+    7. Tentative MQTT Bambu Lab — best effort, n'invalide PAS les étapes précédentes
+       (cas spool externe / ams_id non extractible : on log et on continue)
     """
 
     async def handle(call: ServiceCall) -> None:
@@ -301,6 +343,9 @@ def _make_bambu_ams_handler(hass: HomeAssistant, entry_id: str):
             _LOGGER.error("Bobine UID '%s' introuvable dans l'inventaire.", uid)
             return
 
+        twin_uid_raw = spool.get("twin_tag_uid")
+        twin_uid     = str(twin_uid_raw).upper() if twin_uid_raw else None
+
         # 1. Libérer l'ancien occupant du tray (s'il y en a un différent)
         inventory = (coordinator.data or {}).get("inventory", {})
         for key, sp in inventory.items():
@@ -311,12 +356,51 @@ def _make_bambu_ams_handler(hass: HomeAssistant, entry_id: str):
                     tray_entity_id, sp_uid,
                 )
                 await coordinator.async_set_location(sp_uid, None)
+                # Propager aussi à son twin si présent
+                ej_twin_raw = sp.get("twin_tag_uid")
+                if ej_twin_raw:
+                    await coordinator.async_set_location(str(ej_twin_raw).upper(), None)
                 break
 
-        # 2. Extraire ams_id et tray_id depuis l'entity_id
+        # 2. Persister la location AMS — bobine principale
+        await coordinator.async_set_location(uid, tray_entity_id)
+        # 3. Propager au twin tag (même slot pour les deux UIDs)
+        if twin_uid:
+            await coordinator.async_set_location(twin_uid, tray_entity_id)
+
+        # 4. Vider le rack en Firestore (exclusion mutuelle rack ↔ AMS).
+        #    Tolérant aux erreurs : si Firestore est temporairement indisponible,
+        #    on log mais on continue (la cohérence sera restaurée au prochain refresh).
+        try:
+            if spool.get("rack_id"):
+                await coordinator.client.set_spool_rack(
+                    uid, rack_id=None, level=None, position=None,
+                )
+                _LOGGER.debug("Rack vidé en Firestore pour uid=%s (assigné à AMS)", uid)
+        except Exception as err:
+            _LOGGER.warning(
+                "Vidage rack Firestore échoué pour uid=%s (non bloquant) : %s",
+                uid, err,
+            )
+        # 5. Propager le vidage rack au twin si présent
+        if twin_uid:
+            try:
+                twin_spool = inventory.get(twin_uid) or resolve_spool(coordinator, twin_uid)
+                if twin_spool and twin_spool.get("rack_id"):
+                    await coordinator.client.set_spool_rack(
+                        twin_uid, rack_id=None, level=None, position=None,
+                    )
+                    _LOGGER.debug("Rack twin %s vidé en Firestore", twin_uid)
+            except Exception as err:
+                _LOGGER.warning(
+                    "Vidage rack twin %s échoué (non bloquant) : %s",
+                    twin_uid, err,
+                )
+
+        # 6. Extraire ams_id/tray_id pour le payload MQTT (peut échouer pour external)
         ams_id, tray_id = _extract_ams_ids(tray_entity_id)
 
-        # 3. Construire le payload Bambu Lab
+        # 7. Construire le payload Bambu Lab
         payload = build_ams_payload(
             coordinator=coordinator,
             spool_data=spool,
@@ -325,7 +409,7 @@ def _make_bambu_ams_handler(hass: HomeAssistant, entry_id: str):
         )
         p = payload["print"]
 
-        # Override du profil si fourni explicitement par la carte JS
+        # Override du profil si fourni explicitement
         tray_info_idx_override = call.data.get("tray_info_idx")
         if tray_info_idx_override:
             p["tray_info_idx"] = tray_info_idx_override
@@ -335,14 +419,32 @@ def _make_bambu_ams_handler(hass: HomeAssistant, entry_id: str):
                 call.data.get("profile_name", ""),
             )
 
+        # 8. Persister le profil filament (toujours, indépendant du MQTT)
+        final_idx = tray_info_idx_override or p["tray_info_idx"]
+        if final_idx:
+            await coordinator.async_set_spool_profile(uid, final_idx)
+
+        # 9. Push immédiat des entités HA (locations à jour)
+        coordinator.async_set_updated_data({
+            **(coordinator.data or {}),
+            "locations": coordinator.storage.locations,
+        })
+
+        printer_name = _extract_printer_name(tray_entity_id)
+        _LOGGER.info(
+            "Bobine %s → tray %s (imprimante '%s')%s",
+            uid, tray_entity_id, printer_name,
+            f", twin={twin_uid}" if twin_uid else "",
+        )
+
+        # 10. Tentative MQTT Bambu Lab — best effort, après que tout est persisté.
+        #     Si échec (spool externe, Bambu offline, etc.), on log mais l'info reste cohérente.
         _LOGGER.info(
             "Envoi filament → %s (AMS %d / Tray %d) : %s %s %d–%d°C",
             tray_entity_id, ams_id, tray_id,
             p["tray_type"], p["tray_color"],
             p["nozzle_temp_min"], p["nozzle_temp_max"],
         )
-
-        # 4. Envoi vers Bambu Lab via ha-bambulab
         try:
             await hass.services.async_call(
                 "bambu_lab",
@@ -357,27 +459,10 @@ def _make_bambu_ams_handler(hass: HomeAssistant, entry_id: str):
                 target={"entity_id": tray_entity_id},
             )
         except Exception as err:
-            _LOGGER.error("Erreur envoi Bambu Lab pour uid=%s : %s", uid, err)
-            return
-
-        # 5. Persister l'emplacement AMS
-        await coordinator.async_set_location(uid, tray_entity_id)
-
-        # 6. Persister le profil filament choisi
-        final_idx = tray_info_idx_override or p["tray_info_idx"]
-        await coordinator.async_set_spool_profile(uid, final_idx)
-
-        # 7. Mise à jour immédiate des entités
-        coordinator.async_set_updated_data({
-            **(coordinator.data or {}),
-            "locations": coordinator.storage.locations,
-        })
-
-        printer_name = _extract_printer_name(tray_entity_id)
-        _LOGGER.info(
-            "Bobine %s → tray %s (imprimante '%s'), profil '%s'",
-            uid, tray_entity_id, printer_name, final_idx,
-        )
+            _LOGGER.warning(
+                "MQTT Bambu Lab échoué pour uid=%s (location déjà persistée) : %s",
+                uid, err,
+            )
 
     return handle
 
@@ -583,66 +668,71 @@ def _score_profile(
 
 async def _async_register_card(hass: HomeAssistant) -> None:
     """
-    Enregistre tigertag-card.js comme ressource statique et Lovelace.
+    Enregistre tigertag-card.js et tigertag-nfc-card.js comme ressources
+    statiques et Lovelace.
 
-    - Sert le fichier JS depuis custom_components/tigertag/
-    - Enregistre automatiquement la ressource Lovelace en mode UI
+    - Sert les fichiers JS depuis custom_components/tigertag/
+    - Enregistre automatiquement les ressources Lovelace en mode UI
     - En mode YAML, logge les instructions manuelles
     - Idempotent : appelé à chaque démarrage
     """
     import os
 
-    card_file = hass.config.path("custom_components", DOMAIN, _CARD_PATH)
+    for card_url, card_path in (
+        (_CARD_URL, _CARD_PATH),
+        (_NFC_CARD_URL, _NFC_CARD_PATH),
+    ):
+        card_file = hass.config.path("custom_components", DOMAIN, card_path)
 
-    if not os.path.isfile(card_file):
-        _LOGGER.warning(
-            "Fichier carte TigerTag introuvable : %s — la carte ne sera pas enregistrée.",
-            card_file,
-        )
-        return
-
-    # Chemin statique
-    try:
-        await hass.http.async_register_static_paths([
-            StaticPathConfig(_CARD_URL, card_file, False)
-        ])
-        _LOGGER.debug("Chemin statique enregistré : %s → %s", _CARD_URL, card_file)
-    except Exception as err:
-        _LOGGER.debug("Chemin statique déjà enregistré ou erreur : %s", err)
-
-    # Ressource Lovelace (mode UI uniquement)
-    if "lovelace" not in hass.data:
-        _LOGGER.info(
-            "TigerTag Card disponible à : %s — "
-            "ajouter dans configuration.yaml : "
-            "lovelace: resources: - url: %s type: module",
-            _CARD_URL, _CARD_URL,
-        )
-        return
-
-    try:
-        resources = hass.data["lovelace"].resources
-        if not hasattr(resources, "async_create_item"):
-            _LOGGER.info(
-                "Lovelace en mode YAML — ajouter dans configuration.yaml : "
-                "lovelace: resources: - url: %s type: module",
-                _CARD_URL,
+        if not os.path.isfile(card_file):
+            _LOGGER.warning(
+                "Fichier carte TigerTag introuvable : %s — la carte ne sera pas enregistrée.",
+                card_file,
             )
-            return
+            continue
 
-        if not any(res.get("url") == _CARD_URL for res in resources.async_items()):
-            await resources.async_create_item({"res_type": "module", "url": _CARD_URL})
-            _LOGGER.info("Ressource Lovelace TigerTag Card enregistrée : %s", _CARD_URL)
-        else:
-            _LOGGER.debug("Ressource Lovelace déjà enregistrée : %s", _CARD_URL)
+        # Chemin statique
+        try:
+            await hass.http.async_register_static_paths([
+                StaticPathConfig(card_url, card_file, False)
+            ])
+            _LOGGER.debug("Chemin statique enregistré : %s → %s", card_url, card_file)
+        except Exception as err:
+            _LOGGER.debug("Chemin statique déjà enregistré ou erreur : %s", err)
 
-    except Exception as err:
-        _LOGGER.info(
-            "Auto-enregistrement Lovelace impossible (%s) — "
-            "ajouter dans configuration.yaml : "
-            "lovelace: resources: - url: %s type: module",
-            err, _CARD_URL,
-        )
+        # Ressource Lovelace (mode UI uniquement)
+        if "lovelace" not in hass.data:
+            _LOGGER.info(
+                "TigerTag Card disponible à : %s — "
+                "ajouter dans configuration.yaml : "
+                "lovelace: resources: - url: %s type: module",
+                card_url, card_url,
+            )
+            continue
+
+        try:
+            resources = hass.data["lovelace"].resources
+            if not hasattr(resources, "async_create_item"):
+                _LOGGER.info(
+                    "Lovelace en mode YAML — ajouter dans configuration.yaml : "
+                    "lovelace: resources: - url: %s type: module",
+                    card_url,
+                )
+                continue
+
+            if not any(res.get("url") == card_url for res in resources.async_items()):
+                await resources.async_create_item({"res_type": "module", "url": card_url})
+                _LOGGER.info("Ressource Lovelace TigerTag Card enregistrée : %s", card_url)
+            else:
+                _LOGGER.debug("Ressource Lovelace déjà enregistrée : %s", card_url)
+
+        except Exception as err:
+            _LOGGER.info(
+                "Auto-enregistrement Lovelace impossible (%s) — "
+                "ajouter dans configuration.yaml : "
+                "lovelace: resources: - url: %s type: module",
+                err, card_url,
+            )
 
 
 # ── Nettoyage des entités orphelines ───────────────────────────────────────
@@ -721,6 +811,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+def _make_nfc_scan_handler(hass: HomeAssistant):
+    """
+    Handler du service tigertag.nfc_scan.
+
+    Reçoit un UID NFC (hex, majuscules ou minuscules) depuis la PWA ou
+    l'app Android, normalise l'UID en UPPERCASE et fire l'événement
+    'tigertag_nfc_scan' sur le bus HA.
+
+    La carte tigertag-nfc-card.js écoute cet événement via
+    hass.connection.subscribeEvents et affiche la bobine correspondante.
+    """
+
+    async def handle(call: ServiceCall) -> None:
+        uid = str(call.data["uid"]).upper().strip()
+        _LOGGER.info("NFC scan reçu → UID %s", uid)
+        hass.bus.async_fire(EVENT_NFC_SCAN, {"uid": uid})
+
+    return handle
+
+
 def _register_services(hass: HomeAssistant, entry_id: str) -> None:
     """Enregistre tous les services HA de l'intégration."""
     hass.services.async_register(
@@ -752,6 +862,13 @@ def _register_services(hass: HomeAssistant, entry_id: str) -> None:
         DOMAIN, SERVICE_REFRESH,
         _make_refresh_handler(hass, entry_id),
     )
+    # Service NFC — enregistré une seule fois (pas lié à entry_id)
+    if not hass.services.has_service(DOMAIN, "nfc_scan"):
+        hass.services.async_register(
+            DOMAIN, "nfc_scan",
+            _make_nfc_scan_handler(hass),
+            schema=_NFC_SCAN_SCHEMA,
+        )
 
 
 async def _async_entry_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -778,6 +895,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 SERVICE_BAMBU_AMS,
                 SERVICE_REFRESH,
                 "fetch_bambu_profiles",
+                "nfc_scan",
             ):
                 if hass.services.has_service(DOMAIN, svc):
                     hass.services.async_remove(DOMAIN, svc)

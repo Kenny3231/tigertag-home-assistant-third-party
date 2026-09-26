@@ -54,7 +54,7 @@ async def async_setup_entry(
             uid = str(spool.get("uid", key))
             if uid and uid not in known_uids:
                 known_uids.add(uid)
-                new.append(TigerTagSpoolSensor(coordinator, entry, uid))
+                new.append(TigerTagSpoolSensor(coordinator, entry, uid, known_uids))
         if new:
             _LOGGER.debug("%d nouveau(x) sensor(s) bobine ajouté(s).", len(new))
             async_add_entities(new)
@@ -88,10 +88,12 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
         coordinator: TigerTagDataUpdateCoordinator,
         entry: ConfigEntry,
         uid: str,
+        known_uids: set[str],
     ) -> None:
         super().__init__(coordinator)
-        self._entry = entry
-        self._uid   = uid
+        self._entry      = entry
+        self._uid        = uid
+        self._known_uids = known_uids
         self._attr_unique_id = f"tigertag_sensor_{uid}"
         self.entity_id       = f"sensor.tigertag_{uid.lower()}"
 
@@ -107,6 +109,8 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             _LOGGER.debug(
                 "Bobine %s absente de l'inventaire — suppression du sensor.", self._uid
             )
+            # Retirer de known_uids pour permettre la recréation si la bobine revient
+            self._known_uids.discard(self._uid)
             entity_registry = er.async_get(self.hass)
             if entity_registry.async_get(self.entity_id):
                 entity_registry.async_remove(self.entity_id)
@@ -210,10 +214,10 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
         d     = self._spool
         coord = self.coordinator
 
-        # ── Tare : custom override > valeur officielle TigerTag ─────────────
-        tare_custom    = coord.get_tare(self._uid)
-        tare_official  = d.get("container_weight")
-        tare_effective = tare_custom if tare_custom is not None else tare_official
+        # ── Tare : container_weight Firestore est la source de vérité unique ─
+        # set_spool_tare écrit directement dans Firestore (bobine + twin).
+        # Plus de stockage local — tare_official = tare_effective.
+        tare_effective = d.get("container_weight")
 
         # ── Couleurs primaires ───────────────────────────────────────────────
         try:
@@ -274,9 +278,7 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             # Spécifications
             "diameter":          self._ref("diameter", d.get("data1")),
             "capacity_gr":       d.get("measure_gr") or d.get("measure"),
-            "container_weight":           tare_official,
-            "container_weight_custom":    tare_custom,
-            "container_weight_effective": tare_effective,
+            "container_weight":  tare_effective,
             "container_id":      clean_value(d.get("container_id")),
             # Paramètres d'impression
             "nozzle_temp_min": d.get("data2"),
@@ -350,7 +352,8 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
         entry: ConfigEntry,
     ) -> None:
         super().__init__(coordinator)
-        self._entry = entry
+        self._entry       = entry
+        self._cached_stats: dict[str, Any] = {}
         self._attr_unique_id = f"tigertag_stats_{entry.entry_id}"
         self.entity_id       = "sensor.tigertag_statistiques"
 
@@ -369,12 +372,20 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
     def name(self) -> str:
         return "Statistiques"
 
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Recalcule les stats une seule fois par refresh du coordinator."""
+        self._cached_stats = self._compute_stats()
+        super()._handle_coordinator_update()
+
     def _compute_stats(self) -> dict[str, Any]:
         """
         Calcule les statistiques globales en une passe sur l'inventaire.
 
         Déduplication twin : le premier UID d'une paire est compté,
         son twin est marqué comme "vu" pour ne pas être recompté.
+        Les auto-références twin (twin_tag_uid == uid) sont ignorées
+        car normalisées à None dans get_inventory().
         """
         data      = self.coordinator.data or {}
         inventory = data.get("inventory", {})
@@ -431,11 +442,11 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
 
     @property
     def native_value(self) -> int:
-        return self._compute_stats()["count_unique"]
+        return (self._cached_stats or self._compute_stats())["count_unique"]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        stats = self._compute_stats()
+        stats = dict(self._cached_stats or self._compute_stats())
 
         # Racks complets pour la carte JS (nom, capacité, ordre)
         racks = (self.coordinator.data or {}).get("racks", {})

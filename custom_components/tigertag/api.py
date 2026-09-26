@@ -311,7 +311,7 @@ class TigerTagApiClient:
 
     async def get_inventory(self) -> dict[str, Any]:
         """
-        Récupère l'inventaire complet depuis Firestore.
+        Récupère l'inventaire complet depuis Firestore (avec pagination).
 
         Retourne un dict {rfid_uid_uppercase: spool_data}.
         Les bobines marquées deleted=True sont exclues.
@@ -319,10 +319,19 @@ class TigerTagApiClient:
         Note : le __id Firestore du document = uid hex = spoolId (identiques).
         """
         await self.ensure_valid_token()
-        url  = self._fs_url(f"users/{self._firebase_uid}/inventory")
-        data = await self._request("GET", url)
+        base_url  = self._fs_url(f"users/{self._firebase_uid}/inventory")
+        docs: list[dict] = []
+        page_token: str | None = None
 
-        docs: list[dict] = data.get("documents", []) if data else []
+        while True:
+            url  = base_url + (f"?pageToken={page_token}" if page_token else "")
+            data = await self._request("GET", url)
+            if data:
+                docs.extend(data.get("documents", []))
+                page_token = data.get("nextPageToken")
+            if not page_token:
+                break
+
         inventory: dict[str, Any] = {}
 
         for doc in docs:
@@ -338,9 +347,12 @@ class TigerTagApiClient:
             fields["uid"] = rfid_uid
 
             # Normaliser twin_tag_uid en majuscules
+            # Ignorer l'auto-référence (bobine 1 tag dont twin_tag_uid == uid)
             twin_raw = fields.get("twin_tag_uid") or ""
-            if twin_raw:
+            if twin_raw and str(twin_raw).upper() != rfid_uid:
                 fields["twin_tag_uid"] = str(twin_raw).upper()
+            else:
+                fields["twin_tag_uid"] = None
 
             # ── Source de vérité rack : uniquement l'objet imbriqué rack.* ───
             # Les champs plats rack_id / level / position / _rackId / _rackLevel
@@ -380,7 +392,6 @@ class TigerTagApiClient:
                     twins_to_fix.append((twin_uid, r, int(l), int(p)))
 
         if twins_to_fix:
-            import asyncio
             async def _fix_twins():
                 for tw_uid, r, l, p in twins_to_fix:
                     try:
@@ -408,10 +419,19 @@ class TigerTagApiClient:
             order          = ordre d'affichage du rack
         """
         await self.ensure_valid_token()
-        url  = self._fs_url(f"users/{self._firebase_uid}/racks")
-        data = await self._request("GET", url)
+        base_url = self._fs_url(f"users/{self._firebase_uid}/racks")
+        docs: list[dict] = []
+        page_token: str | None = None
 
-        docs: list[dict] = data.get("documents", []) if data else []
+        while True:
+            url  = base_url + (f"?pageToken={page_token}" if page_token else "")
+            data = await self._request("GET", url)
+            if data:
+                docs.extend(data.get("documents", []))
+                page_token = data.get("nextPageToken")
+            if not page_token:
+                break
+
         racks: dict[str, dict[str, Any]] = {}
 
         for doc in docs:
@@ -549,6 +569,51 @@ class TigerTagApiClient:
             except Exception as err:
                 _LOGGER.warning(
                     "Mise à jour twin %s échouée (non bloquant) : %s", twin_uid, err
+                )
+
+    async def set_container_weight(
+        self,
+        uid: str,
+        tare_g: int,
+        twin_uid: str | None = None,
+    ) -> None:
+        """
+        Écrit container_weight dans Firestore pour la bobine et son twin.
+
+        Args:
+            uid      : UID hex de la bobine (uppercase)
+            tare_g   : nouvelle tare en grammes
+            twin_uid : UID hex du twin (uppercase), ou None
+        """
+        await self.ensure_valid_token()
+        now_ms   = int(datetime.now().timestamp() * 1000)
+
+        async def _write(spool_id: str) -> None:
+            url = (
+                self._fs_url(f"users/{self._firebase_uid}/inventory/{spool_id}")
+                + "?updateMask.fieldPaths=container_weight&updateMask.fieldPaths=last_update"
+            )
+            await self._request(
+                "PATCH",
+                url,
+                {
+                    "fields": {
+                        "container_weight": _to_fs_int(max(0, tare_g)),
+                        "last_update":      _to_fs_int(now_ms),
+                    }
+                },
+            )
+            _LOGGER.debug("container_weight mis à jour : uid=%s tare=%dg", spool_id, tare_g)
+
+        await _write(uid.upper())
+        if twin_uid:
+            try:
+                await _write(twin_uid.upper())
+                _LOGGER.debug("Twin container_weight mis à jour : uid=%s tare=%dg", twin_uid, tare_g)
+            except Exception as err:
+                _LOGGER.warning(
+                    "Mise à jour container_weight twin %s échouée (non bloquant) : %s",
+                    twin_uid, err,
                 )
 
     # ── Références ──────────────────────────────────────────────────────────

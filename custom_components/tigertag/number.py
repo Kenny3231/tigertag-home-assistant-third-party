@@ -41,7 +41,7 @@ async def async_setup_entry(
             uid = str(spool.get("uid", key))
             if uid and uid not in known_uids:
                 known_uids.add(uid)
-                new_entities.append(TigerTagSpoolNumber(coordinator, entry, uid))
+                new_entities.append(TigerTagSpoolNumber(coordinator, entry, uid, known_uids))
 
         if new_entities:
             _LOGGER.debug("%d nouvelle(s) bobine(s) ajoutée(s).", len(new_entities))
@@ -71,10 +71,12 @@ class TigerTagSpoolNumber(CoordinatorEntity[TigerTagDataUpdateCoordinator], Numb
         coordinator: TigerTagDataUpdateCoordinator,
         entry: ConfigEntry,
         uid: str,
+        known_uids: set[str],
     ) -> None:
         super().__init__(coordinator)
-        self._entry = entry
-        self._uid   = uid
+        self._entry      = entry
+        self._uid        = uid
+        self._known_uids = known_uids
         self._attr_unique_id = f"tigertag_number_{uid}"
         # entity_id fixe avec préfixe tigertag_ — indépendant du nom du device
         self.entity_id = f"number.tigertag_{uid.lower()}"
@@ -91,6 +93,8 @@ class TigerTagSpoolNumber(CoordinatorEntity[TigerTagDataUpdateCoordinator], Numb
 
         if self._uid not in current_uids:
             _LOGGER.debug("Bobine %s absente de l'inventaire — suppression du number.", self._uid)
+            # Retirer de known_uids pour permettre la recréation si la bobine revient
+            self._known_uids.discard(self._uid)
             entity_registry = er.async_get(self.hass)
             if entity_registry.async_get(self.entity_id):
                 entity_registry.async_remove(self.entity_id)
@@ -111,7 +115,7 @@ class TigerTagSpoolNumber(CoordinatorEntity[TigerTagDataUpdateCoordinator], Numb
             name="TigerTag Studio",
             manufacturer="TigerTag Project",
             model="Inventory Manager",
-            sw_version="1.1",
+            sw_version="2.0",
         )
 
     # ------------------------------------------------------------------
