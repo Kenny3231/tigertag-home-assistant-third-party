@@ -41,7 +41,7 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
   toasts d'erreur, transitions (cascade, panneau glissant, overlay flouté, onglets animés),
   accessibilité clavier (Échap, Entrée, focus visible), `prefers-reduced-motion`.
 - Panneau `tigertag-qr-panel` réécrit (servi par l'intégration — il renvoyait 404).
-- Application Android **TigerTag NFC v2** (`mobile/tigertag_nfc`) reconstruite : voir `mobile/README.md`.
+- API mobile compatible avec l'app **TigerHome NFC 1.6.0** (états et services restreints, profils Bambu) ; attribut `rack_name`.
 - 27 tests (pytest-homeassistant-custom-component) + tests Flutter.
 
 ### Corrigé

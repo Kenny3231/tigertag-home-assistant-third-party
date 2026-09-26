@@ -30,7 +30,7 @@ Elle inclut :
 - 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
 - 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
 - 🌍 **Traductions** — Français, English, Español, Deutsch, Nederlands
-- 📱 **App Android TigerTag NFC** — scanne une bobine, affiche sa fiche et met à jour son poids (appairage sécurisé, voir plus bas)
+- 📱 **App Android TigerHome NFC** (privée) — scanne une bobine, affiche sa fiche, poids, rack/AMS et profil Bambu (appairage sécurisé, voir plus bas)
 - 🔐 **Sécurité v3** — mot de passe jamais stocké, jetons d'appareil limités et révocables, écritures Firestore atomiques et validées
 
 ---
@@ -124,13 +124,13 @@ grid_options:
 
 ---
 
-## Application mobile TigerTag NFC (Android)
+## Application mobile TigerHome NFC (Android)
 
-Le code source est dans [`mobile/tigertag_nfc`](mobile/tigertag_nfc) (Flutter).
+L'app Flutter TigerHome NFC (≥ 1.6.0) est maintenue dans un dépôt local privé.
 
-1. Installez l'APK sur le téléphone (voir [mobile/README.md](mobile/README.md)).
+1. Installez l'APK TigerHome NFC 1.6.0 sur le téléphone.
 2. Dans Home Assistant, ouvrez la carte TigerTag → bouton **QR** (ou le panneau *TigerTag NFC*), donnez un nom au téléphone → **Générer le QR d'appairage**.
-3. Dans l'app : **Scanner le QR d'appairage**. C'est tout.
+3. Dans l'app : **Configuration → Scanner QR** (ou code manuel). C'est tout.
 
 Ensuite : posez le téléphone sur une bobine → la fiche s'ouvre (poids, emplacement, températures, TD HueForge,
 contenu de la puce décodé hors-ligne) et, si l'option est active, la carte TigerTag de Home Assistant affiche la même bobine.
@@ -157,6 +157,9 @@ API exposée (authentification `Authorization: Bearer ttm1.<id>.<secret>`) :
 | GET | `/api/tigertag/mobile/spool/{uid}` | fiche d'une bobine |
 | POST | `/api/tigertag/mobile/scan` | scan NFC (ouvre la fiche dans HA, résout les libellés de la puce) |
 | POST | `/api/tigertag/mobile/weight` | mise à jour du poids (twin inclus) |
+| GET | `/api/tigertag/mobile/states[/{entity_id}]` | équivalent filtré de `/api/states` : **uniquement** `sensor.tigertag_*` et slots AMS Bambu |
+| POST | `/api/tigertag/mobile/services/{service}` | services TigerTag uniquement (poids, tare, rack, AMS, scan, refresh) |
+| POST | `/api/tigertag/mobile/bambu_profiles` | profils filament Bambu pour une bobine + un slot AMS |
 
 ---
 
@@ -395,7 +398,6 @@ custom_components/tigertag/
 ```bash
 pip install pytest-homeassistant-custom-component
 pytest            # migration, config flow, services, API mobile, sécurité
-cd mobile/tigertag_nfc && flutter test
 ```
 
 ---
