@@ -78,7 +78,7 @@ un jeton de session Firebase : il n'est **jamais enregistré** dans Home Assista
 Si la session expire, Home Assistant affiche une notification « Réauthentification requise ».
 
 #### Mode Token
-Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.0.0.exe](https://github.com/Kenny3231/TigerTag) disponible sur GitHub. L'adresse e-mail est optionnelle dans ce mode.
+Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.1.0.exe](TigerTag-Token%201.1.0.exe) (source : [tools/tigertag-token](tools/tigertag-token)) disponible sur GitHub. L'adresse e-mail est optionnelle dans ce mode.
 
 ### 2. Options
 

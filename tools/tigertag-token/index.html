@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>TigerTag — Auth</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #06090f;
+      --surface:    #0c1018;
+      --surface2:   #111827;
+      --border:     rgba(255,255,255,0.06);
+      --border2:    rgba(255,255,255,0.12);
+      --orange:     #f97316;
+      --orange-dim: rgba(249,115,22,0.14);
+      --green:      #22c55e;
+      --green-dim:  rgba(34,197,94,0.12);
+      --text:       #f1f5f9;
+      --muted:      #64748b;
+      --muted2:     #94a3b8;
+      --danger:     #f43f5e;
+      --font-ui:    -apple-system, 'Segoe UI', system-ui, sans-serif;
+      --font-mono:  'Cascadia Code', 'Consolas', 'Fira Code', monospace;
+    }
+
+    html, body { width: 420px; height: 640px; overflow: hidden; font-family: var(--font-ui); background: var(--bg); color: var(--text); }
+
+    body::before { content: ''; position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse 400px 250px at 85% 5%, rgba(249,115,22,0.07) 0%, transparent 65%), radial-gradient(ellipse 350px 250px at 5% 90%, rgba(96,165,250,0.04) 0%, transparent 60%); pointer-events: none; }
+    body::after  { content: ''; position: fixed; inset: 0; z-index: 0; background-image: linear-gradient(rgba(255,255,255,0.013) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.013) 1px, transparent 1px); background-size: 48px 48px; pointer-events: none; }
+
+    .page { position: relative; z-index: 1; width: 420px; height: 640px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 22px; gap: 20px; }
+
+    /* ── Logo ── */
+    .logo-wrap  { display: flex; align-items: center; gap: 12px; align-self: center; }
+    .logo-mark  { width: 42px; height: 42px; border-radius: 11px; background: linear-gradient(135deg, #f97316, #ea580c); display: flex; align-items: center; justify-content: center; font-size: 21px; box-shadow: 0 0 22px rgba(249,115,22,0.35), inset 0 1px 0 rgba(255,255,255,0.2); }
+    .logo-text strong { display: block; font-size: 19px; font-weight: 700; letter-spacing: -0.3px; background: linear-gradient(90deg, #f1f5f9, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .logo-text span   { display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.14em; text-transform: uppercase; margin-top: 2px; }
+
+    /* ── Card ── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; width: 100%; box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.03); }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 3px; margin-bottom: 20px; }
+    .tab-btn { flex: 1; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-family: var(--font-ui); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .tab-btn.active { background: var(--surface2); color: var(--text); box-shadow: 0 1px 6px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.06); }
+    .tab-btn:not(.active):hover { color: var(--muted2); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── Fields ── */
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 500; color: var(--muted2); margin-bottom: 5px; }
+    .field input { width: 100%; padding: 10px 13px; background: var(--bg); border: 1px solid var(--border2); border-radius: 9px; color: var(--text); font-family: var(--font-ui); font-size: 13px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
+    .field input::placeholder { color: var(--muted); }
+    .field input:focus { border-color: rgba(249,115,22,0.5); box-shadow: 0 0 0 3px rgba(249,115,22,0.08); }
+
+    /* ── Boutons ── */
+    .btn-main { width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 10px; background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-family: var(--font-ui); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; box-shadow: 0 4px 14px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.15); }
+    .btn-main:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(249,115,22,0.4); }
+    .btn-main:active { transform: none; }
+    .btn-main:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-google { width: 100%; margin-top: 8px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border2); border-radius: 10px; color: var(--text); font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: all 0.2s; }
+    .btn-google:hover { border-color: rgba(255,255,255,0.2); background: var(--surface2); }
+
+    .err { display: none; margin-top: 10px; padding: 9px 12px; background: rgba(244,63,94,0.08); border: 1px solid rgba(244,63,94,0.25); border-radius: 8px; font-size: 12px; color: var(--danger); line-height: 1.5; }
+    .err.on { display: block; }
+
+    /* ── Result ── */
+    #resultCard { display: none; }
+    #resultCard.on { display: block; }
+
+    .user-row { display: flex; align-items: center; gap: 11px; padding: 12px 14px; background: var(--green-dim); border: 1px solid rgba(34,197,94,0.2); border-radius: 11px; margin-bottom: 18px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 5px var(--green); } 50% { box-shadow: 0 0 13px var(--green); } }
+    .user-info .name { font-size: 14px; font-weight: 700; color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user-info .sub  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .rt-label { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 7px; }
+    .badge-star { font-size: 9px; padding: 2px 8px; border-radius: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(249,115,22,0.3); }
+
+    .rt-box { background: var(--bg); border: 1px solid rgba(249,115,22,0.22); border-radius: 10px; padding: 12px 13px; font-family: var(--font-mono); font-size: 11px; color: var(--orange); word-break: break-all; line-height: 1.65; max-height: 100px; overflow-y: auto; margin-bottom: 10px; scrollbar-width: thin; scrollbar-color: rgba(249,115,22,0.2) transparent; }
+    .rt-box:hover { border-color: rgba(249,115,22,0.4); }
+
+    .btn-copy-big { width: 100%; padding: 12px 14px; background: var(--orange-dim); border: 1px solid rgba(249,115,22,0.3); border-radius: 10px; color: var(--orange); font-family: var(--font-ui); font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; }
+    .btn-copy-big:hover { background: rgba(249,115,22,0.22); border-color: rgba(249,115,22,0.5); transform: translateY(-1px); }
+    .btn-copy-big:active { transform: none; }
+    .btn-copy-big.done { background: var(--green-dim); border-color: rgba(34,197,94,0.35); color: var(--green); }
+
+    .sep { height: 1px; background: var(--border); margin: 16px 0; }
+
+    /* ── Rangée boutons bas ── */
+    .bottom-row { display: flex; gap: 8px; }
+    .btn-logout { flex: 1; padding: 9px; background: transparent; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-family: var(--font-ui); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+    .btn-logout:hover { border-color: rgba(244,63,94,0.4); color: var(--danger); }
+
+    /* ── Bouton vider cache ── */
+    .btn-clear { padding: 9px 13px; background: transparent; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-family: var(--font-ui); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .btn-clear:hover { border-color: rgba(96,165,250,0.4); color: #60a5fa; }
+    .btn-clear.done  { border-color: rgba(34,197,94,0.4); color: var(--green); }
+
+    /* ── Toast ── */
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px; padding: 9px 16px; font-size: 12px; color: var(--text); opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; z-index: 999; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .spin { display: none; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: rot 0.65s linear infinite; }
+    .spin.on { display: inline-block; }
+    @keyframes rot { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <div class="logo-wrap">
+    <div class="logo-mark">🐯</div>
+    <div class="logo-text">
+      <strong>TigerTag</strong>
+      <span>Firebase Auth</span>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="card" id="loginCard">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabPwd"    onclick="switchTab('Pwd')">Email / Mot de passe</button>
+      <button class="tab-btn"        id="tabGoogle" onclick="switchTab('Google')">Google</button>
+    </div>
+
+    <div class="panel active" id="panelPwd">
+      <div class="field">
+        <label>Adresse email</label>
+        <input type="email" id="inEmail" placeholder="toi@exemple.com" />
+      </div>
+      <div class="field">
+        <label>Mot de passe</label>
+        <input type="password" id="inPwd" placeholder="••••••••" />
+      </div>
+      <button class="btn-main" id="btnLogin" onclick="loginPwd()">
+        <span class="spin" id="sp"></span>
+        <span id="btnLabel">Se connecter</span>
+      </button>
+      <div class="err" id="errPwd"></div>
+    </div>
+
+    <div class="panel" id="panelGoogle">
+      <p style="font-size:13px;color:var(--muted2);line-height:1.65;margin-bottom:16px;">
+        Connecte-toi avec ton compte Google associé à TigerTag.<br>
+        Le <strong style="color:var(--text)">Refresh Token</strong> sera extrait automatiquement.
+      </p>
+      <button class="btn-google" onclick="loginGoogle()">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
+          <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
+          <path fill="#FBBC05" d="M3.964 10.706A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.706V4.962H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.038l3.007-2.332z"/>
+          <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.962L3.964 7.294C4.672 5.163 6.656 3.58 9 3.58z"/>
+        </svg>
+        Continuer avec Google
+      </button>
+
+      <!-- Bouton vider cache sous le bouton Google -->
+      <div style="margin-top:12px; display:flex; justify-content:center;">
+        <button class="btn-clear" id="btnClear" onclick="clearCache()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/>
+          </svg>
+          Vider le cache Google
+        </button>
+      </div>
+
+      <div class="err" id="errGoogle"></div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="card" id="resultCard">
+    <div class="user-row">
+      <div class="status-dot"></div>
+      <div class="user-info">
+        <div class="name" id="resName">—</div>
+        <div class="sub">Authentifié avec succès</div>
+      </div>
+    </div>
+
+    <div class="rt-label">Refresh Token <span class="badge-star">★ Plugin HA</span></div>
+    <div class="rt-box" id="resRefresh">—</div>
+
+    <button class="btn-copy-big" id="bigBtn" onclick="copyBig()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </svg>
+      <span id="bigLabel">Copier le Refresh Token</span>
+    </button>
+
+    <div class="sep"></div>
+    <div class="bottom-row">
+      <button class="btn-logout" onclick="logout()">↩ &nbsp;Se déconnecter</button>
+      <button class="btn-clear" id="btnClearResult" onclick="clearCache()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/>
+        </svg>
+        Vider cache
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const APIKEY    = "AIzaSyCkxPTs_Cv0KVLqsZj-UKWWqIY0OtfVpnw";
+  const LOGIN_URL = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${APIKEY}`;
+  let fbApp = null;
+  const $ = id => document.getElementById(id);
+
+  function switchTab(t) {
+    ['Pwd','Google'].forEach(k => {
+      $('tab'+k).classList.toggle('active', k===t);
+      $('panel'+k).classList.toggle('active', k===t);
+    });
+  }
+
+  async function loginPwd() {
+    const email=$('inEmail').value.trim(), pwd=$('inPwd').value, err=$('errPwd');
+    err.classList.remove('on');
+    if (!email||!pwd){ showErr(err,'Remplis les deux champs.'); return; }
+    $('btnLogin').disabled=true; $('sp').classList.add('on'); $('btnLabel').textContent='Connexion…';
+    try {
+      const r = await fetch(LOGIN_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password:pwd,returnSecureToken:true}) });
+      const d = await r.json();
+      if (!r.ok) {
+        const msgs={'EMAIL_NOT_FOUND':'Email introuvable.','INVALID_PASSWORD':'Mot de passe incorrect.','INVALID_LOGIN_CREDENTIALS':'Email ou mot de passe incorrect.','USER_DISABLED':'Compte désactivé.'};
+        showErr(err, msgs[d?.error?.message]||'Erreur : '+(d?.error?.message||'?')); return;
+      }
+      showResult(email, d.refreshToken);
+    } catch(e){ showErr(err,'Erreur réseau : '+e.message); }
+    finally { $('btnLogin').disabled=false; $('sp').classList.remove('on'); $('btnLabel').textContent='Se connecter'; }
+  }
+
+  async function loginGoogle() {
+    const err=$('errGoogle'); err.classList.remove('on');
+    if (!fbApp) {
+      try {
+        await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
+        await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js');
+        fbApp = firebase.initializeApp({ apiKey:APIKEY, authDomain:'tigertag-connect.firebaseapp.com', projectId:'tigertag-connect' });
+      } catch(e){ showErr(err,'Impossible de charger le SDK : '+e.message); return; }
+    }
+    try {
+      const auth=firebase.auth();
+      const r=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      const rt=r.user.refreshToken||r.user.stsTokenManager?.refreshToken||'⚠ Non disponible';
+      showResult(r.user.displayName||r.user.email, rt);
+    } catch(e){ showErr(err,'Erreur Google : '+e.message); }
+  }
+
+  // ── Vider le cache Electron (cookies + storage) ────────────────────────
+  async function clearCache() {
+    const btns = [$('btnClear'), $('btnClearResult')].filter(Boolean);
+    btns.forEach(b => { b.classList.add('done'); b.style.pointerEvents='none'; });
+
+    try {
+      if (window.electronAPI) {
+        // Via preload IPC → main process vide la session Electron
+        await window.electronAPI.clearCache();
+      }
+      // Déconnexion Firebase côté JS aussi
+      if (fbApp) { await firebase.auth().signOut().catch(()=>{}); fbApp=null; }
+
+      showToast('✓ Cache vidé — le compte Google sera redemandé');
+      btns.forEach(b => b.classList.add('done'));
+    } catch(e) {
+      showToast('Erreur : ' + e.message);
+    } finally {
+      setTimeout(() => btns.forEach(b => { b.classList.remove('done'); b.style.pointerEvents=''; }), 2000);
+    }
+  }
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)){ resolve(); return; }
+      const s=document.createElement('script'); s.src=src; s.onload=resolve; s.onerror=reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function showResult(name, rt) {
+    $('loginCard').style.display='none';
+    $('resultCard').style.display=''; $('resultCard').classList.add('on');
+    $('resName').textContent=name; $('resRefresh').textContent=rt;
+  }
+
+  function logout() {
+    if (fbApp) firebase.auth().signOut().catch(()=>{});
+    $('resultCard').classList.remove('on'); $('resultCard').style.display='none';
+    $('loginCard').style.display=''; $('inPwd').value='';
+  }
+
+  function copyBig() {
+    navigator.clipboard.writeText($('resRefresh').textContent.trim()).then(()=>{
+      $('bigLabel').textContent='✓  Copié !'; $('bigBtn').classList.add('done');
+      setTimeout(()=>{ $('bigLabel').textContent='Copier le Refresh Token'; $('bigBtn').classList.remove('done'); },2500);
+    });
+  }
+
+  function showToast(msg) {
+    const t=$('toast'); t.textContent=msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 3000);
+  }
+
+  function showErr(el,msg){ el.textContent=msg; el.classList.add('on'); }
+  document.addEventListener('keydown', e=>{ if(e.key==='Enter'&&$('panelPwd').classList.contains('active')) loginPwd(); });
+  $('inEmail').focus();
+</script>
+</body>
+</html>
