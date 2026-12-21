@@ -52,27 +52,49 @@ const CSS = `
 .tt-btn-refresh.spinning svg { animation: tt-spin .7s linear infinite; }
 @keyframes tt-spin { to { transform: rotate(360deg); } }
 
-/* Filtres */
+/* Filtres — Spectre couleur linéaire HSL exact + zone glissable */
 .tt-color-bar-wrap {
-  display: flex; align-items: center; gap: 8px; padding: 8px 16px 2px;
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px 4px; user-select: none;
+}
+.tt-color-bar, .tt-mono-bar {
+  height: 18px; border-radius: 999px; cursor: crosshair; position: relative;
+  border: 1px solid var(--divider-color); overflow: visible; touch-action: none;
 }
 .tt-color-bar {
-  flex: 1; height: 14px; border-radius: 999px; cursor: pointer; position: relative;
-  border: 1px solid var(--divider-color); overflow: visible;
-  background: linear-gradient(90deg, #ff2a2a 0%, #ff9900 16%, #ffe600 30%, #22c55e 48%, #06b6d4 62%, #3b82f6 76%, #a855f7 88%, #ff2a85 100%);
+  flex: 1;
+  background: linear-gradient(90deg,
+    hsl(0,100%,50%) 0%,
+    hsl(60,100%,50%) 16.67%,
+    hsl(120,100%,50%) 33.33%,
+    hsl(180,100%,50%) 50%,
+    hsl(240,100%,50%) 66.67%,
+    hsl(300,100%,50%) 83.33%,
+    hsl(360,100%,50%) 100%);
 }
 .tt-mono-bar {
-  width: 22%; min-width: 72px; height: 14px; border-radius: 999px; cursor: pointer; position: relative;
-  border: 1px solid var(--divider-color);
-  background: linear-gradient(90deg, #ffffff 0%, #9ca3af 52%, #111827 100%);
+  width: 22%; min-width: 96px;
+  background: linear-gradient(90deg, #ffffff 0%, #808080 50%, #000000 100%);
 }
-.tt-color-marker {
-  position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%;
-  border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.45);
-  transform: translate(-50%, -50%); pointer-events: none;
+.tt-spec-dim {
+  position: absolute; inset: 0; border-radius: 999px; pointer-events: none;
+  background: rgba(0,0,0,.55); opacity: 0; transition: opacity .15s;
 }
+.tt-color-bar.has-zone .tt-spec-dim, .tt-mono-bar.has-zone .tt-spec-dim { opacity: 1; }
+.tt-spec-zone {
+  position: absolute; top: -3px; bottom: -3px; border-radius: 999px;
+  border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.65), 0 0 14px rgba(255,255,255,.35);
+  cursor: grab; z-index: 2; background: transparent;
+}
+.tt-spec-zone:active { cursor: grabbing; }
+.tt-spec-handle {
+  position: absolute; top: 50%; width: 9px; height: 20px; border-radius: 5px;
+  background: #fff; border: 1px solid rgba(0,0,0,.6); transform: translate(-50%,-50%);
+  cursor: ew-resize;
+}
+.tt-spec-handle.l { left: 0; }
+.tt-spec-handle.r { left: 100%; }
 .tt-color-clear {
-  font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color);
+  font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--divider-color);
   background: var(--secondary-background-color); color: var(--primary-text-color); cursor: pointer; white-space: nowrap;
 }
 .tt-color-clear:hover { border-color: var(--tt-red); color: var(--tt-red); }
@@ -87,41 +109,126 @@ const CSS = `
 .tt-fav-star { color: #f59e0b; font-size: 12px; line-height: 1; }
 .tt-tag-plus-gold { background: linear-gradient(135deg,#f59e0b,#d97706); color: #111827; font-weight: 700; }
 
-/* Vue Racks visuelle */
-.tt-racks-wrap { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
-.tt-rack-card {
+/* Vue Racks Studio+ (3D Escalier + Imprimantes + Drag & Drop libre) */
+.tt-racks-wrap { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.tt-rk-kpis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tt-rk-kpi {
   background: var(--secondary-background-color); border: 1px solid var(--divider-color);
-  border-radius: 12px; padding: 12px; overflow-x: auto;
+  border-radius: 10px; padding: 6px 12px; min-width: 92px;
 }
-.tt-rack-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-.tt-rack-title { font-size: 14px; font-weight: 700; color: var(--primary-text-color); }
-.tt-rack-sub { font-size: 11px; color: var(--secondary-text-color); }
-.tt-rack-depths { display: flex; gap: 4px; }
-.tt-rack-depth-btn {
-  font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color);
-  background: var(--card-background-color); color: var(--secondary-text-color); cursor: pointer;
+.tt-rk-kpi strong { display: block; font-size: 14px; color: var(--primary-text-color); }
+.tt-rk-kpi span { font-size: 9px; letter-spacing: .06em; color: var(--secondary-text-color); text-transform: uppercase; font-weight: 700; }
+.tt-rk-bar { height: 4px; border-radius: 99px; background: var(--divider-color); margin-top: 4px; overflow: hidden; }
+.tt-rk-bar > i { display: block; height: 100%; background: linear-gradient(90deg,#f59e0b,var(--tt-green)); }
+.tt-rk-reset {
+  margin-left: auto; font-size: 11px; padding: 6px 11px; border-radius: 10px;
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--secondary-text-color); cursor: pointer;
 }
-.tt-rack-depth-btn.active { background: var(--tt-green); border-color: var(--tt-green); color: #fff; }
-.tt-rack-grid { display: flex; flex-direction: column; gap: 6px; }
-.tt-rack-row { display: flex; align-items: stretch; gap: 6px; }
-.tt-rack-lvl {
-  width: 28px; flex: none; display: flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 700; color: var(--secondary-text-color);
+.tt-rk-reset:hover { border-color: var(--tt-green); color: var(--tt-green); }
+
+.tt-rack-canvas {
+  position: relative; width: 100%; min-height: 360px; overflow: auto;
+  border-radius: 14px; border: 1px dashed var(--divider-color);
+  background: radial-gradient(circle at 1px 1px, color-mix(in srgb,var(--divider-color) 65%,transparent) 1px, transparent 0);
+  background-size: 24px 24px;
 }
-.tt-rack-slots { flex: 1; display: grid; gap: 6px; }
-.tt-slot {
-  min-width: 78px; min-height: 62px; border-radius: 8px; padding: 5px 6px; box-sizing: border-box;
-  border: 1px dashed var(--divider-color); background: var(--card-background-color);
-  display: flex; flex-direction: column; justify-content: space-between; gap: 3px; position: relative;
+.tt-rack-box {
+  position: absolute; background: var(--card-background-color);
+  border: 1px solid var(--divider-color); border-radius: 14px;
+  padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.22);
+  user-select: none;
 }
-.tt-slot.occupied { border-style: solid; cursor: pointer; transition: transform .12s, border-color .12s; }
-.tt-slot.occupied:hover { border-color: var(--tt-green); transform: translateY(-1px); }
-.tt-slot.locked { opacity: .45; border-style: solid; align-items: center; justify-content: center; font-size: 13px; }
-.tt-slot-code { font-size: 9px; font-weight: 700; color: var(--secondary-text-color); }
-.tt-slot-spool { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.tt-slot-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid var(--divider-color); }
-.tt-slot-name { font-size: 10px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tt-slot-w { font-size: 9px; color: var(--secondary-text-color); }
+.tt-rack-box.dragging-box { z-index: 50; box-shadow: 0 14px 36px rgba(0,0,0,.45); border-color: var(--tt-green); }
+.tt-rack-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tt-rack-title { font-size: 13px; font-weight: 700; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; }
+.tt-rack-title small { color: var(--secondary-text-color); font-weight: 500; }
+.tt-drag-handle {
+  cursor: grab; padding: 2px 6px; border-radius: 6px; color: var(--secondary-text-color);
+  font-size: 13px; line-height: 1; border: 1px solid transparent;
+}
+.tt-drag-handle:hover { background: var(--secondary-background-color); border-color: var(--divider-color); color: var(--primary-text-color); }
+.tt-drag-handle:active { cursor: grabbing; }
+
+.tt-col-nums { display: flex; gap: 5px; padding-left: 22px; margin-bottom: 3px; }
+.tt-col-nums span { width: 34px; text-align: center; font-size: 9px; color: var(--secondary-text-color); font-weight: 600; }
+.tt-rack-row { display: flex; align-items: center; gap: 5px; margin-bottom: 5px; }
+.tt-rack-lvl { width: 17px; text-align: center; font-size: 10px; font-weight: 700; color: var(--secondary-text-color); }
+
+/* 3D Escalier pour racks multi-profondeurs */
+.tt-depth-stack { position: relative; padding-bottom: 4px; }
+.tt-depth-layer { display: flex; gap: 5px; transition: opacity .15s; }
+.tt-depth-layer.is-back { position: absolute; opacity: .82; }
+.tt-depth-layer.is-front { position: relative; }
+.tt-depth-layer:hover { z-index: 15 !important; opacity: 1; }
+
+/* Capsules bobines Studio+ */
+.tt-rslot {
+  width: 34px; height: 58px; border-radius: 7px; position: relative; flex: none;
+  border: 1.5px dashed color-mix(in srgb,var(--divider-color) 140%,transparent);
+  background: color-mix(in srgb,var(--secondary-background-color) 65%,transparent);
+  display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+  transition: transform .13s, border-color .13s, box-shadow .13s, opacity .16s;
+}
+.tt-rslot.occupied { border-style: solid; border-color: rgba(255,255,255,.22); cursor: grab; background: #1c2333; }
+.tt-rslot.occupied:hover { transform: translateY(-3px) scale(1.06); z-index: 20; border-color: #fff; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+.tt-rslot.drag-over { border-color: var(--tt-green) !important; border-style: solid !important; box-shadow: 0 0 0 3px rgba(16,185,129,.35); transform: scale(1.08); }
+.tt-rslot.dimmed { opacity: .2; filter: grayscale(.6); }
+.tt-rslot.highlighted { border-color: #fff; box-shadow: 0 0 0 2px var(--tt-green), 0 0 14px rgba(16,185,129,.6); transform: translateY(-2px); }
+.tt-rslot.locked { border-style: solid; align-items: center; font-size: 12px; opacity: .45; cursor: not-allowed; }
+.tt-rslot-fill {
+  width: 100%; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+  transition: height .2s ease;
+}
+.tt-rslot-mat {
+  font-size: 7.5px; font-weight: 800; padding: 1px 2px; border-radius: 3px;
+  background: rgba(0,0,0,.58); color: #fff; pointer-events: none;
+}
+
+/* Imprimante / AMS sur le canvas */
+.tt-dot-on { width: 8px; height: 8px; border-radius: 50%; background: var(--tt-green); box-shadow: 0 0 6px var(--tt-green); }
+.tt-ams-grp-lbl { font-size: 9px; font-weight: 700; color: var(--secondary-text-color); letter-spacing: .06em; text-transform: uppercase; margin: 6px 0 4px; }
+.tt-ams-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+.tt-ams-slot {
+  width: 48px; height: 64px; border-radius: 9px; border: 1.5px dashed var(--divider-color);
+  background: var(--secondary-background-color); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; position: relative; overflow: hidden;
+  transition: all .14s;
+}
+.tt-ams-slot.occupied { border-style: solid; border-color: rgba(255,255,255,.25); cursor: grab; }
+.tt-ams-slot.occupied:hover { transform: translateY(-2px); border-color: #fff; }
+.tt-ams-slot.drag-over { border-color: var(--tt-green); border-style: solid; box-shadow: 0 0 0 3px rgba(16,185,129,.35); transform: scale(1.06); }
+.tt-ams-code { font-size: 9px; font-weight: 700; background: rgba(0,0,0,.55); color: #fff; padding: 1px 4px; border-radius: 4px; z-index: 2; }
+.tt-ams-mat { font-size: 9px; font-weight: 800; background: rgba(0,0,0,.62); color: #fff; padding: 1px 4px; border-radius: 4px; z-index: 2; }
+
+/* Zone Non rangées */
+.tt-unplaced {
+  background: var(--secondary-background-color); border: 1.5px dashed var(--divider-color);
+  border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 54px;
+  transition: all .15s;
+}
+.tt-unplaced.drag-over { border-color: #f59e0b; background: rgba(245,158,11,.1); }
+.tt-unplaced-lbl { font-size: 11px; font-weight: 700; color: var(--secondary-text-color); margin-right: 4px; }
+.tt-unplaced-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
+  background: var(--card-background-color); border: 1px solid var(--divider-color);
+  cursor: grab; font-size: 11px; font-weight: 600; color: var(--primary-text-color);
+}
+.tt-unplaced-chip:hover { border-color: var(--tt-green); }
+.tt-unplaced-sw { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--divider-color); flex: none; }
+
+/* Tooltip flottant Racks */
+.tt-tip {
+  position: fixed; pointer-events: none; z-index: 999; display: none;
+  background: #0f172a; color: #f8fafc; border: 1px solid rgba(255,255,255,.18);
+  border-radius: 10px; padding: 8px 10px; box-shadow: 0 10px 28px rgba(0,0,0,.6); min-width: 175px;
+}
+.tt-tip.show { display: block; }
+.tt-tip-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.tt-tip-sw { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.25); flex: none; }
+.tt-tip-name { font-size: 12px; font-weight: 700; }
+.tt-tip-sub { font-size: 10px; color: #94a3b8; }
+.tt-tip-meta { display: flex; justify-content: space-between; font-size: 11px; margin-top: 4px; }
 
 .tt-filters {
   display: flex; gap: 5px; padding: 8px 16px; flex-wrap: wrap;
@@ -981,31 +1088,17 @@ class TigerTagCard extends HTMLElement {
     tb.appendChild(viewToggle);
     root.appendChild(tb);
 
-    // Barre spectre couleur (arc-en-ciel + monochrome, façon Tiger Studio Manager)
+    // Barre spectre couleur linéaire HSL + zone glissable (façon Tiger Studio Manager)
     const colorWrap = document.createElement("div");
     colorWrap.className = "tt-color-bar-wrap";
     const hueBar = document.createElement("div");
     hueBar.className = "tt-color-bar";
-    hueBar.title = "Filtrer par teinte";
-    hueBar.addEventListener("click", e => {
-      const r = hueBar.getBoundingClientRect();
-      const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      const h = Math.round(pct * 360);
-      this._colorFilter = { mode: "hue", h, pct: pct * 100 };
-      this._updateColorMarkers();
-      this._renderGrid();
-    });
+    hueBar.title = "Cliquer ou glisser pour choisir une zone de couleurs";
+    hueBar.innerHTML = `<div class="tt-spec-dim"></div>`;
     const monoBar = document.createElement("div");
     monoBar.className = "tt-mono-bar";
-    monoBar.title = "Filtrer blanc / gris / noir";
-    monoBar.addEventListener("click", e => {
-      const r = monoBar.getBoundingClientRect();
-      const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      const l = Math.round((1 - pct) * 100);
-      this._colorFilter = { mode: "mono", l, pct: pct * 100 };
-      this._updateColorMarkers();
-      this._renderGrid();
-    });
+    monoBar.title = "Cliquer ou glisser pour choisir Blanc / Gris / Noir";
+    monoBar.innerHTML = `<div class="tt-spec-dim"></div>`;
     const clearColor = document.createElement("button");
     clearColor.className = "tt-color-clear";
     clearColor.textContent = "✕ Couleur";
@@ -1018,6 +1111,8 @@ class TigerTagCard extends HTMLElement {
     this._domHueBar = hueBar;
     this._domMonoBar = monoBar;
     this._domColorClear = clearColor;
+    this._setupSpectrum(hueBar, "hue");
+    this._setupSpectrum(monoBar, "mono");
     colorWrap.append(hueBar, monoBar, clearColor);
     root.appendChild(colorWrap);
 
@@ -1066,26 +1161,76 @@ class TigerTagCard extends HTMLElement {
       if (e.target === this._domQrOverlay) this._closeQrPopup();
     });
 
-    this.shadowRoot.replaceChildren(style, root, this._domOverlay, this._domPanel, this._domQrOverlay);
+    // Tooltip flottant pour la vue Racks
+    this._domTip = document.createElement("div");
+    this._domTip.className = "tt-tip";
+
+    this.shadowRoot.replaceChildren(style, root, this._domOverlay, this._domPanel, this._domQrOverlay, this._domTip);
     this._buildFilters();
+  }
+
+  _setupSpectrum(bar, mode) {
+    let drag = null;
+    const pctOf = e => {
+      const r = bar.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)));
+    };
+    bar.addEventListener("pointerdown", e => {
+      const p = pctOf(e);
+      if (e.target.classList.contains("l")) drag = { kind: "l" };
+      else if (e.target.classList.contains("r")) drag = { kind: "r" };
+      else if (e.target.classList.contains("tt-spec-zone")) drag = { kind: "move", start: p, a0: this._colorFilter.a, b0: this._colorFilter.b };
+      else {
+        drag = { kind: "new", start: p };
+        this._colorFilter = { mode, a: Math.max(0, p - 0.06), b: Math.min(1, p + 0.06) };
+        this._updateColorMarkers();
+        this._renderGrid();
+      }
+      bar.setPointerCapture(e.pointerId);
+    });
+    bar.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const p = pctOf(e);
+      if (drag.kind === "new") {
+        const a = Math.min(drag.start, p), b = Math.max(drag.start, p);
+        this._colorFilter = {
+          mode,
+          a: b - a < 0.03 ? Math.max(0, p - 0.06) : a,
+          b: b - a < 0.03 ? Math.min(1, p + 0.06) : b,
+        };
+      } else if (drag.kind === "l") {
+        this._colorFilter.a = Math.min(p, this._colorFilter.b - 0.04);
+      } else if (drag.kind === "r") {
+        this._colorFilter.b = Math.max(p, this._colorFilter.a + 0.04);
+      } else if (drag.kind === "move") {
+        const w = drag.b0 - drag.a0;
+        const a = Math.max(0, Math.min(1 - w, drag.a0 + (p - drag.start)));
+        this._colorFilter.a = a;
+        this._colorFilter.b = a + w;
+      }
+      this._updateColorMarkers();
+      this._renderGrid();
+    });
+    bar.addEventListener("pointerup", () => { drag = null; });
+    bar.addEventListener("pointercancel", () => { drag = null; });
   }
 
   _updateColorMarkers() {
     if (!this._domHueBar || !this._domMonoBar) return;
-    this._domHueBar.innerHTML = "";
-    this._domMonoBar.innerHTML = "";
     const cf = this._colorFilter;
     this._domColorClear.style.display = cf ? "" : "none";
-    if (!cf) return;
-    const m = document.createElement("span");
-    m.className = "tt-color-marker";
-    m.style.left = cf.pct + "%";
-    if (cf.mode === "hue") {
-      m.style.background = `hsl(${cf.h}, 90%, 50%)`;
-      this._domHueBar.appendChild(m);
-    } else {
-      m.style.background = `hsl(0, 0%, ${cf.l}%)`;
-      this._domMonoBar.appendChild(m);
+    for (const [bar, mode] of [[this._domHueBar, "hue"], [this._domMonoBar, "mono"]]) {
+      bar.querySelectorAll(".tt-spec-zone").forEach(n => n.remove());
+      const active = Boolean(cf && cf.mode === mode);
+      bar.classList.toggle("has-zone", active);
+      if (active) {
+        const z = document.createElement("div");
+        z.className = "tt-spec-zone";
+        z.style.left = (cf.a * 100) + "%";
+        z.style.width = ((cf.b - cf.a) * 100) + "%";
+        z.innerHTML = `<span class="tt-spec-handle l"></span><span class="tt-spec-handle r"></span>`;
+        bar.appendChild(z);
+      }
     }
   }
 
@@ -1128,11 +1273,13 @@ class TigerTagCard extends HTMLElement {
       const hsl = this._hexToHsl(hex);
       if (!hsl) return false;
       if (cf.mode === "mono") {
-        return hsl.s <= 22 && Math.abs(hsl.l - cf.l) <= 24;
+        const lMax = (1 - cf.a) * 100;
+        const lMin = (1 - cf.b) * 100;
+        return hsl.s <= 22 && hsl.l >= lMin - 4 && hsl.l <= lMax + 4;
       }
-      if (hsl.s < 18 || hsl.l < 8 || hsl.l > 94) return false;
-      const diff = Math.abs(hsl.h - cf.h);
-      return Math.min(diff, 360 - diff) <= 28;
+      if (hsl.s < 16 || hsl.l < 8 || hsl.l > 95) return false;
+      const hMin = cf.a * 360, hMax = cf.b * 360;
+      return hsl.h >= hMin && hsl.h <= hMax;
     });
   }
 
@@ -1577,7 +1724,110 @@ class TigerTagCard extends HTMLElement {
     });
   }
 
-  /* ── Vue Racks visuelle ──────────────────────────────────────────────── */
+  /* ── Vue Racks Studio+ (3D Escalier + Imprimantes + Drag & Drop libre) ── */
+  _loadRackLayout() {
+    try { return JSON.parse(localStorage.getItem("tigertag_rack_layout_v1") || "{}"); }
+    catch { return {}; }
+  }
+  _saveRackLayout(layout) {
+    try { localStorage.setItem("tigertag_rack_layout_v1", JSON.stringify(layout)); } catch {}
+  }
+
+  _bindRackTip(el, s) {
+    const tip = this._domTip;
+    if (!tip) return;
+    const move = e => {
+      tip.style.left = Math.min(window.innerWidth - 210, e.clientX + 14) + "px";
+      tip.style.top  = Math.min(window.innerHeight - 95, e.clientY + 14) + "px";
+    };
+    el.addEventListener("mouseenter", e => {
+      tip.innerHTML = `<div class="tt-tip-top"><span class="tt-tip-sw" style="background:${this._colorBackground(s)}"></span>
+        <div><div class="tt-tip-name">${this._esc(s.name)}</div><div class="tt-tip-sub">${this._esc(s.brand || "")} · ${this._esc(s.material || "")}</div></div></div>
+        <div class="tt-tip-meta"><span>Poids net</span><b>${Math.round(s.weight)} g / ${s.capacity} g</b></div>`;
+      tip.classList.add("show");
+      move(e);
+    });
+    el.addEventListener("mousemove", move);
+    el.addEventListener("mouseleave", () => tip.classList.remove("show"));
+  }
+
+  async _dropSpoolToRack(uid, rackId, level, position, depth, occupant) {
+    const all = this._allSpools();
+    const moved = all.find(x => x.uid === uid);
+    if (!moved) return;
+    if (moved.rack_id === rackId && moved.rack_level === level && moved.rack_position === position && (moved.rack_depth || 0) === depth) return;
+    const prevRack = moved.rack_id, prevLvl = moved.rack_level, prevPos = moved.rack_position, prevDep = moved.rack_depth || 0;
+    try {
+      await this._hass.callService("tigertag", "set_spool_rack", {
+        uid: moved.uid, rack_id: rackId, level, position, depth,
+      });
+      // Échange automatique si le slot cible était occupé et que la bobine déplacée venait d'un rack
+      if (occupant && occupant.uid !== moved.uid && prevRack != null && prevLvl != null && prevPos != null) {
+        await this._hass.callService("tigertag", "set_spool_rack", {
+          uid: occupant.uid, rack_id: prevRack, level: prevLvl, position: prevPos, depth: prevDep,
+        });
+        this._toast(`Échange : ${moved.name} ↔ ${occupant.name}`, "ok");
+      } else {
+        this._toast(`${moved.name} rangée`, "ok");
+      }
+    } catch (err) {
+      this._fail("Déplacement impossible", err);
+    }
+  }
+
+  async _dropSpoolToAms(uid, trayEntityId) {
+    try {
+      await this._hass.callService("tigertag", "set_bambu_ams_filament", {
+        uid, tray_entity_id: trayEntityId,
+      });
+      this._toast("Bobine assignée à l'AMS", "ok");
+    } catch (err) {
+      this._fail("Assignation AMS impossible", err);
+    }
+  }
+
+  async _dropSpoolUnplaced(uid) {
+    try {
+      await this._hass.callService("tigertag", "set_spool_rack", { uid, rack_id: null });
+      this._toast("Bobine retirée du rack", "ok");
+    } catch (err) {
+      this._fail("Retrait impossible", err);
+    }
+  }
+
+  _makeMovableBox(box, boxKey, layout, canvas) {
+    const handle = box.querySelector(".tt-drag-handle");
+    if (!handle) return;
+    let startX = 0, startY = 0, origX = 0, origY = 0, dragging = false;
+    handle.addEventListener("pointerdown", e => {
+      e.preventDefault(); e.stopPropagation();
+      dragging = true;
+      startX = e.clientX; startY = e.clientY;
+      origX = parseFloat(box.style.left) || 0;
+      origY = parseFloat(box.style.top) || 0;
+      box.classList.add("dragging-box");
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const nx = Math.max(8, Math.round((origX + e.clientX - startX) / 12) * 12);
+      const ny = Math.max(8, Math.round((origY + e.clientY - startY) / 12) * 12);
+      box.style.left = nx + "px";
+      box.style.top  = ny + "px";
+      const needH = ny + box.offsetHeight + 28;
+      if (needH > canvas.offsetHeight) canvas.style.minHeight = needH + "px";
+    });
+    const finish = () => {
+      if (!dragging) return;
+      dragging = false;
+      box.classList.remove("dragging-box");
+      layout[boxKey] = { x: parseFloat(box.style.left) || 0, y: parseFloat(box.style.top) || 0 };
+      this._saveRackLayout(layout);
+    };
+    handle.addEventListener("pointerup", finish);
+    handle.addEventListener("pointercancel", finish);
+  }
+
   _renderRacksView(filteredSpools) {
     const racks = Object.values(this._getRacks()).sort((a, b) => (a.order || 0) - (b.order || 0));
     this._domRacks.innerHTML = "";
@@ -1585,12 +1835,68 @@ class TigerTagCard extends HTMLElement {
       this._domRacks.innerHTML = `<div class="tt-empty">Aucun rack configuré dans Tiger Studio</div>`;
       return;
     }
+
+    const filtering = Boolean(this._search || this._colorFilter || this._filter !== "Toutes");
     const visibleUids = new Set(filteredSpools.map(s => s.uid));
     const allSpools = this._deduplicated(this._allSpools());
+    const inRacks = allSpools.filter(s => s.rack_id);
+    const inAms = allSpools.filter(s => s.ams_entity && !s.rack_id);
+    const unplaced = allSpools.filter(s => !s.rack_id && !s.ams_entity);
+    const totalSlots = racks.reduce((acc, r) => acc + (r.level_count || 0) * (r.position_count || 0) * Math.max(1, r.depth_count || 1), 0);
+    const pctOcc = totalSlots ? Math.round((inRacks.length / totalSlots) * 100) : 0;
 
+    // 1. Barre KPIs Racks + bouton reset disposition
+    const kpis = document.createElement("div");
+    kpis.className = "tt-rk-kpis";
+    kpis.innerHTML = `
+      <div class="tt-rk-kpi"><strong>${racks.length}</strong><span>Racks</span></div>
+      <div class="tt-rk-kpi" style="min-width:140px"><strong>${inRacks.length} / ${totalSlots}</strong><span>Slots occupés</span><div class="tt-rk-bar"><i style="width:${pctOcc}%"></i></div></div>
+      <div class="tt-rk-kpi"><strong>${Math.max(0, totalSlots - inRacks.length)}</strong><span>Libres</span></div>
+      <div class="tt-rk-kpi"><strong>${inAms.length}</strong><span>Dans AMS</span></div>
+      <div class="tt-rk-kpi"><strong>${unplaced.length}</strong><span>Non rangées</span></div>
+    `;
+    const resetBtn = document.createElement("button");
+    resetBtn.className = "tt-rk-reset";
+    resetBtn.textContent = "↺ Réinitialiser la disposition";
+    resetBtn.addEventListener("click", () => {
+      this._saveRackLayout({});
+      this._renderRacksView(filteredSpools);
+    });
+    kpis.appendChild(resetBtn);
+    this._domRacks.appendChild(kpis);
+
+    // 2. Canvas libre pour les Racks et les Imprimantes Bambu Lab
+    const canvas = document.createElement("div");
+    canvas.className = "tt-rack-canvas";
+    const layout = this._loadRackLayout();
+    let autoX = 16, autoY = 16, rowMaxH = 0;
+    const canvasW = Math.max(960, this._domRacks.clientWidth || 1100);
+
+    const placeBox = (box, key, estW, estH) => {
+      const saved = layout[key];
+      let x, y;
+      if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
+        x = saved.x; y = saved.y;
+      } else {
+        if (autoX + estW > canvasW && autoX > 16) {
+          autoX = 16; autoY += rowMaxH + 16; rowMaxH = 0;
+        }
+        x = autoX; y = autoY;
+        autoX += estW + 16;
+        rowMaxH = Math.max(rowMaxH, estH);
+      }
+      box.style.left = x + "px";
+      box.style.top  = y + "px";
+      canvas.appendChild(box);
+      this._makeMovableBox(box, key, layout, canvas);
+      return y + estH + 36;
+    };
+
+    let maxBottom = 380;
+
+    // Racks (Style Studio+ + 3D Escalier pour multi-profondeurs)
     racks.forEach(rack => {
       const depthCount = Math.max(1, rack.depth_count || 1);
-      const curDepth = Math.min(this._rackDepths[rack.id] || 0, depthCount - 1);
       const levels = rack.level_count || 0;
       const positions = rack.position_count || 0;
       const locked = rack.locked_slots || [];
@@ -1600,81 +1906,195 @@ class TigerTagCard extends HTMLElement {
 
       const rackSpools = allSpools.filter(s => s.rack_id === rack.id);
       const bySlot = new Map();
-      rackSpools.forEach(s => {
-        const key = `${s.rack_level}:${s.rack_position}:${s.rack_depth || 0}`;
-        bySlot.set(key, s);
+      rackSpools.forEach(s => bySlot.set(`${s.rack_level}:${s.rack_position}:${s.rack_depth || 0}`, s));
+
+      const box = document.createElement("div");
+      box.className = "tt-rack-box";
+      const total = levels * positions * depthCount;
+      box.innerHTML = `<div class="tt-rack-head">
+        <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small></div>
+        <span class="tt-drag-handle" title="Déplacer ce rack">✥</span>
+      </div>`;
+
+      const makeSlot = (l, p, d) => {
+        const el = document.createElement("div");
+        const code = `${this._levelName(rack, l)}${this._positionName(rack, p)}${d ? "·" + (d + 1) : ""}`;
+        const occ = bySlot.get(`${l}:${p}:${d}`);
+        if (isLocked(l, p, d)) {
+          el.className = "tt-rslot locked"; el.title = `${code} verrouillé`; el.textContent = "🔒";
+          return el;
+        }
+        el.className = "tt-rslot" + (occ ? " occupied" : "");
+        el.title = code;
+        if (occ) {
+          el.draggable = true;
+          if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
+          const pct = Math.max(16, this._pct(occ.weight, occ.capacity));
+          el.innerHTML = `<div class="tt-rslot-fill" style="height:${pct}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 4))}</span></div>`;
+          this._bindRackTip(el, occ);
+          el.addEventListener("click", () => this._openPanel(occ));
+          el.addEventListener("dragstart", e => {
+            this._dragSpoolUid = occ.uid;
+            e.dataTransfer.setData("text/plain", occ.uid);
+            this._domTip?.classList.remove("show");
+          });
+        }
+        el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag-over"); });
+        el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+        el.addEventListener("drop", e => {
+          e.preventDefault(); el.classList.remove("drag-over");
+          const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
+          if (uid) this._dropSpoolToRack(uid, rack.id, l, p, d, occ);
+        });
+        return el;
+      };
+
+      if (depthCount > 1 && levels === 1) {
+        // 3D Escalier : tous les rangs visibles en perspective
+        const stack = document.createElement("div");
+        stack.className = "tt-depth-stack";
+        const stepY = 20, stepX = 16;
+        stack.style.paddingTop = ((depthCount - 1) * stepY) + "px";
+        stack.style.paddingLeft = ((depthCount - 1) * stepX) + "px";
+        for (let d = depthCount - 1; d >= 0; d--) {
+          const layer = document.createElement("div");
+          layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back");
+          layer.style.zIndex = String(depthCount - d);
+          if (d > 0) {
+            layer.style.top = ((depthCount - 1 - d) * stepY) + "px";
+            layer.style.left = (d * stepX) + "px";
+          }
+          for (let p = 0; p < positions; p++) layer.appendChild(makeSlot(0, p, d));
+          stack.appendChild(layer);
+        }
+        box.appendChild(stack);
+      } else {
+        const nums = document.createElement("div");
+        nums.className = "tt-col-nums";
+        for (let p = 0; p < positions; p++) nums.innerHTML += `<span>${this._esc(this._positionName(rack, p))}</span>`;
+        box.appendChild(nums);
+        for (let l = 0; l < levels; l++) {
+          const row = document.createElement("div");
+          row.className = "tt-rack-row";
+          const lbl = document.createElement("span");
+          lbl.className = "tt-rack-lvl"; lbl.textContent = this._levelName(rack, l);
+          row.appendChild(lbl);
+          for (let p = 0; p < positions; p++) row.appendChild(makeSlot(l, p, 0));
+          box.appendChild(row);
+        }
+      }
+
+      const estW = positions * 39 + (depthCount > 1 ? depthCount * 18 : 54);
+      const estH = levels * 68 + (depthCount > 1 ? depthCount * 22 : 0) + 56;
+      maxBottom = Math.max(maxBottom, placeBox(box, "rack_" + rack.id, estW, estH));
+    });
+
+    // Imprimantes Bambu Lab (AMS + EXT.) déplaçables librement sur le même canvas !
+    const trays = this._getBambuTrayEntities().sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+    const printers = new Map();
+    trays.forEach(t => {
+      const pName = this._printerName(t.entity_id);
+      if (!printers.has(pName)) printers.set(pName, { ext: [], ams: new Map() });
+      const entry = printers.get(pName);
+      if (/external/i.test(t.entity_id)) {
+        entry.ext.push(t);
+      } else {
+        const m = t.entity_id.match(/ams_(\d+)/i);
+        const amsKey = m ? `AMS ${m[1]}` : "AMS";
+        if (!entry.ams.has(amsKey)) entry.ams.set(amsKey, []);
+        entry.ams.get(amsKey).push(t);
+      }
+    });
+
+    printers.forEach((grp, pName) => {
+      const box = document.createElement("div");
+      box.className = "tt-rack-box";
+      box.style.minWidth = "232px";
+      box.innerHTML = `<div class="tt-rack-head">
+        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(pName)}</div>
+        <span class="tt-drag-handle" title="Déplacer cette imprimante">✥</span>
+      </div>`;
+
+      const renderTraySlot = (tray, label) => {
+        const occ = allSpools.find(s => s.ams_entity === tray.entity_id);
+        const el = document.createElement("div");
+        el.className = "tt-ams-slot" + (occ ? " occupied" : "");
+        el.title = tray.attributes.friendly_name || tray.entity_id;
+        if (occ) {
+          el.draggable = true;
+          el.style.background = this._colorBackground(occ);
+          el.innerHTML = `<span class="tt-ams-code">${this._esc(label)}</span><span class="tt-ams-mat">${this._esc((occ.material || "").slice(0, 5))}</span>`;
+          this._bindRackTip(el, occ);
+          el.addEventListener("click", () => this._openPanel(occ));
+          el.addEventListener("dragstart", e => {
+            this._dragSpoolUid = occ.uid;
+            e.dataTransfer.setData("text/plain", occ.uid);
+            this._domTip?.classList.remove("show");
+          });
+        } else {
+          const bambuColor = tray.attributes.color ? "#" + String(tray.attributes.color).replace(/^#/, "").slice(0, 6) : "";
+          const bambuType = tray.attributes.type || "";
+          if (bambuColor && /^#[0-9a-fA-F]{6}$/.test(bambuColor) && bambuType && bambuType !== "Empty") {
+            el.style.background = bambuColor;
+            el.innerHTML = `<span class="tt-ams-code">${this._esc(label)}</span><span class="tt-ams-mat">${this._esc(bambuType.slice(0, 5))}</span>`;
+          } else {
+            el.innerHTML = `<span class="tt-ams-code">${this._esc(label)}</span>`;
+          }
+        }
+        el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag-over"); });
+        el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+        el.addEventListener("drop", e => {
+          e.preventDefault(); el.classList.remove("drag-over");
+          const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
+          if (uid) this._dropSpoolToAms(uid, tray.entity_id);
+        });
+        return el;
+      };
+
+      if (grp.ext.length) {
+        const lbl = document.createElement("div"); lbl.className = "tt-ams-grp-lbl"; lbl.textContent = "EXT.";
+        const row = document.createElement("div"); row.className = "tt-ams-grid";
+        grp.ext.forEach(t => row.appendChild(renderTraySlot(t, "EXT")));
+        box.append(lbl, row);
+      }
+      grp.ams.forEach((list, amsName) => {
+        const lbl = document.createElement("div"); lbl.className = "tt-ams-grp-lbl"; lbl.textContent = amsName;
+        const row = document.createElement("div"); row.className = "tt-ams-grid";
+        list.forEach((t, idx) => row.appendChild(renderTraySlot(t, `T${idx + 1}`)));
+        box.append(lbl, row);
       });
 
-      const card = document.createElement("div");
-      card.className = "tt-rack-card";
-
-      const head = document.createElement("div");
-      head.className = "tt-rack-head";
-      const totalSlots = levels * positions * depthCount;
-      head.innerHTML = `<div><div class="tt-rack-title">${this._esc(rack.name)}</div>
-        <div class="tt-rack-sub">${rackSpools.length} / ${totalSlots} bobines${rack.subtitle ? " · " + this._esc(rack.subtitle) : ""}</div></div>`;
-
-      if (depthCount > 1) {
-        const depths = document.createElement("div");
-        depths.className = "tt-rack-depths";
-        for (let d = 0; d < depthCount; d++) {
-          const b = document.createElement("button");
-          b.className = "tt-rack-depth-btn" + (d === curDepth ? " active" : "");
-          b.textContent = d === 0 ? "Devant" : `Rang ${d + 1}`;
-          b.addEventListener("click", () => {
-            this._rackDepths[rack.id] = d;
-            this._renderRacksView(filteredSpools);
-          });
-          depths.appendChild(b);
-        }
-        head.appendChild(depths);
-      }
-      card.appendChild(head);
-
-      const grid = document.createElement("div");
-      grid.className = "tt-rack-grid";
-      for (let l = 0; l < levels; l++) {
-        const row = document.createElement("div");
-        row.className = "tt-rack-row";
-        const lvl = document.createElement("div");
-        lvl.className = "tt-rack-lvl";
-        lvl.textContent = this._levelName(rack, l);
-        row.appendChild(lvl);
-
-        const slots = document.createElement("div");
-        slots.className = "tt-rack-slots";
-        slots.style.gridTemplateColumns = `repeat(${Math.max(1, positions)}, minmax(78px, 1fr))`;
-
-        for (let p = 0; p < positions; p++) {
-          const cell = document.createElement("div");
-          const code = `${this._levelName(rack, l)}${this._positionName(rack, p)}`;
-          const occupant = bySlot.get(`${l}:${p}:${curDepth}`);
-          if (isLocked(l, p, curDepth)) {
-            cell.className = "tt-slot locked";
-            cell.title = `${code} verrouillé`;
-            cell.textContent = "🔒";
-          } else if (occupant) {
-            cell.className = "tt-slot occupied";
-            if (!visibleUids.has(occupant.uid)) cell.style.opacity = "0.35";
-            cell.innerHTML = `<div class="tt-slot-code">${this._esc(code)}</div>
-              <div class="tt-slot-spool">
-                <span class="tt-slot-dot" style="background:${this._colorBackground(occupant)}"></span>
-                <span class="tt-slot-name">${this._esc(occupant.name)}</span>
-              </div>
-              <div class="tt-slot-w">${Math.round(occupant.weight)} g · ${this._esc(occupant.material || "")}</div>`;
-            cell.addEventListener("click", () => this._openPanel(occupant));
-          } else {
-            cell.className = "tt-slot";
-            cell.innerHTML = `<div class="tt-slot-code">${this._esc(code)}</div><div class="tt-slot-w">Libre</div>`;
-          }
-          slots.appendChild(cell);
-        }
-        row.appendChild(slots);
-        grid.appendChild(row);
-      }
-      card.appendChild(grid);
-      this._domRacks.appendChild(card);
+      const estH = 60 + (grp.ext.length ? 86 : 0) + grp.ams.size * 86;
+      maxBottom = Math.max(maxBottom, placeBox(box, "printer_" + pName, 240, estH));
     });
+
+    canvas.style.minHeight = maxBottom + "px";
+    this._domRacks.appendChild(canvas);
+
+    // 3. Zone "Non rangées" (dépôt pour retirer d'un rack)
+    const unp = document.createElement("div");
+    unp.className = "tt-unplaced";
+    unp.innerHTML = `<span class="tt-unplaced-lbl">📦 Non rangées (déposer ici pour sortir d'un rack) :</span>`;
+    unplaced.forEach(s => {
+      const ch = document.createElement("div");
+      ch.className = "tt-unplaced-chip";
+      ch.draggable = true;
+      ch.innerHTML = `<span class="tt-unplaced-sw" style="background:${this._colorBackground(s)}"></span><span>${this._esc(s.name)} (${Math.round(s.weight)} g)</span>`;
+      ch.addEventListener("click", () => this._openPanel(s));
+      ch.addEventListener("dragstart", e => {
+        this._dragSpoolUid = s.uid;
+        e.dataTransfer.setData("text/plain", s.uid);
+      });
+      unp.appendChild(ch);
+    });
+    unp.addEventListener("dragover", e => { e.preventDefault(); unp.classList.add("drag-over"); });
+    unp.addEventListener("dragleave", () => unp.classList.remove("drag-over"));
+    unp.addEventListener("drop", e => {
+      e.preventDefault(); unp.classList.remove("drag-over");
+      const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
+      if (uid) this._dropSpoolUnplaced(uid);
+    });
+    this._domRacks.appendChild(unp);
   }
 
   /* ── Vue Tableau ─────────────────────────────────────────────────────── */
