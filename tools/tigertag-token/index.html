@@ -211,7 +211,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const FIREBASE_INIT_URL = "https://tigertag-cdn.web.app/__/firebase/init.json";
+  const FIREBASE_INIT_URL = "/__/firebase/init.json";   // relayé par main.js (pas de CORS sur le CDN)
   let fbConfig = null;
   let fbApp = null;
   const $ = id => document.getElementById(id);

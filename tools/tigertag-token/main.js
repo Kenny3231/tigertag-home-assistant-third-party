@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, session, shell } = require('electron');
 const path = require('path');
 const fs   = require('fs');
 const http = require('http');
+const https = require('https');
 
 // Seuls les fichiers d'interface sont servis (jamais main.js / preload.js / package.json).
 const MIME = {
@@ -12,6 +13,19 @@ const MIME = {
   '.svg':  'image/svg+xml',
   '.ico':  'image/x-icon',
 };
+
+const FIREBASE_INIT_PATH = '/__/firebase/init.json';
+
+// Configuration publique Firebase, relayée par le serveur local : le CDN n'envoie pas
+// d'en-tête CORS, la page ne peut donc pas la télécharger elle-même.
+function relayFirebaseConfig(res) {
+  const fail = () => { if (!res.headersSent) res.writeHead(502); res.end(); };
+  https.get(`https://tigertag-cdn.web.app${FIREBASE_INIT_PATH}`, { timeout: 10000 }, (up) => {
+    if (up.statusCode !== 200) { up.resume(); fail(); return; }
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    up.pipe(res);
+  }).on('timeout', function () { this.destroy(new Error('timeout')); }).on('error', fail);
+}
 
 // Domaines autorisés pour la fenêtre de connexion Google (Firebase Auth popup)
 const AUTH_HOSTS = new Set([
@@ -44,6 +58,7 @@ function startServer(dir) {
       let p;
       try { p = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); }
       catch { res.writeHead(400); res.end(); return; }
+      if (p === FIREBASE_INIT_PATH) { relayFirebaseConfig(res); return; }
       if (p === '/' || p === '') p = '/index.html';
 
       const filePath = path.resolve(root, '.' + p);
