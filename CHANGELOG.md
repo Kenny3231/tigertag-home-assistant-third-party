@@ -7,17 +7,20 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [Non publié]
-
-### Corrigé
-- `tools/tigertag-token` : la configuration Firebase est relayée par le serveur local de l'outil. Son téléchargement direct par la page était bloqué (CORS), la connexion échouait.
-
----
-
 ## [3.5.0] — 2026-12-21
 
+### Cartes
+- **Vue Tableau** refondue façon Tiger Studio Manager, avec lieu, couleur et date de mise à jour.
+- **Détail d'une bobine** plus compact (en-tête, onglets, boutons de poids rapides, tare repliable, trois choix d'emplacement), affiché au choix en panneau latéral ou en fenêtre centrée. La carte s'ouvre sur la vue Racks.
+- **Sondes température / humidité** par rack, étage, rang, imprimante et AMS, réglées dans la fenêtre « Configurer Rack / Imprimante », avec trois effets d'alerte animés. Le seuil « Alerte » reste au-dessus du seuil « Attention ». Ces animations restent actives même si le système demande de réduire les animations.
+- **Racks et imprimantes** affichables ou masquables un par un ; couleur par rack et par imprimante (12 couleurs ou sélecteur libre).
+- Hauteur de la vue Racks ajustée automatiquement, grille AMS rééquilibrée, coins arrondis à 14 px sur toutes les cartes, grille Lovelace (`getGridOptions`) et personnalisation complète de la carte TigerSquad.
+
+### Capteurs
+- `sensor.tigertag_statistiques` expose le nombre de bobines twin et simples, la répartition du poids, la capacité et le pourcentage de remplissage.
+
 ### Optimisé
-- **Deux appareils Home Assistant distincts** : **TigerTag Studio** (bobines, stock, rack, balances) et **TigerTag Social** (rattaché via `via_device`, créé uniquement si l'option sociale est activée et nettoyé automatiquement si désactivée).
+- **Deux appareils Home Assistant distincts** : **TigerTag Studio** (bobines, stock, rack, balances) et **TigerTag Social** (créé uniquement si l'option sociale est activée et nettoyé automatiquement si désactivée).
 - **Catégorie Diagnostic** (`EntityCategory.DIAGNOSTIC`) sur les compteurs techniques (`balances`, `puces`, `puces_certifiees`, `soutien`) pour alléger la liste des capteurs principaux.
 - **Vue `Racks` interactive** (Style Studio+ `🎨 Jauge` ou `🖼️ Photos`, 3D Escalier multi-étages, imprimantes Bambu Lab AMS/EXT., drag & drop complet, verrouillage de la disposition des racks, infobulle enrichie avec photo et jauge).
 - **Service `tigertag.toggle_rack_slot_lock`** : bloquer / débloquer facilement des slots de stockage directement depuis la vue Racks (mode `🚫 Bloquer slots` ou clic droit), synchronisé avec Firestore / Tiger Studio.
@@ -30,6 +33,9 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - **API mobile** : `set_spool_container` autorisé dans `MOBILE_SERVICES` et `sensor.tigertag_quetes` exclu de l'exposition mobile.
 - **`tools/tigertag-token/index.html`** : suppression de la clé Firebase en dur — configuration chargée dynamiquement depuis `https://tigertag-cdn.web.app/__/firebase/init.json`.
 - Plus d'appel à `async_get_device` (déprécié par HA 2026) lors du nettoyage du sous-appareil Social.
+- `tools/tigertag-token` : la configuration Firebase est relayée par le serveur local de l'outil (son téléchargement direct par la page était bloqué par CORS). L'exécutable fourni, `TigerTag-Token 1.1.0.exe`, n'a pas été reconstruit.
+- Retrait de l'attribut `via_device`, déprécié par HA 2026.
+- Vue Racks : rafraîchissement immédiat après un déplacement ou un blocage de slot, filtres sur les zones non rangées et AMS, plus de saut de défilement, alignement des étages en 3D.
 
 ---
 
