@@ -264,7 +264,14 @@ const CSS = `
 .tt-depth-shelf.tt-alert-crit, .tt-rack-row.tt-alert-crit {
   border: 1.5px solid #ef4444; border-radius: 9px; padding: 6px;
 }
-.tt-ams-unit { border-radius: 10px; padding: 4px 6px; border: 1px solid transparent; transition: border-color .15s; }
+.tt-ams-unit {
+  border-radius: 10px; padding: 8px 10px; margin-top: 8px;
+  border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.025);
+  transition: border-color .15s;
+}
+.tt-ams-unit .tt-ams-grp-lbl { margin-top: 0; margin-bottom: 6px; }
+.tt-ams-unit .tt-ams-grid { display: grid; grid-template-columns: repeat(4, minmax(46px, 1fr)); gap: 6px; }
+.tt-ams-unit .tt-ams-slot { width: 100%; }
 
 /* Modale configuration sondes */
 .tt-env-overlay {
@@ -3114,7 +3121,14 @@ class TigerTagCard extends HTMLElement {
       canvas.scrollLeft = prevScroll.left;
       canvas.scrollTop  = prevScroll.top;
     }
-    requestAnimationFrame(() => { this._domRacks.style.minHeight = ""; });
+    requestAnimationFrame(() => {
+      let realBottom = 380;
+      canvas.querySelectorAll(".tt-rack-box").forEach(b => {
+        realBottom = Math.max(realBottom, b.offsetTop + b.offsetHeight + 24);
+      });
+      canvas.style.minHeight = realBottom + "px";
+      this._domRacks.style.minHeight = "";
+    });
   }
 
   /* ── Vue Tableau (style Tiger Studio Manager + infos HA) ────────────── */
