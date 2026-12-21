@@ -122,7 +122,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch(f"{base}.get_daily_quest", new=AsyncMock(return_value={})),
         patch(f"{base}.get_squad", new=AsyncMock(return_value={"tier": "gold", "xp": 1200})),
         patch(f"{base}.set_container", new=AsyncMock()) as set_container,
-        patch(f"{base}.get_account", new=AsyncMock(side_effect=lambda: {
+        patch(f"{base}.get_account", new=AsyncMock(side_effect=lambda **_: {
             "profile": {"tigerTagCount": 42}, "trophies": [{"id": "firstFlame", "earnedAt": "2026-12-01T00:00:00Z"}],
             "cards": {}, "events": {}, "lists": [], "friends": [{"id": "f", "displayName": "Ami"}],
             "requests": [], "notifications": None,
