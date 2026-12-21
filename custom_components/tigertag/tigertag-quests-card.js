@@ -13,7 +13,8 @@ class TigerTagQuestsCard extends HTMLElement {
     if (this._hass) this._update();
   }
 
-  getCardSize() { return 5; }
+  getCardSize() { return 4; }
+  getGridOptions() { return { rows: 4, columns: 12, min_rows: 2, min_columns: 6 }; }
   static getStubConfig() {
     return { title: "Quêtes du jour", show_avatar: true, show_squad: true, show_streak: true };
   }
@@ -37,7 +38,8 @@ class TigerTagQuestsCard extends HTMLElement {
   _render(c, e) {
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const css = `<style>
-      ha-card{display:block;padding:16px;color:var(--primary-text-color)}
+      :host{display:block;height:100%}
+      ha-card{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:16px;color:var(--primary-text-color);overflow:auto}
       .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
       .who{display:flex;align-items:center;gap:8px}
       .av{width:28px;height:28px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex:none;background:var(--primary-color)}

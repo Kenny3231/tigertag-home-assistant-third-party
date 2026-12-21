@@ -15,7 +15,8 @@ class TigerTagTrophiesCard extends HTMLElement {
     if (this._hass) this._update();
   }
 
-  getCardSize() { return 8; }
+  getCardSize() { return 6; }
+  getGridOptions() { return { rows: 6, columns: 12, min_rows: 3, min_columns: 6 }; }
   static getStubConfig() {
     return { show_earned: true, show_missing: true, show_filters: true, show_progress: true };
   }
@@ -48,7 +49,8 @@ class TigerTagTrophiesCard extends HTMLElement {
   _render(c, e) {
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const css = `<style>
-      ha-card{display:block;padding:16px;color:var(--primary-text-color);max-height:680px;overflow:auto}
+      :host{display:block;height:100%}
+      ha-card{display:block;height:100%;box-sizing:border-box;padding:16px;color:var(--primary-text-color);overflow:auto}
       .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
       h2{margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
       .count{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--secondary-background-color);border:1px solid var(--divider-color)}

@@ -13,7 +13,8 @@ class TigerTagSocialCard extends HTMLElement {
     if (this._hass) this._update();
   }
 
-  getCardSize() { return 6; }
+  getCardSize() { return 5; }
+  getGridOptions() { return { rows: 5, columns: 12, min_rows: 2, min_columns: 6 }; }
   static getStubConfig() {
     return { show_profile: true, show_requests: true, show_friends: true, show_notifications: true, max_notifications: 5 };
   }
@@ -62,7 +63,8 @@ class TigerTagSocialCard extends HTMLElement {
     };
 
     const css = `<style>
-      ha-card{display:block;padding:16px;color:var(--primary-text-color)}
+      :host{display:block;height:100%}
+      ha-card{display:block;height:100%;box-sizing:border-box;padding:16px;color:var(--primary-text-color);overflow:auto}
       .profile{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--divider-color)}
       .p-info{min-width:0;flex:1}
       .p-name{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
