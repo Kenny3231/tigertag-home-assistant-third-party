@@ -1136,7 +1136,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, .tt-spool:focus
 @keyframes tt-toast-in { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *:not(.tt-alert-warn):not(.tt-alert-crit):not(.tt-env-pill),
+  *:not(.tt-alert-warn):not(.tt-alert-crit)::before,
+  *::after {
     /* iteration-count : sans lui, une animation infinite rejoue toutes les 1 ms (stroboscope) */
     animation-duration: 1ms !important; animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
