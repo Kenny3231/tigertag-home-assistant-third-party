@@ -63,7 +63,6 @@ def social_device_info(entry: ConfigEntry) -> DeviceInfo:
     """Sous-appareil TigerTag dédié à la partie sociale et gamification."""
     return DeviceInfo(
         identifiers={(DOMAIN, f"{entry.entry_id}_social")},
-        via_device=(DOMAIN, entry.entry_id),
         name="TigerTag Social",
         manufacturer="TigerTag Project",
         model="TigerSquad & Social",
