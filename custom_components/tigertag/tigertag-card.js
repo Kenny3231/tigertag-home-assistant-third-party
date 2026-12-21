@@ -2320,6 +2320,7 @@ class TigerTagCard extends HTMLElement {
       </div>
       ${subGroups.map(renderGroup).join("")}
       <div class="tt-env-mfoot">
+        <button type="button" class="tt-rk-reset" id="env-hide" style="margin-right:auto" title="Masquer de la vue Racks (réaffichable via 👁️ Afficher / Masquer)">🙈 Masquer</button>
         <button type="button" class="tt-rk-reset" id="env-cancel">Annuler</button>
         <button type="button" class="tt-btn-save" id="env-save">Enregistrer</button>
       </div>`;
@@ -2360,6 +2361,14 @@ class TigerTagCard extends HTMLElement {
 
     modal.querySelector("#env-close").onclick = () => this._domEnvOverlay.classList.remove("open");
     modal.querySelector("#env-cancel").onclick = () => this._domEnvOverlay.classList.remove("open");
+    modal.querySelector("#env-hide").onclick = () => {
+      layout[boxKey] = { ...(layout[boxKey] || {}), hidden: true };
+      this._saveRackLayout(layout);
+      this._domEnvOverlay.classList.remove("open");
+      this._dataHash = null;
+      this._renderGrid();
+      this._toast(`${boxTitle} masqué (réaffichable via 👁️)`, "ok");
+    };
     modal.querySelector("#env-save").onclick = () => {
       const hWarn = Number(modal.querySelector("#env-hw").value || 45);
       const hCrit = Math.max(hWarn + 1, Number(modal.querySelector("#env-hc").value || 55));
@@ -2392,6 +2401,67 @@ class TigerTagCard extends HTMLElement {
       this._renderGrid();
       this._toast("Configuration enregistrée", "ok");
     };
+    this._domEnvOverlay.replaceChildren(modal);
+    this._domEnvOverlay.classList.add("open");
+  }
+
+  _openVisibilityModal(racks, printers) {
+    const layout = this._loadRackLayout();
+    const renderRow = (key, icon, name, sub) => {
+      const visible = !layout[key]?.hidden;
+      return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:var(--secondary-background-color);border:1px solid var(--divider-color);cursor:pointer">
+        <span style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700">
+          <span>${icon}</span>
+          <span>${this._esc(name)}${sub ? ` <small style="font-weight:500;color:var(--secondary-text-color)">${this._esc(sub)}</small>` : ""}</span>
+        </span>
+        <input type="checkbox" data-vis-key="${this._esc(key)}"${visible ? " checked" : ""} style="width:17px;height:17px;accent-color:var(--tt-green);cursor:pointer">
+      </label>`;
+    };
+
+    const rackRows = racks.map(r => renderRow("rack_" + r.id, "📦", r.name, `${r.level_count || 0}×${r.position_count || 0}`)).join("");
+    const printerRows = [...printers.keys()].map(pName => renderRow("printer_" + pName, "🖨️", pName, "")).join("");
+
+    const modal = document.createElement("div");
+    modal.className = "tt-env-modal";
+    modal.style.maxWidth = "400px";
+    modal.innerHTML = `
+      <div class="tt-env-mhead">
+        <h3>👁️ Afficher / Masquer</h3>
+        <button type="button" class="tt-panel-close" id="vis-close">✕</button>
+      </div>
+      ${rackRows ? `<div class="tt-env-sec"><div class="tt-env-sec-title">Racks de stockage</div>${rackRows}</div>` : ""}
+      ${printerRows ? `<div class="tt-env-sec"><div class="tt-env-sec-title">Imprimantes & AMS</div>${printerRows}</div>` : ""}
+      <div class="tt-env-mfoot">
+        <button type="button" class="tt-rk-reset" id="vis-all" style="margin-right:auto">Tout afficher</button>
+        <button type="button" class="tt-btn-save" id="vis-done">Fermer</button>
+      </div>`;
+
+    const applyToggle = (key, checked) => {
+      const cur = this._loadRackLayout();
+      if (checked) {
+        if (cur[key]) delete cur[key].hidden;
+      } else {
+        cur[key] = { ...(cur[key] || {}), hidden: true };
+      }
+      this._saveRackLayout(cur);
+      this._dataHash = null;
+      this._renderGrid();
+    };
+    modal.querySelectorAll("input[data-vis-key]").forEach(cb => {
+      cb.addEventListener("change", () => applyToggle(cb.dataset.visKey, cb.checked));
+    });
+    modal.querySelector("#vis-all").onclick = () => {
+      const cur = this._loadRackLayout();
+      Object.keys(cur).forEach(k => { if (cur[k]) delete cur[k].hidden; });
+      this._saveRackLayout(cur);
+      modal.querySelectorAll("input[data-vis-key]").forEach(cb => { cb.checked = true; });
+      this._dataHash = null;
+      this._renderGrid();
+    };
+    const close = () => this._domEnvOverlay.classList.remove("open");
+    modal.querySelector("#vis-close").onclick = close;
+    modal.querySelector("#vis-done").onclick = close;
+
     this._domEnvOverlay.replaceChildren(modal);
     this._domEnvOverlay.classList.add("open");
   }
@@ -2639,6 +2709,32 @@ class TigerTagCard extends HTMLElement {
     }
     actions.appendChild(styleSeg);
 
+    const layout = this._loadRackLayout();
+    const trays = this._getBambuTrayEntities().sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+    const printers = new Map();
+    trays.forEach(t => {
+      const pName = this._printerName(t.entity_id);
+      if (!printers.has(pName)) printers.set(pName, { ext: [], ams: new Map() });
+      const entry = printers.get(pName);
+      if (/external/i.test(t.entity_id)) {
+        entry.ext.push(t);
+      } else {
+        const m = t.entity_id.match(/ams_(\d+)/i);
+        const amsKey = m ? `AMS ${m[1]}` : "AMS";
+        if (!entry.ams.has(amsKey)) entry.ams.set(amsKey, []);
+        entry.ams.get(amsKey).push(t);
+      }
+    });
+    const allBoxKeys = [...racks.map(r => "rack_" + r.id), ...[...printers.keys()].map(p => "printer_" + p)];
+    const hiddenCount = allBoxKeys.filter(k => layout[k]?.hidden).length;
+
+    const visBtn = document.createElement("button");
+    visBtn.className = "tt-rk-lock" + (hiddenCount ? " unlocked" : "");
+    visBtn.title = "Choisir quels racks et imprimantes afficher";
+    visBtn.textContent = hiddenCount ? `👁️ ${hiddenCount} masqué${hiddenCount > 1 ? "s" : ""}` : "👁️ Afficher / Masquer";
+    visBtn.addEventListener("click", () => this._openVisibilityModal(racks, printers));
+    actions.appendChild(visBtn);
+
     const blockBtn = document.createElement("button");
     blockBtn.className = "tt-rk-lock" + (this._rackBlockMode ? " block-mode" : "");
     blockBtn.title = "Cliquer sur un slot vide ou bloqué pour le bloquer/débloquer (ou clic droit à tout moment)";
@@ -2663,7 +2759,9 @@ class TigerTagCard extends HTMLElement {
       resetBtn.className = "tt-rk-reset";
       resetBtn.textContent = "↺ Réinitialiser";
       resetBtn.addEventListener("click", () => {
-        this._saveRackLayout({});
+        const cur = this._loadRackLayout();
+        Object.keys(cur).forEach(k => { if (cur[k]) { delete cur[k].x; delete cur[k].y; } });
+        this._saveRackLayout(cur);
         this._renderRacksView(filteredSpools);
       });
       actions.appendChild(resetBtn);
@@ -2676,7 +2774,6 @@ class TigerTagCard extends HTMLElement {
     canvas.className = "tt-rack-canvas"
       + (this._rackLayoutLocked ? "" : " unlocked")
       + (this._rackViewStyle === "photo" ? " tt-racks-photo" : "");
-    const layout = this._loadRackLayout();
     let autoX = 16, autoY = 16, rowMaxH = 0;
     const canvasW = Math.max(960, this._domRacks.clientWidth || 1100);
 
@@ -2714,6 +2811,8 @@ class TigerTagCard extends HTMLElement {
 
     // Racks (Style Studio+ + 3D Escalier pour multi-profondeurs)
     racks.forEach(rack => {
+      const boxKey = "rack_" + rack.id;
+      if (layout[boxKey]?.hidden) return;
       const depthCount = Math.max(1, rack.depth_count || 1);
       const levels = rack.level_count || 0;
       const positions = rack.position_count || 0;
@@ -2726,7 +2825,6 @@ class TigerTagCard extends HTMLElement {
       const bySlot = new Map();
       rackSpools.forEach(s => bySlot.set(`${s.rack_level}:${s.rack_position}:${s.rack_depth || 0}`, s));
 
-      const boxKey = "rack_" + rack.id;
       const rEnvCfg = envAll[boxKey] || {};
       const rEnv = this._evalEnv(rEnvCfg);
       const box = document.createElement("div");
@@ -2888,24 +2986,9 @@ class TigerTagCard extends HTMLElement {
     });
 
     // Imprimantes Bambu Lab (AMS + EXT.) déplaçables librement sur le même canvas !
-    const trays = this._getBambuTrayEntities().sort((a, b) => a.entity_id.localeCompare(b.entity_id));
-    const printers = new Map();
-    trays.forEach(t => {
-      const pName = this._printerName(t.entity_id);
-      if (!printers.has(pName)) printers.set(pName, { ext: [], ams: new Map() });
-      const entry = printers.get(pName);
-      if (/external/i.test(t.entity_id)) {
-        entry.ext.push(t);
-      } else {
-        const m = t.entity_id.match(/ams_(\d+)/i);
-        const amsKey = m ? `AMS ${m[1]}` : "AMS";
-        if (!entry.ams.has(amsKey)) entry.ams.set(amsKey, []);
-        entry.ams.get(amsKey).push(t);
-      }
-    });
-
     printers.forEach((grp, pName) => {
       const pKey = "printer_" + pName;
+      if (layout[pKey]?.hidden) return;
       const pEnvCfg = envAll[pKey] || {};
       const pEnv = this._evalEnv(pEnvCfg);
       const box = document.createElement("div");
