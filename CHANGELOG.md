@@ -7,6 +7,55 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.4.0] — 2026-12-21
+
+### Ajouté
+- Capteurs de compte utilitaires (toujours actifs) : listes, panier, favoris, balances TigerScale.
+- **Option « Activer la partie sociale et gamification »** (désactivée par défaut dans les options de l'intégration) : active les capteurs Quêtes, TigerSquad, XP, puces, puces certifiées, soutien, trophées, amis, demandes d'ami et notifications, ainsi que les événements `tigertag_new_trophy` et `tigertag_friend_request`.
+- Avatars publics (`userProfiles/{uid}`) et badges TigerSquad officiels (MIT, embarqués sous `/tigertag_static/tigersquad/`) affichés dans les cartes `custom:tigertag-social-card` et `custom:tigertag-quests-card`.
+- Cartes avec éditeur visuel intégré : `custom:tigertag-squad-card` (badge officiel TigerSquad avec ou sans XP, 3 styles), `custom:tigertag-trophies-card` (album avec filtres obtenus / manquants et barre de progression), `custom:tigertag-social-card` (profil, amis avec avatars, demandes et notifications) et `custom:tigertag-quests-card`.
+
+### Amélioré / Corrigé
+- **Charge Firestore réduite & parallélisée** : requêtes `asyncio.gather`, données lentes (`products`, `stats`, `containerOverrides`, `account`, `daily_quest`, `squad`) cadencées à 15 min, marques d'imprimantes refusées en `403` ignorées ensuite.
+- **Performance capteurs** : `summaries()` calculé une seule fois par cycle dans le coordinator (au lieu de ×13 dans chaque capteur de compte) ; cache des `trophyEvents`.
+- **Authentification** : rafraîchissement automatique du token + nouvel essai sur HTTP `401` (distinction `401` vs `403`).
+- Attributs volumineux exclus du recorder (`_unrecorded_attributes`) et `state_class` ajoutés.
+
+---
+
+## [3.3.0] — 2026-12-21
+
+### Ajouté
+- Les supports mis en favoris dans Studio sont proposés en premier (★).
+- `sensor.tigertag_quetes` et la carte `custom:tigertag-quests-card` : quêtes du jour, série, niveau TigerSquad (lecture seule).
+
+---
+
+## [3.2.0] — 2026-12-21
+
+### Ajouté
+- Choix du support (Masterspool) dans les cartes et service `set_spool_container` : la tare suit, avec vos corrections de poids faites dans Studio.
+
+### Corrigé
+- Les ressources des cartes sont enregistrées avec `?v=<version>` : plus d'ancienne carte en cache après une mise à jour.
+
+---
+
+## [3.1.0] — 2026-12-21
+
+Alignement avec Tiger Studio Manager 2.66.
+
+### Corrigé
+- Les slots verrouillés au format `étage:position:profondeur` étaient ignorés.
+- Racks à plusieurs rangs : ranger une bobine libérait toute la colonne et plaçait la bobine devant.
+
+### Ajouté
+- `set_spool_rack` accepte `depth` (0 = devant) ; les cartes proposent le rang et affichent les noms de rangées / colonnes.
+- Attributs `rack_slot`, `rack_depth`, `loaded_in` (bobine chargée dans une imprimante, lecture seule).
+- `sensor.tigertag_a_racheter` (stocks minimum de Studio) et `sensor.tigertag_valeur_stock` (valeur HT calculée par TigerTag).
+
+---
+
 ## [3.0.0] — 2026-09-26
 
 > ⚠️ **Changement de sécurité** : à la mise à jour, l'entrée TigerTag est migrée et **le mot de passe

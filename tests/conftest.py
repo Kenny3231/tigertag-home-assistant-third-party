@@ -1,6 +1,8 @@
 """Fixtures communes aux tests de l'intégration TigerTag."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import sys
 from collections.abc import Generator
 from typing import Any
@@ -109,13 +111,30 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch(f"{base}.get_references", new=AsyncMock(return_value={
             "brand": [{"id": 19961, "name": "Rosa3D"}],
             "material": [{"id": 38219, "label": "PLA"}],
+            "container": [{"id": "bambu_grey", "brand": "Bambu Lab", "label": "Grey", "container_weight": 249}],
         })) as refs,
+        patch(f"{base}.get_printer_links", new=AsyncMock(return_value=[
+            {"spool_id": "04AABBCCDDEE11", "tag_uid": "", "label": "P1S · AMS 1 · A2"}])),
+        patch(f"{base}.get_products", new=AsyncMock(return_value={
+            "k1": {"minStockSpools": 2, "label": {"brand": "Rosa3D", "material": "PLA"}}})),
+        patch(f"{base}.get_stats", new=AsyncMock(return_value={"valueHt": 42.5, "currency": "EUR"})),
+        patch(f"{base}.get_container_overrides", new=AsyncMock(return_value={"bambu_grey": {"containerWeight": 251}})),
+        patch(f"{base}.get_daily_quest", new=AsyncMock(return_value={})),
+        patch(f"{base}.get_squad", new=AsyncMock(return_value={"tier": "gold", "xp": 1200})),
+        patch(f"{base}.set_container", new=AsyncMock()) as set_container,
+        patch(f"{base}.get_account", new=AsyncMock(side_effect=lambda: {
+            "profile": {"tigerTagCount": 42}, "trophies": [{"id": "firstFlame", "earnedAt": "2026-12-01T00:00:00Z"}],
+            "cards": {}, "events": {}, "lists": [], "friends": [{"id": "f", "displayName": "Ami"}],
+            "requests": [], "notifications": None,
+        })) as account,
+        patch(f"{base}.get_scales", new=AsyncMock(side_effect=lambda: [
+            {"id": "s", "last_heartbeat_at": datetime.now(timezone.utc).isoformat()}])),
         patch(f"{base}.set_weight", new=AsyncMock()) as set_weight,
         patch(f"{base}.set_rack_assignments", new=AsyncMock()) as set_racks,
         patch(f"{base}.set_container_weight", new=AsyncMock()) as set_tare,
     ):
         mocks.update(refresh=refresh, inventory=inv, racks=racks, references=refs,
-                     set_weight=set_weight, set_rack_assignments=set_racks, set_tare=set_tare)
+                     set_weight=set_weight, set_rack_assignments=set_racks, set_tare=set_tare, set_container=set_container, account=account)
         yield mocks
 
 

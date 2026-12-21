@@ -26,16 +26,20 @@ from .const import (
     SERVICE_FETCH_PROFILES,
     SERVICE_NFC_SCAN,
     SERVICE_REFRESH,
+    SERVICE_SET_CONTAINER,
     SERVICE_SET_RACK,
     SERVICE_SET_TARE,
     SERVICE_UPDATE_WEIGHT,
 )
 from .coordinator import TigerTagDataUpdateCoordinator
 from .helpers import (
+    container_list,
     is_valid_doc_id,
     is_valid_tray_info_idx,
     normalize_uid,
     resolve_reference,
+    slot_label,
+    slot_locked,
     twin_uid_of,
 )
 
@@ -52,11 +56,16 @@ SET_TARE_SCHEMA = vol.Schema({
     vol.Required("uid"):  _UID,
     vol.Required("tare"): vol.All(vol.Coerce(int), vol.Range(min=0, max=2_000)),
 })
+SET_CONTAINER_SCHEMA = vol.Schema({
+    vol.Required("uid"):          _UID,
+    vol.Required("container_id"): vol.All(cv.string, vol.Length(min=1, max=64)),
+})
 SET_RACK_SCHEMA = vol.Schema({
     vol.Required("uid"):      _UID,
     vol.Optional("rack_id"):  vol.Any(None, vol.All(cv.string, vol.Length(max=128))),
     vol.Optional("level"):    vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=99))),
     vol.Optional("position"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=999))),
+    vol.Optional("depth"):    vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=3))),
 })
 BAMBU_AMS_SCHEMA = vol.Schema({
     vol.Required("uid"):            _UID,
@@ -131,12 +140,26 @@ async def async_set_tare(coord: TigerTagDataUpdateCoordinator, uid: str, tare: i
     _push(coord)
 
 
+async def async_set_container(coord: TigerTagDataUpdateCoordinator, uid: str, container_id: str) -> None:
+    data = coord.data or {}
+    containers = container_list(data.get("references") or {}, data.get("container_overrides"))
+    container = next((c for c in containers if c["id"] == container_id), None)
+    if container is None:
+        raise ServiceValidationError(f"Support de bobine inconnu : {container_id}")
+    spools = _with_twin(coord, _spool(coord, uid))
+    await _firestore(coord.client.set_container([s["_doc_id"] for s in spools], container_id, container["weight"]))
+    for s in spools:
+        s.update({"container_id": container_id, "container_weight": container["weight"]})
+    _push(coord)
+
+
 async def async_set_rack(
     coord: TigerTagDataUpdateCoordinator,
     uid: str,
     rack_id: str | None,
     level: int | None,
     position: int | None,
+    depth: int | None = None,
 ) -> None:
     """
     Place une bobine (et son twin) dans un slot de rack, ou la retire.
@@ -149,7 +172,8 @@ async def async_set_rack(
     own       = _with_twin(coord, spool)
     own_uids  = {s["uid"] for s in own}
 
-    assignments: list[tuple[str, str | None, int | None, int | None]] = []
+    assignments: list[tuple[str, str | None, int | None, int | None, int | None]] = []
+    depth = depth or 0
     if rack_id:
         if not is_valid_doc_id(rack_id):
             raise ServiceValidationError(f"rack_id invalide : {rack_id!r}")
@@ -162,31 +186,34 @@ async def async_set_rack(
             raise ServiceValidationError(f"Étage {level} hors du rack « {rack['name']} »")
         if rack["position_count"] and position >= rack["position_count"]:
             raise ServiceValidationError(f"Position {position} hors du rack « {rack['name']} »")
-        if [level, position] in rack.get("locked_slots", []):
+        if depth >= rack.get("depth_count", 1):
+            raise ServiceValidationError(f"Profondeur {depth} hors du rack « {rack['name']} »")
+        if slot_locked(rack, level, position, depth):
             raise ServiceValidationError(
-                f"Le slot {chr(65 + level)}{position + 1} du rack « {rack['name']} » est verrouillé"
+                f"Le slot {slot_label(rack, level, position, depth)} du rack « {rack['name']} » est verrouillé"
             )
 
         for other in inventory.values():
             if other["uid"] in own_uids:
                 continue
-            if (other.get("rack_id"), other.get("spool_level"), other.get("spool_position")) == (rack_id, level, position):
+            where = (other.get("rack_id"), other.get("spool_level"), other.get("spool_position"), other.get("spool_depth") or 0)
+            if where == (rack_id, level, position, depth):
                 _LOGGER.info("Slot %s/%s/%s occupé par %s → libéré", rack_id, level, position, other["uid"])
                 for ev in _with_twin(coord, other):
                     if ev["uid"] not in own_uids:
-                        assignments.append((ev["_doc_id"], None, None, None))
+                        assignments.append((ev["_doc_id"], None, None, None, None))
                 break
     else:
-        rack_id = level = position = None
+        rack_id = level = position = depth = None
 
-    assignments += [(s["_doc_id"], rack_id, level, position) for s in own]
+    assignments += [(s["_doc_id"], rack_id, level, position, depth) for s in own]
     await _firestore(coord.client.set_rack_assignments(assignments))
 
     # Mise à jour mémoire immédiate
     by_doc = {s["_doc_id"]: s for s in inventory.values()}
-    for doc_id, r, lvl, pos in assignments:
+    for doc_id, r, lvl, pos, dep in assignments:
         if doc_id in by_doc:
-            by_doc[doc_id].update({"rack_id": r, "spool_level": lvl, "spool_position": pos})
+            by_doc[doc_id].update({"rack_id": r, "spool_level": lvl, "spool_position": pos, "spool_depth": dep})
     for s in own:
         await coord.async_set_location(s["uid"], None)
     _push(coord)
@@ -204,6 +231,10 @@ async def _handle_set_tare(call: ServiceCall) -> None:
     await async_set_tare(get_coordinator(call.hass), _uid(call.data["uid"]), int(call.data["tare"]))
 
 
+async def _handle_set_container(call: ServiceCall) -> None:
+    await async_set_container(get_coordinator(call.hass), _uid(call.data["uid"]), call.data["container_id"])
+
+
 async def _handle_set_rack(call: ServiceCall) -> None:
     await async_set_rack(
         get_coordinator(call.hass),
@@ -211,6 +242,7 @@ async def _handle_set_rack(call: ServiceCall) -> None:
         call.data.get("rack_id") or None,
         call.data.get("level"),
         call.data.get("position"),
+        call.data.get("depth"),
     )
 
 
@@ -268,7 +300,7 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
         try:
             await coord.client.set_racks([s["_doc_id"] for s in in_rack], None)
             for s in in_rack:
-                s.update({"rack_id": None, "spool_level": None, "spool_position": None})
+                s.update({"rack_id": None, "spool_level": None, "spool_position": None, "spool_depth": None})
         except (TigerTagApiClientError, ValueError) as err:
             _LOGGER.warning("Retrait du rack échoué pour %s (non bloquant) : %s", uid, err)
 
@@ -397,6 +429,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         (SERVICE_BAMBU_AMS,      _handle_bambu_ams,      BAMBU_AMS_SCHEMA),
         (SERVICE_FETCH_PROFILES, _handle_fetch_profiles, FETCH_PROFILES_SCHEMA),
         (SERVICE_REFRESH,        _handle_refresh,        None),
+        (SERVICE_SET_CONTAINER,  _handle_set_container,  SET_CONTAINER_SCHEMA),
         (SERVICE_NFC_SCAN,       _handle_nfc_scan,       NFC_SCAN_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)

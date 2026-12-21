@@ -12,11 +12,13 @@ CONF_AUTH_MODE     = "auth_mode"
 # Config entry (options)
 CONF_SCAN_INTERVAL       = "scan_interval"        # minutes
 CONF_LOW_STOCK_THRESHOLD = "low_stock_threshold"  # grammes
+CONF_ENABLE_SOCIAL       = "enable_social"        # quêtes, TigerSquad, trophées, amis, notifications
 
 DEFAULT_SCAN_INTERVAL       = 5    # minutes — minimum recommandé par TigerTag (docs/05-rate-limiting)
 MIN_SCAN_INTERVAL           = 5
 MAX_SCAN_INTERVAL           = 120
 DEFAULT_LOW_STOCK_THRESHOLD = 250
+DEFAULT_ENABLE_SOCIAL       = False
 
 # Intervalles
 REFERENCES_UPDATE_INTERVAL = 86400  # références : 24 heures
@@ -25,6 +27,12 @@ REFERENCES_UPDATE_INTERVAL = 86400  # références : 24 heures
 INVENTORY_PAGE_SIZE = 200
 RACKS_PAGE_SIZE     = 50
 
+# Sous-collections users/{uid}/printers/{marque}/devices connues de Studio
+PRINTER_BRANDS = (
+    "bambulab", "creality", "elegoo", "flashforge", "snapmaker", "anycubic",
+    "prusa", "klipper", "octoprint",
+)
+
 # Firebase
 FIREBASE_CONFIG_URL   = "https://tigertag-cdn.web.app/__/firebase/init.json"
 FIREBASE_AUTH_URL     = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
@@ -32,11 +40,25 @@ FIREBASE_REFRESH_URL  = "https://securetoken.googleapis.com/v1/token"
 FIRESTORE_BASE_URL    = "https://firestore.googleapis.com/v1"
 REFERENCES_BASE_URL   = "https://api.tigertag.io/api:tigertag"
 
+# Catalogue des supports de bobine (Masterspools), publié avec Tiger Studio Manager
+CONTAINERS_URL = (
+    "https://raw.githubusercontent.com/TigerTag-Project/TigerTag-Studio-Manager/"
+    "main/data/container_spool/spools_filament.json"
+)
+
+TROPHY_CATALOG_URL = "https://cdn.tigertag.io/trophies/catalog/fr.json"
+TROPHY_CARDS_URL   = "https://us-central1-tigertag-connect.cloudfunctions.net/trophyCards"
+ACCOUNT_INTERVAL   = 900   # secondes : profil, trophées, social (peu changeants)
+
+EVENT_NEW_TROPHY     = "tigertag_new_trophy"
+EVENT_FRIEND_REQUEST = "tigertag_friend_request"
+
 # Services HA
 SERVICE_UPDATE_WEIGHT  = "update_spool_weight"
 SERVICE_BAMBU_AMS      = "set_bambu_ams_filament"
 SERVICE_SET_RACK       = "set_spool_rack"
 SERVICE_SET_TARE       = "set_spool_tare"
+SERVICE_SET_CONTAINER  = "set_spool_container"
 SERVICE_REFRESH        = "refresh"
 SERVICE_FETCH_PROFILES = "fetch_bambu_profiles"
 SERVICE_NFC_SCAN       = "nfc_scan"
@@ -50,12 +72,21 @@ FRONTEND_FILES: tuple[tuple[str, str], ...] = (
     ("/local/tigertag-card.js",     "tigertag-card.js"),
     ("/local/tigertag-nfc-card.js", "tigertag-nfc-card.js"),
     ("/local/tigertag-qr-panel.js", "tigertag-qr-panel.js"),
+    ("/local/tigertag-quests-card.js", "tigertag-quests-card.js"),
+    ("/local/tigertag-trophies-card.js", "tigertag-trophies-card.js"),
+    ("/local/tigertag-social-card.js", "tigertag-social-card.js"),
+    ("/local/tigertag-squad-card.js", "tigertag-squad-card.js"),
 )
 LOVELACE_RESOURCES: tuple[str, ...] = (
     "/local/tigertag-card.js",
     "/local/tigertag-nfc-card.js",
+    "/local/tigertag-quests-card.js",
+    "/local/tigertag-trophies-card.js",
+    "/local/tigertag-social-card.js",
+    "/local/tigertag-squad-card.js",
 )
-STATIC_URL = "/tigertag_static"   # dossier www/ de l'intégration (lib QR embarquée)
+STATIC_URL = "/tigertag_static"   # dossier www/ de l'intégration (lib QR et badges TigerSquad)
+SQUAD_BADGES_URL = f"{STATIC_URL}/tigersquad"
 
 # Bambu Lab — sécurité
 BAMBU_VALID_TRAY_TYPES = frozenset({

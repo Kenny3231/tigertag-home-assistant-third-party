@@ -58,11 +58,13 @@
         "description": "Actualización y alertas.",
         "data": {
           "scan_interval": "Intervalo de actualización",
-          "low_stock_threshold": "Umbral de stock bajo"
+          "low_stock_threshold": "Umbral de stock bajo",
+          "enable_social": "Activar funciones sociales y gamificación"
         },
         "data_description": {
           "scan_interval": "Mínimo 5 min (recomendación de TigerTag para limitar la carga de Firestore).",
-          "low_stock_threshold": "Una bobina por debajo de este peso neto se marca como stock bajo."
+          "low_stock_threshold": "Una bobina por debajo de este peso neto se marca como stock bajo.",
+          "enable_social": "Activa los sensores de Misiones, TigerSquad, XP, Trofeos, Amigos, Solicitudes y Notificaciones."
         }
       }
     }

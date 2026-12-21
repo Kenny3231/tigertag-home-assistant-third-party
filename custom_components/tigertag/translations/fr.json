@@ -58,11 +58,13 @@
         "description": "Réglages du rafraîchissement et des alertes.",
         "data": {
           "scan_interval": "Intervalle de rafraîchissement",
-          "low_stock_threshold": "Seuil de stock faible"
+          "low_stock_threshold": "Seuil de stock faible",
+          "enable_social": "Activer la partie sociale et gamification"
         },
         "data_description": {
           "scan_interval": "Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore).",
-          "low_stock_threshold": "Une bobine sous ce poids net est signalée en stock faible."
+          "low_stock_threshold": "Une bobine sous ce poids net est signalée en stock faible.",
+          "enable_social": "Active les capteurs Quêtes, TigerSquad, XP, Trophées, Amis, Demandes d'ami et Notifications (avec avatars)."
         }
       }
     }

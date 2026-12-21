@@ -90,6 +90,32 @@ set_spool_rack:
           max: 999
           step: 1
           mode: box
+    depth:
+      name: "Profondeur"
+      description: "Rang dans les racks profonds (0 = devant, par défaut)."
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 3
+          step: 1
+          mode: box
+
+set_spool_container:
+  name: "Changer le support d'une bobine"
+  description: "Choisit la Masterspool (ou autre support) : la tare suit."
+  fields:
+    uid:
+      name: "UID de la bobine"
+      required: true
+      selector:
+        text:
+    container_id:
+      name: "ID du support"
+      description: "ex: bambu_grey (voir l'attribut containers de sensor.tigertag_statistiques)"
+      required: true
+      selector:
+        text:
 
 set_spool_tare:
   name: "Définir la tare d'une bobine"

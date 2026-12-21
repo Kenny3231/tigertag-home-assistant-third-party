@@ -56,8 +56,11 @@ class TigerTagStorage:
     def references(self) -> dict[str, Any]:
         return self._references
 
-    def references_are_stale(self) -> bool:
-        if not self._references or self._references_fetched_at is None:
+    def references_are_stale(self, *, include_social: bool = True) -> bool:
+        # "container" / "trophies" absents = cache d'une version antérieure ou option sociale nouvellement activée
+        if not self._references or "container" not in self._references or self._references_fetched_at is None:
+            return True
+        if include_social and "trophies" not in self._references:
             return True
         age = (datetime.now() - self._references_fetched_at).total_seconds()
         return age > REFERENCES_UPDATE_INTERVAL

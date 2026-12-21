@@ -28,11 +28,13 @@ from .api import (
 from .const import (
     CONF_AUTH_MODE,
     CONF_EMAIL,
+    CONF_ENABLE_SOCIAL,
     CONF_FIREBASE_UID,
     CONF_LOW_STOCK_THRESHOLD,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    DEFAULT_ENABLE_SOCIAL,
     DEFAULT_LOW_STOCK_THRESHOLD,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -193,13 +195,14 @@ class TigerTagConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class TigerTagOptionsFlow(OptionsFlowWithReload):
-    """Options : intervalle de rafraîchissement et seuil de stock faible."""
+    """Options : intervalle de rafraîchissement, seuil de stock faible et partie sociale."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(data={
                 CONF_SCAN_INTERVAL:       int(user_input[CONF_SCAN_INTERVAL]),
                 CONF_LOW_STOCK_THRESHOLD: int(user_input[CONF_LOW_STOCK_THRESHOLD]),
+                CONF_ENABLE_SOCIAL:       bool(user_input.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL)),
             })
 
         opts = self.config_entry.options
@@ -218,5 +221,8 @@ class TigerTagOptionsFlow(OptionsFlowWithReload):
                     min=0, max=5000, step=10, unit_of_measurement="g",
                     mode=selector.NumberSelectorMode.BOX,
                 )),
+                vol.Required(
+                    CONF_ENABLE_SOCIAL, default=bool(opts.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL)),
+                ): selector.BooleanSelector(),
             }),
         )

@@ -23,11 +23,15 @@ from .const import (
     FIREBASE_CONFIG_URL,
     FIREBASE_REFRESH_URL,
     FIRESTORE_BASE_URL,
+    CONTAINERS_URL,
     INVENTORY_PAGE_SIZE,
+    PRINTER_BRANDS,
     RACKS_PAGE_SIZE,
+    TROPHY_CARDS_URL,
+    TROPHY_CATALOG_URL,
     REFERENCES_BASE_URL,
 )
-from .helpers import is_valid_doc_id
+from .helpers import is_valid_doc_id, printer_links
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,6 +61,10 @@ class TigerTagApiClientCommunicationError(TigerTagApiClientError):
 
 class TigerTagApiClientAuthenticationError(TigerTagApiClientError):
     """Authentification Firebase refusée (identifiants / token invalides)."""
+
+
+class TigerTagApiClientPermissionError(TigerTagApiClientError):
+    """Accès refusé par les Security Rules Firestore (HTTP 403)."""
 
 
 # ── Helpers Firestore ────────────────────────────────────────────────────────
@@ -145,6 +153,9 @@ def parse_inventory_doc(doc: dict) -> dict[str, Any] | None:
     fields["rack_id"]        = rack_id
     fields["spool_level"]    = _int_or_none(level) if rack_id else None
     fields["spool_position"] = _int_or_none(position) if rack_id else None
+    # Profondeur : 0 (rang de devant) quand le champ est absent.
+    depth = rack_obj.get("depth") if isinstance(rack_obj, dict) else None
+    fields["spool_depth"]    = (_int_or_none(depth) or 0) if rack_id else None
     return fields
 
 
@@ -152,13 +163,15 @@ def parse_rack_doc(doc: dict) -> dict[str, Any]:
     """Normalise un document rack (capacité + slots verrouillés)."""
     rack_id = doc.get("name", "").rsplit("/", 1)[-1]
     fields  = _parse_doc(doc)
+    # "étage:position" (colonne entière, ancien format) ou "étage:position:profondeur".
     locked  = []
     for entry in fields.get("lockedSlots") or []:
         try:
-            lvl, pos = str(entry).split(":", 1)
-            locked.append([int(lvl), int(pos)])
-        except (TypeError, ValueError):
+            key = [int(part) for part in str(entry).split(":")]
+        except ValueError:
             continue
+        if len(key) in (2, 3):
+            locked.append(key)
     return {
         "id":             rack_id,
         "name":           str(fields.get("name") or rack_id),
@@ -168,6 +181,10 @@ def parse_rack_doc(doc: dict) -> dict[str, Any]:
         "position_count": _int_or_none(fields.get("position")) or 0,
         "order":          _int_or_none(fields.get("order")) or 0,
         "locked_slots":   locked,
+        "depth_count":    max(1, _int_or_none(fields.get("depth")) or 1),
+        # Noms affichés des rangées / colonnes (purement visuels)
+        "level_labels":    fields.get("levelLabels") or [],
+        "position_labels": fields.get("positionLabels") or [],
         "last_update":    fields.get("lastUpdate"),
         "created_at":     fields.get("createdAt"),
     }
@@ -198,6 +215,10 @@ class TigerTagApiClient:
         firebase_uid: str = "",
         id_token: str = "",
     ) -> None:
+        self._failed_brands: set[str] = set()
+        self._denied_brands: set[str] = set()
+        self._trophy_cards: dict[str, Any] = {}
+        self._trophy_events: dict[str, Any] = {}
         self._session       = session
         self._refresh_token = refresh_token
         self._firebase_uid  = firebase_uid
@@ -239,12 +260,15 @@ class TigerTagApiClient:
         auth: bool = True,
         params: dict[str, Any] | None = None,
         auth_endpoint: bool = False,
+        _retried_auth: bool = False,
     ) -> Any:
         """
-        Exécute une requête HTTP vers Firebase avec retry sur 429/5xx.
+        Exécute une requête HTTP vers Firebase avec retry sur 429/5xx et
+        rafraîchissement automatique du jeton sur HTTP 401.
 
         Raises:
             TigerTagApiClientAuthenticationError : identifiants / token refusés
+            TigerTagApiClientPermissionError     : accès refusé (HTTP 403)
             TigerTagApiClientCommunicationError  : réseau, timeout, HTTP inattendu
         """
         headers = {"Content-Type": "application/json"}
@@ -275,9 +299,23 @@ class TigerTagApiClient:
                 await asyncio.sleep(min(2 ** attempt, 10))
                 continue
 
-            if status in (401, 403):
+            if status == 401:
+                if auth and not _retried_auth and self._refresh_token:
+                    _LOGGER.debug("HTTP 401 sur %s — rafraîchissement du token et nouvel essai", _redact_url(url))
+                    async with self._token_lock:
+                        await self.refresh_id_token()
+                    return await self._request(
+                        method, url, json_data, auth=auth, params=params,
+                        auth_endpoint=auth_endpoint, _retried_auth=True,
+                    )
                 raise TigerTagApiClientAuthenticationError(
-                    f"Accès Firebase refusé (HTTP {status})"
+                    "Accès Firebase refusé (HTTP 401)"
+                )
+            if status == 403:
+                if auth_endpoint:
+                    raise TigerTagApiClientAuthenticationError("Accès Firebase refusé (HTTP 403)")
+                raise TigerTagApiClientPermissionError(
+                    f"Accès Firestore refusé (HTTP 403) sur {_redact_url(url)}"
                 )
             if status == 400 and auth_endpoint and any(c in body for c in _AUTH_ERROR_CODES):
                 raise TigerTagApiClientAuthenticationError(_firebase_error_code(body))
@@ -383,16 +421,17 @@ class TigerTagApiClient:
             raise TigerTagApiClientAuthenticationError("UID Firebase inconnu")
         return "/".join(("users", self._firebase_uid, *parts))
 
-    async def _list_documents(self, collection: str, page_size: int) -> list[dict]:
+    async def _list_documents(self, collection: str, page_size: int, mask: tuple[str, ...] = ()) -> list[dict]:
         """Liste paginée et bornée d'une sous-collection utilisateur."""
         await self.ensure_valid_token()
-        url  = f"{FIRESTORE_BASE_URL}/{self._db_root()}/{self._user_path(collection)}"
+        url  = f"{FIRESTORE_BASE_URL}/{self._db_root()}/{self._user_path(*collection.split('/'))}"
         docs: list[dict] = []
         page_token: str | None = None
         for _ in range(100):   # garde-fou : 100 pages × 200 = 20 000 documents
-            params: dict[str, Any] = {"pageSize": page_size}
+            params: list[tuple[str, Any]] = [("pageSize", page_size)]
+            params += [("mask.fieldPaths", field) for field in mask]
             if page_token:
-                params["pageToken"] = page_token
+                params.append(("pageToken", page_token))
             data = await self._request("GET", url, params=params)
             if not isinstance(data, dict):
                 break
@@ -450,10 +489,215 @@ class TigerTagApiClient:
         _LOGGER.debug("%d rack(s) chargé(s)", len(racks))
         return racks
 
+    async def get_printer_links(self) -> list[dict[str, Any]]:
+        """
+        Bobines chargées dans les imprimantes, déclarées dans Studio (lecture seule).
+        Le masque évite de rapatrier les secrets des imprimantes (codes, mots de passe).
+        Les requêtes sont parallélisées et une marque refusée (403) n'est plus ré-interrogée.
+        """
+        brands = [b for b in PRINTER_BRANDS if b not in self._denied_brands]
+
+        async def _fetch_brand(brand: str) -> list[dict[str, Any]]:
+            try:
+                docs = await self._list_documents(
+                    f"printers/{brand}/devices", RACKS_PAGE_SIZE, ("printerName", "units"),
+                )
+            except TigerTagApiClientPermissionError as err:
+                self._denied_brands.add(brand)
+                if brand not in self._failed_brands:
+                    self._failed_brands.add(brand)
+                    _LOGGER.warning("Imprimantes %s refusées (ignorées) : %s", brand, err)
+                return []
+            except TigerTagApiClientError as err:   # une marque refusée ne masque pas les autres
+                if brand not in self._failed_brands:
+                    self._failed_brands.add(brand)
+                    _LOGGER.warning("Imprimantes %s illisibles : %s", brand, err)
+                return []
+            out: list[dict[str, Any]] = []
+            for doc in docs:
+                out += printer_links(brand, _parse_doc(doc))
+            return out
+
+        results = await asyncio.gather(*(_fetch_brand(b) for b in brands))
+        return [link for batch in results for link in batch]
+
+    async def get_products(self) -> dict[str, dict[str, Any]]:
+        """Fiches produit (stock minimum, commandes en cours), indexées par productKey."""
+        docs = await self._list_documents(
+            "products", INVENTORY_PAGE_SIZE,
+            ("label", "minStockSpools", "onOrder", "orderQty", "savedForLater", "liked", "favorite", "buyUrl"),
+        )
+        return {d.get("name", "").rsplit("/", 1)[-1]: _parse_doc(d) for d in docs}
+
+    async def get_container_overrides(self) -> dict[str, dict[str, Any]]:
+        """Réglages Studio par support : {container_id: {containerWeight?, favorite?}}."""
+        docs = await self._list_documents("containerOverrides", INVENTORY_PAGE_SIZE)
+        return {d.get("name", "").rsplit("/", 1)[-1]: _parse_doc(d) for d in docs}
+
+    async def get_daily_quest(self) -> dict[str, Any]:
+        """Quêtes du jour (écrites par le serveur, jamais par HA)."""
+        await self.ensure_valid_token()
+        url  = f"{FIRESTORE_BASE_URL}/{self._db_root()}/{self._user_path('quests', 'daily')}"
+        data = await self._request("GET", url)
+        return _parse_doc(data) if isinstance(data, dict) else {}
+
+    async def get_squad(self) -> dict[str, Any]:
+        """Niveau TigerSquad + avatar/pseudo du profil public ({} si absent)."""
+        await self.ensure_valid_token()
+        self._user_path()   # valide l'UID
+        url = f"{FIRESTORE_BASE_URL}/{self._db_root()}/userProfiles/{self._firebase_uid}"
+        mask = ("tigerSquad", "displayName", "photoURL", "color", "colorStyle")
+        data = await self._request("GET", url, params=[("mask.fieldPaths", f) for f in mask])
+        if not isinstance(data, dict):
+            return {}
+        parsed = _parse_doc(data)
+        squad = dict(parsed.get("tigerSquad") or {})
+        for k in ("displayName", "photoURL", "color", "colorStyle"):
+            if parsed.get(k) is not None:
+                squad[k] = parsed[k]
+        return squad
+
+    async def set_container(self, doc_ids: list[str], container_id: str, tare_g: int) -> None:
+        """Support de la bobine et sa tare — bobine + twin dans le même commit."""
+        fields = {"container_id": {"stringValue": container_id},
+                  "container_weight": _to_fs_int(max(0, int(tare_g)))}
+        await self._commit([self._inventory_write(d, fields) for d in doc_ids])
+
+    async def get_stats(self) -> dict[str, Any]:
+        """Statistiques calculées par le serveur TigerTag (valeur du stock HT)."""
+        await self.ensure_valid_token()
+        url  = f"{FIRESTORE_BASE_URL}/{self._db_root()}/{self._user_path('stats', 'current')}"
+        fields = ("valueHt", "currency", "materialsPriced", "materialsUnpriced")
+        data = await self._request("GET", url, params=[("mask.fieldPaths", f) for f in fields])
+        return _parse_doc(data) if isinstance(data, dict) else {}
+
+    # ── Compte (lecture seule) ──────────────────────────────────────────────
+
+    async def _get_doc(self, path: str, mask: tuple[str, ...] = ()) -> dict[str, Any]:
+        await self.ensure_valid_token()
+        data = await self._request(
+            "GET", f"{FIRESTORE_BASE_URL}/{self._db_root()}/{path}",
+            params=[("mask.fieldPaths", f) for f in mask],
+        )
+        return _parse_doc(data) if isinstance(data, dict) else {}
+
+    async def _get_items(self, collection: str, mask: tuple[str, ...]) -> list[dict[str, Any]]:
+        docs = await self._list_documents(collection, RACKS_PAGE_SIZE, mask)
+        return [{**_parse_doc(d), "id": d.get("name", "").rsplit("/", 1)[-1]} for d in docs]
+
+    async def get_scales(self) -> list[dict[str, Any]]:
+        """Balances TigerScale (lues à chaque cycle : leur présence change vite)."""
+        return await self._get_items(
+            "scales", ("display_name", "last_heartbeat_at", "power_state", "battery_percent", "fw_version"))
+
+    async def _get_public_profiles(self, uids: list[str]) -> dict[str, dict[str, Any]]:
+        """Avatars et badges TigerSquad publics (`userProfiles/{uid}`), bornés à 50 profils."""
+        valid = [u for u in dict.fromkeys(uids) if is_valid_doc_id(u)][:50]
+        if not valid:
+            return {}
+        mask = ("displayName", "photoURL", "color", "colorStyle", "tigerSquad")
+
+        async def _one(uid: str) -> tuple[str, dict[str, Any]]:
+            try:
+                return uid, await self._get_doc(f"userProfiles/{uid}", mask)
+            except TigerTagApiClientError:
+                return uid, {}
+
+        return {uid: doc for uid, doc in await asyncio.gather(*(_one(u) for u in valid)) if doc}
+
+    async def get_account(self, *, include_social: bool = True) -> dict[str, Any]:
+        """
+        Profil, trophées, listes, amis, notifications. Une partie illisible
+        vaut None sans masquer les autres. Les masques écartent e-mail, nom réel,
+        clés d'accès et secrets.
+        """
+        async def profile() -> dict:
+            self._user_path()   # valide l'UID
+            return await self._get_doc(
+                f"users/{self._firebase_uid}",
+                ("xpPoints", "tigerTagCount", "certifiedPlusCount", "supporter"),
+            )
+
+        parts: dict[str, Any] = {
+            "lists": lambda: self._get_items("lists", ("name", "emoji", "itemKeys", "itemQty")),
+        }
+        if include_social:
+            parts.update({
+                "profile":  profile,
+                "trophies": lambda: self._get_items("trophies", ("earnedAt",)),
+                "friends":  lambda: self._get_items("friends", ("displayName", "color", "addedAt")),
+                "requests": lambda: self._get_items("friendRequests", ("displayName", "requestedAt")),
+                "notifications": lambda: self._get_items("notifications", ("type", "fromName", "createdAt", "read")),
+            })
+
+        async def _safe(name: str, fetch) -> tuple[str, Any]:
+            try:
+                return name, await fetch()
+            except TigerTagApiClientError as err:
+                _LOGGER.debug("Compte : %s illisible : %s", name, err)
+                return name, None
+
+        account = dict(await asyncio.gather(*(_safe(n, f) for n, f in parts.items())))
+        if include_social:
+            social_uids = [
+                item["id"]
+                for key in ("friends", "requests")
+                for item in (account.get(key) or [])
+                if item.get("id")
+            ]
+            (cards, events), profiles = await asyncio.gather(
+                self._trophy_details(account.get("trophies") or []),
+                self._get_public_profiles(social_uids),
+            )
+            account["cards"], account["events"] = cards, events
+            for key in ("friends", "requests"):
+                for item in account.get(key) or []:
+                    pub = profiles.get(item.get("id") or "")
+                    if not pub:
+                        continue
+                    if pub.get("displayName"):
+                        item["displayName"] = pub["displayName"]
+                    if pub.get("photoURL"):
+                        item["photoURL"] = pub["photoURL"]
+                    if pub.get("color"):
+                        item["color"] = pub["color"]
+                    if pub.get("colorStyle"):
+                        item["colorStyle"] = pub["colorStyle"]
+                    if isinstance(pub.get("tigerSquad"), dict):
+                        item["squadTier"] = pub["tigerSquad"].get("tier")
+        return account
+
+    async def _trophy_details(self, earned: list[dict]) -> tuple[dict, dict]:
+        """Art et textes des trophées gagnés (fonction `trophyCards`, mis en cache)."""
+        ids = [t["id"] for t in earned]
+        missing = [i for i in ids if not i.startswith("ev.") and i not in self._trophy_cards]
+        missing_events = [
+            tid[3:] for tid in ids
+            if tid.startswith("ev.") and is_valid_doc_id(tid[3:]) and tid[3:] not in self._trophy_events
+        ]
+        cards_url = (
+            f"https://us-central1-{self._project_id}.cloudfunctions.net/trophyCards"
+            if self._project_id and self._project_id != "p" else TROPHY_CARDS_URL
+        )
+        try:
+            if missing or missing_events:
+                await self.ensure_valid_token()
+            for start in range(0, len(missing), 50):
+                data = await self._request("POST", cards_url, {"ids": missing[start:start + 50]})
+                if isinstance(data, dict):
+                    self._trophy_cards.update(data.get("cards") or {})
+            for eid in missing_events:
+                self._trophy_events[eid] = await self._get_doc(f"trophyEvents/{eid}", ("name", "desc", "art"))
+        except TigerTagApiClientError as err:
+            _LOGGER.warning("Illustrations des trophées indisponibles : %s", err)
+        return self._trophy_cards, self._trophy_events
+
     # ── Écritures ───────────────────────────────────────────────────────────
 
     @staticmethod
-    def _rack_fields(rack_id: str | None, level: int | None, position: int | None) -> dict[str, Any]:
+    def _rack_fields(
+        rack_id: str | None, level: int | None, position: int | None, depth: int | None = 0,
+    ) -> dict[str, Any]:
         """Objet imbriqué `rack` + `rack_id` plat (compatibilité anciennes apps)."""
         if rack_id is None:
             return {"rack": {"nullValue": None}, "rack_id": {"nullValue": None}}
@@ -464,22 +708,23 @@ class TigerTagApiClient:
                 "id":       {"stringValue": rack_id},
                 "level":    _fs_nullable_int(level),
                 "position": _fs_nullable_int(position),
+                **({"depth": _to_fs_int(depth)} if depth else {}),
             }}},
             "rack_id": {"stringValue": rack_id},
         }
 
     async def set_rack_assignments(
         self,
-        assignments: list[tuple[str, str | None, int | None, int | None]],
+        assignments: list[tuple],
     ) -> None:
         """
-        Applique plusieurs affectations (doc_id, rack_id|None, level, position)
+        Applique plusieurs affectations (doc_id, rack_id|None, level, position[, depth])
         dans un seul commit : libération de l'occupant + placement + twins
         réussissent ou échouent ensemble.
         """
         await self._commit([
-            self._inventory_write(doc_id, self._rack_fields(rack_id, level, position))
-            for doc_id, rack_id, level, position in assignments
+            self._inventory_write(doc_id, self._rack_fields(*place))
+            for doc_id, *place in assignments
         ])
 
     async def set_racks(
@@ -488,9 +733,10 @@ class TigerTagApiClient:
         rack_id: str | None,
         level: int | None = None,
         position: int | None = None,
+        depth: int | None = 0,
     ) -> None:
         """Place (ou retire) une ou plusieurs bobines au même endroit, atomiquement."""
-        await self.set_rack_assignments([(d, rack_id, level, position) for d in doc_ids])
+        await self.set_rack_assignments([(d, rack_id, level, position, depth) for d in doc_ids])
 
     async def set_weight(self, doc_ids: list[str], weight: int) -> None:
         """Poids net disponible (g) — bobine + twin dans le même commit."""
@@ -504,7 +750,7 @@ class TigerTagApiClient:
 
     # ── Références ──────────────────────────────────────────────────────────
 
-    async def get_references(self) -> dict[str, Any]:
+    async def get_references(self, *, include_social: bool = True) -> dict[str, Any]:
         """
         Tables de référence (marques, matières…) depuis api.tigertag.io.
         Mises en cache 24 h par TigerTagStorage.
@@ -517,15 +763,19 @@ class TigerTagApiClient:
             "diameter":     f"{REFERENCES_BASE_URL}/diameter/filament/get/all",
             "brand":        f"{REFERENCES_BASE_URL}/brand/get/all",
             "measure_unit": f"{REFERENCES_BASE_URL}/measure_unit/get/all",
+            "container":    CONTAINERS_URL,
         }
-        references: dict[str, Any] = {}
-        for key, url in endpoints.items():
+        if include_social:
+            endpoints["trophies"] = TROPHY_CATALOG_URL
+
+        async def _one(key: str, url: str) -> tuple[str, Any]:
             try:
-                references[key] = await self._request("GET", url, auth=False)
+                return key, await self._request("GET", url, auth=False)
             except TigerTagApiClientError as err:
                 _LOGGER.warning("Référence '%s' non récupérée : %s", key, err)
-                references[key] = None
-        return references
+                return key, None
+
+        return dict(await asyncio.gather(*(_one(k, u) for k, u in endpoints.items())))
 
 
 def _firebase_error_code(body: str) -> str:

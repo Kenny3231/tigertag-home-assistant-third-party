@@ -39,6 +39,7 @@ from homeassistant.helpers.json import json_dumps
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 
+from .account import ACCOUNT_SENSORS
 from .const import DOMAIN, EVENT_NFC_SCAN
 from .helpers import (
     clean_value,
@@ -230,6 +231,7 @@ def spool_payload(coord: TigerTagDataUpdateCoordinator, spool: dict[str, Any], *
         "rack": {
             "id": rack["id"], "name": rack["name"],
             "level": spool.get("spool_level"), "position": spool.get("spool_position"),
+            "depth": spool.get("spool_depth"),
         } if rack else None,
         "ams": coord.get_location(uid),
     }
@@ -521,7 +523,9 @@ def _is_bambu_tray(state: Any) -> bool:
 
 
 def _is_exposed(state: Any) -> bool:
-    """Entités lisibles par un appareil mobile : capteurs TigerTag + slots AMS Bambu."""
+    """Capteurs TigerTag (hors données de compte : amis, listes…) + slots AMS Bambu."""
+    if state.entity_id.removeprefix("sensor.tigertag_") in ACCOUNT_SENSORS:
+        return False
     return state.entity_id.startswith("sensor.tigertag_") or _is_bambu_tray(state)
 
 

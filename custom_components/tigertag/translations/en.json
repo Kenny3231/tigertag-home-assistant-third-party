@@ -58,11 +58,13 @@
         "description": "Refresh and alert settings.",
         "data": {
           "scan_interval": "Refresh interval",
-          "low_stock_threshold": "Low stock threshold"
+          "low_stock_threshold": "Low stock threshold",
+          "enable_social": "Enable social & gamification features"
         },
         "data_description": {
           "scan_interval": "Minimum 5 min (TigerTag recommendation to limit Firestore load).",
-          "low_stock_threshold": "A spool below this net weight is flagged as low stock."
+          "low_stock_threshold": "A spool below this net weight is flagged as low stock.",
+          "enable_social": "Enables Quests, TigerSquad, XP, Trophies, Friends, Friend Requests and Notifications sensors (with avatars)."
         }
       }
     }

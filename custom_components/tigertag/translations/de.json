@@ -58,11 +58,13 @@
         "description": "Aktualisierung und Warnungen.",
         "data": {
           "scan_interval": "Aktualisierungsintervall",
-          "low_stock_threshold": "Schwelle für niedrigen Bestand"
+          "low_stock_threshold": "Schwelle für niedrigen Bestand",
+          "enable_social": "Social & Gamification aktivieren"
         },
         "data_description": {
           "scan_interval": "Mindestens 5 Min. (TigerTag-Empfehlung zur Begrenzung der Firestore-Last).",
-          "low_stock_threshold": "Spulen unter diesem Nettogewicht werden als niedriger Bestand markiert."
+          "low_stock_threshold": "Spulen unter diesem Nettogewicht werden als niedriger Bestand markiert.",
+          "enable_social": "Aktiviert Sensoren für Quests, TigerSquad, XP, Trophäen, Freunde, Freundschaftsanfragen und Benachrichtigungen."
         }
       }
     }

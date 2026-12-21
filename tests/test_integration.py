@@ -115,10 +115,10 @@ async def test_options_flow(hass: HomeAssistant, mock_api, config_entry) -> None
     await _setup(hass, config_entry)
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"scan_interval": 15, "low_stock_threshold": 100},
+        result["flow_id"], {"scan_interval": 15, "low_stock_threshold": 100, "enable_social": True},
     )
     await hass.async_block_till_done()
-    assert config_entry.options == {"scan_interval": 15, "low_stock_threshold": 100}
+    assert config_entry.options == {"scan_interval": 15, "low_stock_threshold": 100, "enable_social": True}
     assert hass.states.get("sensor.tigertag_statistiques").attributes["low_stock_threshold"] == 100
 
 
@@ -148,8 +148,8 @@ async def test_rack_frees_occupant_and_refuses_locked_slot(hass: HomeAssistant, 
     await hass.services.async_call(DOMAIN, "set_spool_rack",
                                    {"uid": WHITE, "rack_id": RACK_ID, "level": 0, "position": 0}, blocking=True)
     assignments = mock_api["set_rack_assignments"].call_args.args[0]
-    assert (RED, None, None, None) in assignments and (RED_TWIN, None, None, None) in assignments
-    assert (WHITE, RACK_ID, 0, 0) in assignments
+    assert (RED, None, None, None, None) in assignments and (RED_TWIN, None, None, None, None) in assignments
+    assert (WHITE, RACK_ID, 0, 0, 0) in assignments
 
     with pytest.raises(ServiceValidationError):   # slot C4 verrouillé
         await hass.services.async_call(DOMAIN, "set_spool_rack",
@@ -282,3 +282,67 @@ async def test_mobile_scoped_states_and_services(
     no_dev = await client.post("/api/tigertag/mobile/bambu_profiles", headers=auth,
                                json={"uid": WHITE, "tray_entity_id": "sensor.p2s_ams_1_emplacement_1"})
     assert no_dev.status == 404   # entité sans appareil dans le registre
+
+
+async def test_new_sensors(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    assert hass.states.get("sensor.tigertag_04aabbccddee11").attributes["loaded_in"] == "P1S \u00b7 AMS 1 \u00b7 A2"
+    assert hass.states.get("sensor.tigertag_a_racheter").state == "2"
+    assert hass.states.get("sensor.tigertag_valeur_stock").state == "42.5"
+
+
+async def test_rack_depth(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    place = {"uid": WHITE, "rack_id": RACK_ID, "level": 0, "position": 0, "depth": 1}
+    with pytest.raises(ServiceValidationError):   # rack d'un seul rang
+        await hass.services.async_call(DOMAIN, "set_spool_rack", place, blocking=True)
+    config_entry.runtime_data.data["racks"][RACK_ID]["depth_count"] = 2
+    await hass.services.async_call(DOMAIN, "set_spool_rack", place, blocking=True)
+    # RED occupe le rang de devant : il n'est pas touch\u00e9
+    assert mock_api["set_rack_assignments"].call_args.args[0] == [(WHITE, RACK_ID, 0, 0, 1)]
+
+
+async def test_set_container_uses_corrected_weight(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    stats = hass.states.get("sensor.tigertag_statistiques")
+    assert stats.attributes["containers"] == [{"id": "bambu_grey", "name": "Bambu Lab Grey", "weight": 251, "favorite": False}]
+    await hass.services.async_call(DOMAIN, "set_spool_container",
+                                   {"uid": RED, "container_id": "bambu_grey"}, blocking=True)
+    docs, container_id, tare = mock_api["set_container"].call_args.args
+    assert sorted(docs) == sorted([RED, RED_TWIN]) and (container_id, tare) == ("bambu_grey", 251)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "set_spool_container",
+                                       {"uid": RED, "container_id": "inconnu"}, blocking=True)
+
+
+async def test_social_disabled_by_default(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    assert hass.states.get("sensor.tigertag_balances") is not None
+    assert hass.states.get("sensor.tigertag_panier") is not None
+    assert hass.states.get("sensor.tigertag_amis") is None
+    assert hass.states.get("sensor.tigertag_quetes") is None
+    assert hass.states.get("sensor.tigertag_trophees") is None
+
+
+async def test_account_sensors_and_new_request_event(hass: HomeAssistant, mock_api, config_entry) -> None:
+    from custom_components.tigertag.mobile_api import _is_exposed
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, version=3, unique_id=FIREBASE_UID, title="TigerTag (test)",
+        data=dict(config_entry.data), options={"enable_social": True},
+    )
+    events = []
+    hass.bus.async_listen("tigertag_friend_request", events.append)
+    await _setup(hass, entry)
+    state = lambda key: hass.states.get(f"sensor.tigertag_{key}").state
+    assert (state("puces"), state("trophees"), state("amis"), state("tigersquad")) == ("42", "1", "1", "Or")
+    assert state("notifications") == "unavailable" and not events
+    assert state("balances") == "1"
+    assert not _is_exposed(hass.states.get("sensor.tigertag_amis"))
+    assert _is_exposed(hass.states.get("sensor.tigertag_statistiques"))
+
+    coordinator = entry.runtime_data
+    old = coordinator.data["account"]
+    coordinator._merge_account(old, {"requests": [{"id": "r1", "displayName": "Zoe"}]})
+    await hass.async_block_till_done()
+    assert events[0].data == {"id": "r1", "name": "Zoe"}

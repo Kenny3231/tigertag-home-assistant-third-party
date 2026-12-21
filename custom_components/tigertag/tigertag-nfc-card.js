@@ -69,11 +69,14 @@ const NFC_CSS = `
   content: "";
   position: absolute; inset: -8px; border-radius: 50%;
   border: 2px solid var(--tt-green); opacity: 0;
-  animation: nfc-pulse 2s ease-out infinite;
+  animation: nfc-pulse 3s ease-in-out infinite;
 }
+/* Onde lente qui apparaît et disparaît en fondu (pas de saut d'opacité en
+   début de cycle, sinon l'anneau « flashe » à chaque boucle). */
 @keyframes nfc-pulse {
-  0%   { transform: scale(.8); opacity: .5; }
-  100% { transform: scale(1.5); opacity: 0; }
+  0%   { transform: scale(.9);  opacity: 0; }
+  30%  { opacity: .35; }
+  100% { transform: scale(1.35); opacity: 0; }
 }
 .nfc-empty-title { font-size: 14px; font-weight: 500; }
 .nfc-empty-sub   { font-size: 12px; color: var(--secondary-text-color); text-align: center; line-height: 1.5; }
@@ -391,7 +394,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, .tt-spool:focus
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    /* iteration-count : sans lui, une animation infinite rejoue toutes les 1 ms (stroboscope) */
     animation-duration: 1ms !important; animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important; scroll-behavior: auto !important;
   }
 }
@@ -576,7 +581,7 @@ class TigerTagNfcCard extends HTMLElement {
     // _buildPanel retourne un DocumentFragment avec le header, image, tags, tabs
     // Il utilise this._closePanel() que nous avons remplacé par this._reset()
     this._amsState  = { tray: null, profile: null };
-    this._rackState = { rack_id: s.rack_id || null, level: s.rack_level ?? null, position: s.rack_position ?? null };
+    this._rackState = { rack_id: s.rack_id || null, level: s.rack_level ?? null, position: s.rack_position ?? null, depth: s.rack_depth || 0 };
 
     const frag = this._buildPanel(s);
     this._contentEl.appendChild(frag);
@@ -698,6 +703,40 @@ class TigerTagNfcCard extends HTMLElement {
     const stats = Object.values(this._hass.states)
       .find(e => e.entity_id === "sensor.tigertag_statistiques");
     return stats?.attributes?.racks || {};
+  }
+
+  // Noms des rangées / colonnes définis dans Studio (sinon A, B… et 1, 2…)
+  _levelName(rack, i)    { return String(rack?.level_labels?.[i] || "").trim() || String.fromCharCode(65 + i); }
+  _positionName(rack, i) { return String(rack?.position_labels?.[i] || "").trim() || String(i + 1); }
+
+  // "Atelier · PLA3" (·2 = deuxième rang)
+  _roomText(s) {
+    const rack = this._getRacks()[s.rack_id];
+    if (!rack || s.rack_level === null || s.rack_position === null) return s.rack_name;
+    const a = this._levelName(rack, s.rack_level), b = this._positionName(rack, s.rack_position);
+    const dash = (/\d$/.test(a) && /^\d/.test(b)) || (/\p{L}$/u.test(a) && /^\p{L}/u.test(b)) ? "-" : "";
+    return `${s.rack_name} · ${a}${dash}${b}${s.rack_depth ? "·" + (s.rack_depth + 1) : ""}`;
+  }
+
+  // Imprimante où Studio déclare la bobine chargée
+  _loadedTag(s) {
+    const t = document.createElement("span");
+    t.className = "tt-tag tt-tag-ams";
+    t.textContent = "🖨 " + s.loaded_in;
+    return t;
+  }
+
+  // Masterspools et autres supports publiés par le capteur statistiques
+  _getContainers() {
+    return this._hass?.states["sensor.tigertag_statistiques"]?.attributes?.containers || [];
+  }
+
+  _containerOptions(s) {
+    const known = this._getContainers().some(c => c.id === s.container_id);
+    return (known ? "" : `<option value="" selected>— Choisir —</option>`) +
+      this._getContainers().map(c =>
+        `<option value="${this._esc(c.id)}"${c.id === s.container_id ? " selected" : ""}>${c.favorite ? "★ " : ""}${this._esc(c.name)} (${c.weight} g)</option>`
+      ).join("");
   }
 
   _getRackName(rack_id) {
@@ -865,6 +904,9 @@ class TigerTagNfcCard extends HTMLElement {
       rack_name:            a.rack_id ? (this._getRacks()[a.rack_id]?.name || a.rack_id) : null,
       rack_level:           a.rack_level ?? null,
       rack_position:        a.rack_position ?? null,
+      rack_depth:           a.rack_depth ?? 0,
+      loaded_in:            a.loaded_in || null,
+      container_id:         a.container_id || null,
       rack_level_count:     a.rack_id ? (this._getRacks()[a.rack_id]?.level_count ?? null) : null,
       rack_position_count:  a.rack_id ? (this._getRacks()[a.rack_id]?.position_count ?? null) : null,
       rack_order:           a.rack_id ? (this._getRacks()[a.rack_id]?.order ?? null) : null,
@@ -1412,9 +1454,10 @@ class TigerTagNfcCard extends HTMLElement {
     if (s.rack_name && !s.ams_entity) {
       const roomTag = document.createElement("span");
       roomTag.className = "tt-tag tt-tag-room";
-      roomTag.textContent = s.rack_name;
+      roomTag.textContent = this._roomText(s);
       tagBar.appendChild(roomTag);
     }
+    if (s.loaded_in && !s.ams_entity) tagBar.appendChild(this._loadedTag(s));
     // Emplacement AMS
     if (s.ams_entity && this._hass?.states[s.ams_entity]) {
       const amsTag = document.createElement("span");
@@ -1543,6 +1586,10 @@ class TigerTagNfcCard extends HTMLElement {
       </div>
       ${s.has_twin?`<div class="tt-w-note" style="color:var(--tt-blue);display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;display:inline-flex">${LINK_SVG}</span>Twin Tag — les deux puces seront mises à jour</div>`:""}
       <div class="tt-tare-row">
+        <span class="tt-tare-label">Support :</span>
+        <select class="tt-loc-sel" id="tt-container" style="flex:1;min-width:0">${this._containerOptions(s)}</select>
+      </div>
+      <div class="tt-tare-row">
         <span class="tt-tare-label">Tare (g) :</span>
         <input type="number" class="tt-tare-input" id="tt-tare" min="0" max="2000" step="1"
           value="${s.tare_custom !== null ? s.tare_custom : s.tare_official}"
@@ -1652,6 +1699,22 @@ class TigerTagNfcCard extends HTMLElement {
       } catch(e) { this._fail("saveTare", e); tSave_.textContent = "Appliquer"; }
     };
     if (tSave_) tSave_.addEventListener("click", saveTareAndResync);
+
+    // Changer de support : la tare suit, le poids net reste
+    const contSel_ = wBox.querySelector("#tt-container");
+    if (contSel_) contSel_.addEventListener("change", async () => {
+      const c = this._getContainers().find(x => x.id === contSel_.value);
+      if (!c) return;
+      contSel_.disabled = true;
+      try {
+        await this._hass.callService("tigertag", "set_spool_container", { uid: s.uid, container_id: c.id });
+        const net = winp_ ? Math.max(0, Number(winp_.value) - s.tare) : s.weight;
+        s.container_id = c.id; s.tare = s.tare_official = c.weight; s.tare_custom = null;
+        tareI_.value = c.weight;
+        updateDisplay(net + c.weight, true);
+      } catch(e) { this._fail("setContainer", e); }
+      finally { contSel_.disabled = false; }
+    });
 
     // ── Contenu onglet Infos : températures + détails + liens ───────────────
     // Paramètres d'impression
@@ -1776,6 +1839,8 @@ class TigerTagNfcCard extends HTMLElement {
       const data = { uid: s.uid, rack_id: rackId || null };
       if (level    !== undefined && level    !== null) data.level    = level;
       if (position !== undefined && position !== null) data.position = position;
+      const depth = rackId ? (this._rackState?.depth || 0) : 0;
+      if (depth) data.depth = depth;
       await this._hass.callService("tigertag", "set_spool_rack", data);
 
       // ── Éjecter l'occupant actuel du slot si conflit ──────────────────
@@ -1805,6 +1870,7 @@ class TigerTagNfcCard extends HTMLElement {
       s.rack_name     = rackId ? this._getRackName(rackId) : null;
       s.rack_level    = level    ?? null;
       s.rack_position = position ?? null;
+      s.rack_depth    = depth;
       // Assigner rack → effacer AMS (règle métier)
       if (rackId && s.ams_entity) s.ams_entity = null;
       // Propagation twin
@@ -1813,6 +1879,7 @@ class TigerTagNfcCard extends HTMLElement {
         if (twin) {
           twin.rack_id = s.rack_id; twin.rack_name = s.rack_name;
           twin.rack_level = s.rack_level; twin.rack_position = s.rack_position;
+          twin.rack_depth = s.rack_depth;
           twin.ams_entity = s.ams_entity;
           this._refreshSpoolCard(twin);
         }
@@ -1947,6 +2014,7 @@ class TigerTagNfcCard extends HTMLElement {
     for (const sp of spools) {
       if (sp.rack_id !== rackId) continue;
       if (sp.rack_level !== level || sp.rack_position !== position) continue;
+      if ((sp.rack_depth || 0) !== (this._rackState?.depth || 0)) continue;
       if (excludeUid && (sp.uid === excludeUid || sp.uid === this._getTwinUid(excludeUid))) continue;
       return sp;
     }
@@ -1980,9 +2048,10 @@ class TigerTagNfcCard extends HTMLElement {
     tagBar.innerHTML = "";
     if (s.rack_name && !s.ams_entity) {
       const r = document.createElement("span");
-      r.className = "tt-tag tt-tag-room"; r.textContent = s.rack_name;
+      r.className = "tt-tag tt-tag-room"; r.textContent = this._roomText(s);
       tagBar.appendChild(r);
     }
+    if (s.loaded_in && !s.ams_entity) tagBar.appendChild(this._loadedTag(s));
     if (s.ams_entity && this._hass?.states[s.ams_entity]) {
       const a = document.createElement("span");
       a.className = "tt-tag tt-tag-ams";
@@ -2020,7 +2089,7 @@ class TigerTagNfcCard extends HTMLElement {
 
     // État interne de l'onglet — reset à chaque ouverture
     this._amsState = { tray: null, profile: null, uid: s.uid, spool: s };
-    this._rackState = { rack_id: s.rack_id || null, level: s.rack_level ?? null, position: s.rack_position ?? null };
+    this._rackState = { rack_id: s.rack_id || null, level: s.rack_level ?? null, position: s.rack_position ?? null, depth: s.rack_depth || 0 };
 
     // ══════════════════════════════════════════════════════
     // SECTION RACK
@@ -2079,6 +2148,18 @@ class TigerTagNfcCard extends HTMLElement {
 
     rackPosRow.appendChild(levelWrap);
     rackPosRow.appendChild(posWrap);
+
+    // Sélecteur profondeur (racks à plusieurs rangs seulement)
+    const depthWrap = document.createElement("div");
+    depthWrap.style.flex = "1";
+    const depthLabel = document.createElement("div");
+    depthLabel.style.cssText = posLabel.style.cssText;
+    depthLabel.textContent = "Rang";
+    const depthSel = document.createElement("select");
+    depthSel.className = "tt-loc-sel";
+    depthSel.style.width = "100%";
+    depthWrap.append(depthLabel, depthSel);
+    rackPosRow.appendChild(depthWrap);
     rackSec.appendChild(rackPosRow);
 
     // Déclaré ici pour être accessible depuis fillRackPos (avant la def du bouton)
@@ -2086,7 +2167,7 @@ class TigerTagNfcCard extends HTMLElement {
 
     // Remplit les sélecteurs étage/position selon le rack choisi
     // Avec indicateur vert (libre) / rouge (occupé) par position
-    const fillRackPos = (rackId) => {
+    const fillRackPos = (rackId, depth) => {
       const rack = racks[rackId];
       levelSel.innerHTML = "";
       posSel.innerHTML   = "";
@@ -2100,11 +2181,19 @@ class TigerTagNfcCard extends HTMLElement {
 
       rackPosRow.style.display = "flex";
 
+      const nbDepth = rack.depth_count ?? 1;
+      const curDepth = depth ?? (s.rack_id === rackId ? (s.rack_depth || 0) : 0);
+      this._rackState.depth = curDepth;
+      depthWrap.style.display = nbDepth > 1 ? "" : "none";
+      depthSel.innerHTML = Array.from({ length: nbDepth }, (_, i) =>
+        `<option value="${i}"${i === curDepth ? " selected" : ""}>${i ? i + 1 : "Devant"}</option>`).join("");
+
       // Construire un index d'occupation : {level: {position: uid}}
       const occupied = {};
       for (const sp of this._allSpools()) {
         if (sp.rack_id !== rackId) continue;
         if (sp.uid === s.uid || sp.uid === s.twin_uid) continue; // ignorer soi-même
+        if ((sp.rack_depth || 0) !== this._rackState.depth) continue;
         const lv = sp.rack_level;
         const po = sp.rack_position;
         if (lv === null || lv === undefined || po === null || po === undefined) continue;
@@ -2114,18 +2203,19 @@ class TigerTagNfcCard extends HTMLElement {
 
       // Niveau  : lettre  (0 → "A", 1 → "B" …)
       // Position : chiffre (0 → "1", 1 → "2" …)
-      const levelLabel_human = i => String.fromCharCode(65 + i); // 0→A, 1→B …
-      const posLabel_human   = i => String(i + 1);               // 0→1, 1→2 …
+      const levelLabel_human = i => this._levelName(rack, i);
+      const posLabel_human   = i => this._positionName(rack, i);
 
       // Slot actuel : mis à jour après chaque assignation via s (objet muté)
       const getCurLevel = () => (s.rack_id === rackId) ? s.rack_level    : null;
       const getCurPos   = () => (s.rack_id === rackId) ? s.rack_position : null;
+      const isCurDepth  = () => (s.rack_depth || 0) === this._rackState.depth;
 
       const updatePosSel = (level) => {
         posSel.innerHTML = "";
         const nbPos = rack.position_count ?? 5;
         for (let i = 0; i < nbPos; i++) {
-          const isCurrent  = (level === getCurLevel() && i === getCurPos()); // slot actuel de cette bobine
+          const isCurrent  = (level === getCurLevel() && i === getCurPos() && isCurDepth()); // slot actuel de cette bobine
           const isOccupied = !!(occupied[level] && occupied[level][i] !== undefined);
           // Rouge si slot actuel OU occupé par une autre bobine
           const dot = (isCurrent || isOccupied) ? "🔴" : "🟢";
@@ -2154,11 +2244,11 @@ class TigerTagNfcCard extends HTMLElement {
       updatePosSel(initLevel);
 
       // Recalculer les positions quand le niveau change
-      levelSel.addEventListener("change", e => {
+      levelSel.onchange = e => {
         const lv = parseInt(e.target.value);
         this._rackState.level = lv;
         updatePosSel(lv);
-      });
+      };
 
       // Mettre à jour l'état local
       this._rackState.level    = parseInt(levelSel.value);
@@ -2171,6 +2261,17 @@ class TigerTagNfcCard extends HTMLElement {
     if (!initRackId) rackPosRow.style.display = "none";
     // _refreshAssignBtn sera défini juste après — on l'appellera via un timer micro
     // pour être sûr que la closure est prête (ordre de déclaration JS)
+
+    // Changement de rang : on reconstruit les listes avec l'occupation de ce rang
+    depthSel.addEventListener("change", () => {
+      const depth = parseInt(depthSel.value);
+      const level = levelSel.value, position = posSel.value;
+      fillRackPos(rackSel.value, depth);
+      levelSel.value = level;
+      levelSel.dispatchEvent(new Event("change"));
+      posSel.value = position;
+      posSel.dispatchEvent(new Event("change"));
+    });
 
     // Listeners rack
     rackSel.addEventListener("change", e => {

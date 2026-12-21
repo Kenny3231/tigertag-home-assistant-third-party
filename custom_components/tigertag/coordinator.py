@@ -1,7 +1,9 @@
 """DataUpdateCoordinator pour TigerTag — Firebase."""
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -10,18 +12,24 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .account import summaries
 from .api import (
     TigerTagApiClient,
     TigerTagApiClientAuthenticationError,
     TigerTagApiClientError,
 )
 from .const import (
+    ACCOUNT_INTERVAL,
+    CONF_ENABLE_SOCIAL,
     CONF_LOW_STOCK_THRESHOLD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    DEFAULT_ENABLE_SOCIAL,
     DEFAULT_LOW_STOCK_THRESHOLD,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    EVENT_FRIEND_REQUEST,
+    EVENT_NEW_TROPHY,
     MIN_SCAN_INTERVAL,
 )
 from .storage import TigerTagStorage
@@ -47,6 +55,8 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def __init__(self, hass: HomeAssistant, client: TigerTagApiClient, entry: ConfigEntry) -> None:
         self.client  = client
         self.storage = TigerTagStorage(hass)
+        self._failed_optional: set[str] = set()
+        self._account_at = 0.0
         self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore
 
         interval = max(MIN_SCAN_INTERVAL, int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)))
@@ -63,6 +73,10 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def low_stock_threshold(self) -> int:
         return int(self.config_entry.options.get(CONF_LOW_STOCK_THRESHOLD, DEFAULT_LOW_STOCK_THRESHOLD))
+
+    @property
+    def social_enabled(self) -> bool:
+        return bool(self.config_entry.options.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL))
 
     # ── Init ────────────────────────────────────────────────────────────────
 
@@ -100,10 +114,13 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # ── Boucle principale ───────────────────────────────────────────────────
 
     async def _async_update_data(self) -> dict[str, Any]:
+        social = self.social_enabled
         try:
             await self._refresh_references_if_needed()
-            inventory = await self.client.get_inventory()
-            racks     = await self.client.get_racks()
+            inventory, racks = await asyncio.gather(
+                self.client.get_inventory(),
+                self.client.get_racks(),
+            )
         except TigerTagApiClientAuthenticationError as exc:
             raise ConfigEntryAuthFailed(
                 "Session TigerTag expirée — reconnectez-vous depuis Paramètres → Appareils et services"
@@ -111,23 +128,94 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except TigerTagApiClientError as exc:
             raise UpdateFailed(f"Mise à jour TigerTag échouée : {exc}") from exc
 
+        # Données rapides (chaque cycle) en parallèle
+        fast_keys = ("printer_links", "scales")
+        fast_vals = await asyncio.gather(
+            self._optional("printer_links", self.client.get_printer_links),
+            self._optional("scales", self.client.get_scales),
+        )
+        extras: dict[str, Any] = dict(zip(fast_keys, fast_vals))
+
+        # Données lentes (toutes les 15 min) en parallèle : limite la charge Firestore
+        prev = self.data or {}
+        slow_due = prev.get("account") is None or time.monotonic() - self._account_at >= ACCOUNT_INTERVAL
+        if slow_due:
+            slow_tasks: list[tuple[str, Any]] = [
+                ("products", self._optional("products", self.client.get_products)),
+                ("stats", self._optional("stats", self.client.get_stats)),
+                ("container_overrides", self._optional("container_overrides", self.client.get_container_overrides)),
+                ("account", self._optional("account", lambda: self.client.get_account(include_social=social))),
+            ]
+            if social:
+                slow_tasks += [
+                    ("daily_quest", self._optional("daily_quest", self.client.get_daily_quest)),
+                    ("squad", self._optional("squad", self.client.get_squad)),
+                ]
+            slow_results = dict(zip(
+                (k for k, _ in slow_tasks),
+                await asyncio.gather(*(coro for _, coro in slow_tasks)),
+            ))
+            account = self._merge_account(prev.get("account"), slow_results.pop("account") or {})
+            extras.update(slow_results)
+            if not social:
+                extras.setdefault("daily_quest", None)
+                extras.setdefault("squad", None)
+            self._account_at = time.monotonic()
+        else:
+            for k in ("products", "stats", "container_overrides", "daily_quest", "squad"):
+                extras[k] = prev.get(k)
+            account = prev.get("account")
+
         self._persist_rotated_token()
         self._align_twins(inventory)
 
-        return {
+        data: dict[str, Any] = {
+            **extras,
+            "account":        account,
             "inventory":      inventory,
             "racks":          racks,
             "references":     self.storage.references,
             "locations":      dict(self.storage.locations),
-            "bambu_profiles": (self.data or {}).get("bambu_profiles", {}),
+            "bambu_profiles": prev.get("bambu_profiles", {}),
             "low_stock_threshold": self.low_stock_threshold,
         }
+        # Calculé une seule fois ici pour éviter ×13 recalculs dans les capteurs
+        data["account_summaries"] = summaries(data, time.time())
+        return data
+
+    async def _optional(self, key: str, fetch) -> Any:
+        """Donnée secondaire : un échec garde la valeur précédente sans bloquer l'inventaire."""
+        try:
+            return await fetch()
+        except TigerTagApiClientError as err:
+            if key not in self._failed_optional:
+                self._failed_optional.add(key)
+                _LOGGER.warning("%s indisponible : %s", key, err)
+            return (self.data or {}).get(key)
+
+    def _merge_account(self, old: dict | None, fresh: dict) -> dict:
+        """Garde la dernière valeur lue d'une partie illisible et signale les nouveautés."""
+        merged = dict(old or {})
+        merged.update({k: v for k, v in fresh.items() if v is not None})
+        for part, event in (("trophies", EVENT_NEW_TROPHY), ("requests", EVENT_FRIEND_REQUEST)):
+            if (old or {}).get(part) is None:   # première lecture : rien n'est « nouveau »
+                continue
+            known = {item["id"] for item in old[part]}
+            for item in merged[part]:
+                if item["id"] not in known:
+                    card = (merged.get("cards") or {}).get(item["id"]) or {}
+                    name = item.get("displayName") or card.get("name") or item["id"]
+                    if isinstance(name, dict):
+                        name = name.get("fr") or name.get("en")
+                    self.hass.bus.async_fire(event, {"id": item["id"], "name": name})
+        return merged
 
     async def _refresh_references_if_needed(self) -> None:
-        if not self.storage.references_are_stale():
+        social = self.social_enabled
+        if not self.storage.references_are_stale(include_social=social):
             return
         try:
-            refs = await self.client.get_references()
+            refs = await self.client.get_references(include_social=social)
             await self.storage.async_save_references(refs)
         except TigerTagApiClientError as err:
             _LOGGER.warning("Références non mises à jour (cache conservé) : %s", err)
@@ -137,7 +225,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         Un twin sans rack alors que sa jumelle est rangée : on aligne en mémoire
         et on corrige Firestore une seule fois par twin (tâche suivie par HA).
         """
-        fixes: list[tuple[str, str, int | None, int | None]] = []
+        fixes: list[tuple[str, str, int | None, int | None, int | None]] = []
         for spool in inventory.values():
             twin_uid = spool.get("twin_tag_uid")
             twin = inventory.get(twin_uid) if twin_uid else None
@@ -146,18 +234,19 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             twin["rack_id"]        = spool["rack_id"]
             twin["spool_level"]    = spool.get("spool_level")
             twin["spool_position"] = spool.get("spool_position")
+            twin["spool_depth"]    = spool.get("spool_depth")
             if twin_uid not in self._twins_fixed:
                 self._twins_fixed.add(twin_uid)
                 fixes.append((twin["_doc_id"], spool["rack_id"],
-                              spool.get("spool_level"), spool.get("spool_position")))
+                              spool.get("spool_level"), spool.get("spool_position"), spool.get("spool_depth")))
 
         if not fixes:
             return
 
         async def _apply() -> None:
-            for doc_id, rack_id, level, position in fixes:
+            for doc_id, rack_id, *place in fixes:
                 try:
-                    await self.client.set_racks([doc_id], rack_id, level, position)
+                    await self.client.set_racks([doc_id], rack_id, *place)
                     _LOGGER.info("Twin %s réaligné sur le rack %s", doc_id, rack_id)
                 except (TigerTagApiClientError, ValueError) as err:
                     _LOGGER.warning("Réalignement du twin %s échoué : %s", doc_id, err)

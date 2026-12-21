@@ -6,6 +6,11 @@ bambu.py, mobile_api.py et __init__.py.
 """
 from __future__ import annotations
 
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from .quest_labels import MISSION_LABELS
+
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -238,3 +243,137 @@ def _as_int(val: Any) -> int | None:
 
 def _has_value(val: Any) -> bool:
     return clean_value(val) is not None
+
+
+# ── Racks, imprimantes et stock (règles de Tiger Studio Manager) ─────────────
+
+_UNIT_WORD = {"ams": "AMS", "amsHt": "AMS HT", "ams3h": "AMS 3H", "ams3p": "AMS 3P",
+              "cfs": "CFS", "ace": "ACE", "ext": "Ext."}
+
+
+def slot_label(rack: dict, level: int, position: int, depth: int = 0) -> str:
+    """Nom affiché d'un emplacement : "A1", "PLA3", "B7-3", "B3·2" (2e rang)."""
+    def named(labels: list, i: int) -> str:
+        return str(labels[i] or "").strip() if 0 <= i < len(labels) else ""
+
+    a = named(rack.get("level_labels") or [], level) or chr(65 + level)
+    b = named(rack.get("position_labels") or [], position) or str(position + 1)
+    runs = (a[-1].isdigit() and b[0].isdigit()) or (a[-1].isalpha() and b[0].isalpha())
+    return f"{a}{'-' if runs else ''}{b}" + (f"·{depth + 1}" if depth else "")
+
+
+def slot_locked(rack: dict, level: int, position: int, depth: int = 0) -> bool:
+    locked = rack.get("locked_slots") or []
+    return [level, position] in locked or [level, position, depth] in locked
+
+
+def printer_links(brand: str, printer: dict) -> list[dict]:
+    """Liens « bobine chargée » d'un document imprimante."""
+    links: list[dict] = []
+    for unit in (printer.get("units") or {}).values():
+        if not isinstance(unit, dict) or unit.get("present") is False:
+            continue
+        kind = unit.get("kind")
+        word = _UNIT_WORD.get(kind, "")
+        if word and kind not in ("ext", "ams3h", "ams3p"):
+            word = f"{word} {int(unit.get('index') or 0) + 1}"
+        for slot in unit.get("slots") or []:
+            if not isinstance(slot, dict) or not (slot.get("loadedSpoolId") or slot.get("loadedTagUid")):
+                continue
+            where = (printer.get("printerName") or brand, unit.get("label") or word, slot.get("label"))
+            links.append({
+                "spool_id": str(slot.get("loadedSpoolId") or ""),
+                "tag_uid":  str(slot.get("loadedTagUid") or "").upper(),
+                "label":    " · ".join(str(part) for part in where if part),
+            })
+    return links
+
+
+def loaded_in(spool: dict, links: list[dict]) -> str | None:
+    """Où la bobine (ou sa jumelle) est chargée d'après Studio."""
+    uids = {str(u).upper() for u in (spool.get("uid"), spool.get("twin_tag_uid")) if u}
+    ids  = {u for u in (spool.get("_doc_id"), spool.get("twin_tag_uid")) if u}
+    for link in links:
+        if link["spool_id"] in ids or link["tag_uid"] in uids:
+            return link["label"]
+    return None
+
+
+def stock_by_key(inventory: dict[str, dict]) -> dict[str, int]:
+    """Bobines physiques par produit (une paire twin compte pour une)."""
+    stock: dict[str, int] = {}
+    seen: set[str] = set()
+    for uid, spool in inventory.items():
+        if uid in seen:
+            continue
+        seen.update((uid, spool.get("twin_tag_uid") or uid))
+        if key := spool.get("productKey"):
+            stock[key] = stock.get(key, 0) + 1
+    return stock
+
+
+def reorder_list(inventory: dict[str, dict], products: dict[str, dict]) -> list[dict]:
+    """Produits sous leur stock minimum (une paire twin compte pour une bobine)."""
+    stock = stock_by_key(inventory)
+    result = []
+    for key, product in products.items():
+        minimum = int(product.get("minStockSpools") or 0)
+        on_order = int(product.get("onOrder") or 0)
+        missing = minimum - stock.get(key, 0) - on_order
+        if minimum <= 0 or missing <= 0:
+            continue
+        label = product.get("label") or {}
+        name = " ".join(p for p in (label.get("brand"), label.get("material"), label.get("colorName")) if p)
+        result.append({"name": name or key, "in_stock": stock.get(key, 0), "min": minimum,
+                       "on_order": on_order, "missing": missing})
+    return sorted(result, key=lambda r: r["name"])
+
+
+def container_list(references: dict, overrides: dict | None) -> list[dict]:
+    """Supports proposés : favoris Studio d'abord, poids corrigés par le compte."""
+    result = []
+    for c in references.get("container") or []:
+        if not isinstance(c, dict) or not c.get("id") or c.get("active") is False:
+            continue
+        own = (overrides or {}).get(c["id"]) or {}
+        weight = own.get("containerWeight", c.get("container_weight"))
+        if weight is None:
+            continue
+        name = " ".join(str(x) for x in (c.get("brand"), c.get("label")) if x)
+        result.append({"id": c["id"], "name": name or c["id"], "weight": int(weight),
+                       "favorite": own.get("favorite") is True})
+    return sorted(result, key=lambda c: (not c["favorite"], c["name"].lower()))
+
+
+def quest_state(daily: dict, references: dict, now: datetime) -> dict:
+    """Quêtes du jour ; `day_started` est faux tant que l'app n'a pas tiré les missions."""
+    try:
+        now = now.astimezone(ZoneInfo(str(daily.get("tz"))))
+    except (ValueError, KeyError, ZoneInfoNotFoundError):
+        pass   # fuseau inconnu : celui de Home Assistant
+    started = daily.get("day") == now.date().isoformat()
+    state = {"day_started": started, "streak": daily.get("streak") or 0,
+             "best_streak": daily.get("bestStreak") or 0, "done": 0, "total": 0,
+             "complete": False, "missions": []}
+    if not started:
+        return state
+
+    def name(table: str, ref_id: str) -> str:
+        for entry in references.get(table) or []:
+            if str(entry.get("id")) == ref_id:
+                return str(entry.get("name") or entry.get("label") or "?")
+        return "?"
+
+    done = daily.get("done") or []
+    missions = [{"label": MISSION_LABELS["open"], "done": bool(daily.get("open"))}]
+    for i, mission in enumerate(daily.get("missions") or []):
+        base, _, param = str(mission).partition(":")
+        label = MISSION_LABELS.get(base, base)
+        if base == "findBrand":
+            label = label.replace("{brand}", name("brand", param))
+        elif base == "filterMaterial":
+            label = label.replace("{material}", name("material", param))
+        missions.append({"label": label, "done": bool(done[i]) if i < len(done) else False})
+    state.update(missions=missions, total=len(missions), done=sum(m["done"] for m in missions),
+                 complete=daily.get("bonusPaid") is True)
+    return state

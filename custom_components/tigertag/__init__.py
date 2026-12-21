@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from .account import SOCIAL_ACCOUNT_SENSORS
 from .api import TigerTagApiClient
 from .const import (
     CONF_AUTH_MODE,
@@ -27,6 +28,7 @@ from .const import (
     STATIC_URL,
 )
 from .coordinator import TigerTagDataUpdateCoordinator
+from .sensor import INTEGRATION_VERSION
 from .mobile_api import async_setup_mobile_api
 from .services import async_register_services
 from .storage import async_pop_legacy_refresh_token
@@ -82,11 +84,17 @@ async def _async_register_lovelace_resources(hass: HomeAssistant) -> None:
         if not getattr(resources, "loaded", True):
             await resources.async_load()
             resources.loaded = True
-        existing = {res.get("url") for res in resources.async_items()}
+        # ?v=<version> : sans lui le navigateur garde l'ancienne carte après une mise à jour
+        existing = {str(res.get("url")).split("?")[0]: res for res in resources.async_items()}
         for url in LOVELACE_RESOURCES:
-            if url not in existing:
-                await resources.async_create_item({"res_type": "module", "url": url})
-                _LOGGER.info("Ressource Lovelace ajoutée : %s", url)
+            wanted = f"{url}?v={INTEGRATION_VERSION}"
+            res = existing.get(url)
+            if res is None:
+                await resources.async_create_item({"res_type": "module", "url": wanted})
+                _LOGGER.info("Ressource Lovelace ajoutée : %s", wanted)
+            elif res.get("url") != wanted:
+                await resources.async_update_item(res["id"], {"res_type": "module", "url": wanted})
+                _LOGGER.info("Ressource Lovelace mise à jour : %s", wanted)
     except Exception as err:  # noqa: BLE001 — non bloquant
         _LOGGER.info("Ajout automatique des ressources Lovelace impossible : %s", err)
 
@@ -146,10 +154,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> 
 def _cleanup_orphan_entities(
     hass: HomeAssistant, entry: ConfigEntry, coordinator: TigerTagDataUpdateCoordinator,
 ) -> None:
-    """Supprime les entités de bobines qui n'existent plus dans l'inventaire."""
+    """Supprime les entités de bobines absentes et les capteurs sociaux si l'option est désactivée."""
     current = set((coordinator.data or {}).get("inventory", {}))
+    social_ids = (
+        set() if coordinator.social_enabled else {
+            f"tigertag_quests_{entry.entry_id}",
+            *(f"tigertag_{key}_{entry.entry_id}" for key in SOCIAL_ACCOUNT_SENSORS),
+        }
+    )
     registry = er.async_get(hass)
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if ent.unique_id in social_ids:
+            _LOGGER.info("Suppression du capteur social désactivé %s", ent.entity_id)
+            registry.async_remove(ent.entity_id)
+            continue
         for prefix in ("tigertag_sensor_", "tigertag_number_"):
             if ent.unique_id.startswith(prefix) and ent.unique_id[len(prefix):] not in current:
                 _LOGGER.info("Suppression de l'entité orpheline %s", ent.entity_id)

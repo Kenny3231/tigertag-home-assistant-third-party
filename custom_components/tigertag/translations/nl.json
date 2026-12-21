@@ -58,11 +58,13 @@
         "description": "Verversing en meldingen.",
         "data": {
           "scan_interval": "Verversingsinterval",
-          "low_stock_threshold": "Drempel lage voorraad"
+          "low_stock_threshold": "Drempel lage voorraad",
+          "enable_social": "Sociale functies & gamification inschakelen"
         },
         "data_description": {
           "scan_interval": "Minimaal 5 min (TigerTag-aanbeveling om de Firestore-belasting te beperken).",
-          "low_stock_threshold": "Een spoel onder dit nettogewicht wordt als lage voorraad gemarkeerd."
+          "low_stock_threshold": "Een spoel onder dit nettogewicht wordt als lage voorraad gemarkeerd.",
+          "enable_social": "Schakelt sensoren in voor Quests, TigerSquad, XP, Trofeeën, Vrienden, Vriendschapsverzoeken en Meldingen."
         }
       }
     }

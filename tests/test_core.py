@@ -1,16 +1,28 @@
 """Tests unitaires : validation, parsing Firestore, poids, type de puce."""
 from __future__ import annotations
 
+import hashlib
+from datetime import datetime, timezone
+
 import pytest
 
-from custom_components.tigertag.api import TigerTagApiClient, parse_inventory_doc
+from custom_components.tigertag.api import TigerTagApiClient, parse_inventory_doc, parse_rack_doc
 from custom_components.tigertag.helpers import (
+    container_list,
     is_valid_doc_id,
+    quest_state,
+    loaded_in,
+    printer_links,
+    reorder_list,
+    slot_label,
+    slot_locked,
     normalize_uid,
     safe_http_url,
     spool_tier,
     spool_weight,
 )
+
+from custom_components.tigertag.account import album, cart
 
 from .conftest import RACK_ID, make_inventory, make_racks
 
@@ -84,3 +96,59 @@ def test_update_write_never_creates_documents() -> None:
     assert write["updateTransforms"][0]["fieldPath"] == "updated_at"
     with pytest.raises(ValueError):
         client._inventory_write("../../x", {})
+
+
+def test_deep_rack_locks_and_slot_names() -> None:
+    rack = parse_rack_doc({"name": "x/racks/r1", "fields": {
+        "depth": {"integerValue": "2"},
+        "levelLabels": {"arrayValue": {"values": [{"stringValue": "PLA"}, {"stringValue": "B7"}]}},
+        "lockedSlots": {"arrayValue": {"values": [{"stringValue": "0:1:1"}, {"stringValue": "1:0"}]}},
+    }})
+    assert rack["depth_count"] == 2
+    assert slot_locked(rack, 0, 1, 1) and not slot_locked(rack, 0, 1, 0)
+    assert slot_locked(rack, 1, 0, 1)   # ancien format : colonne entière
+    assert slot_label(rack, 0, 2) == "PLA3"
+    assert slot_label(rack, 1, 2, 1) == "B7-3\u00b72"
+    write = TigerTagApiClient._rack_fields("r1", 0, 1, 1)["rack"]["mapValue"]["fields"]
+    assert write["depth"] == {"integerValue": "1"}
+
+
+def test_printer_links_and_reorder() -> None:
+    links = printer_links("bambulab", {"printerName": "P1S", "units": {
+        "ams_0": {"kind": "ams", "index": 0, "slots": [{"label": "A2", "loadedTagUid": "ab12"}]},
+        "off": {"kind": "ams", "present": False, "slots": [{"loadedSpoolId": "ZZ"}]},
+    }})
+    assert loaded_in({"uid": "AB12", "_doc_id": "AB12"}, links) == "P1S \u00b7 AMS 1 \u00b7 A2"
+    assert loaded_in({"uid": "ZZ", "_doc_id": "ZZ"}, links) is None
+    inv = {"A": {"productKey": "k", "twin_tag_uid": "B"}, "B": {"productKey": "k", "twin_tag_uid": "A"}}
+    products = {"k": {"minStockSpools": 3, "onOrder": 1}, "ok": {"minStockSpools": 0}}
+    assert [(r["in_stock"], r["missing"]) for r in reorder_list(inv, products)] == [(1, 1)]
+
+
+def test_favorite_containers_come_first() -> None:
+    refs = {"container": [{"id": "a", "brand": "A", "container_weight": 1},
+                          {"id": "z", "brand": "Z", "container_weight": 2}]}
+    assert [c["id"] for c in container_list(refs, {"z": {"favorite": True}})] == ["z", "a"]
+
+
+def test_quest_state() -> None:
+    now = datetime(2026, 12, 21, 23, 30, tzinfo=timezone.utc)   # 22 déc. à Paris
+    daily = {"day": "2026-12-22", "tz": "Europe/Paris", "open": True, "streak": 3,
+             "missions": ["favorite", "findBrand:7", "nouvelle"], "done": [True, False]}
+    state = quest_state(daily, {"brand": [{"id": 7, "name": "Rosa3D"}]}, now)
+    assert (state["done"], state["total"], state["streak"]) == (2, 4, 3)
+    assert "Rosa3D" in state["missions"][2]["label"] and state["missions"][3]["label"] == "nouvelle"
+    assert quest_state({**daily, "day": "2026-12-20"}, {}, now)["missions"] == []
+
+
+def test_album_fills_veiled_slots_and_cart_rule() -> None:
+    key = hashlib.sha256(b"trophy-slot:secret").hexdigest()[:12]
+    catalog = {"families": [{"id": "flame", "name": "Flamme"}], "trophies": [
+        {"id": "a", "family": "flame", "name": "A", "sil": "s/a.webp"},
+        {"hidden": True, "family": "flame", "o": key}]}
+    items = album(catalog, [{"id": "secret"}], {"secret": {"name": {"fr": "Secret"}, "art": "a/s.webp"}}, {})
+    assert [(i["name"], i["earned"]) for i in items] == [("A", False), ("Secret", True)]
+    assert items[1]["img"] == "https://cdn.tigertag.io/trophies/a/s.webp"
+    products = {"x": {"minStockSpools": 2}, "later": {"minStockSpools": 2, "savedForLater": True},
+                "ordered": {"minStockSpools": 1, "onOrder": 1}}
+    assert [(r["name"], r["qty"]) for r in cart({}, products)] == [("ordered", 0), ("x", 2)]

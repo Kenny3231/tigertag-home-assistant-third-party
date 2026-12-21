@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfMass
 from homeassistant.core import HomeAssistant, callback
@@ -12,15 +13,28 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
+from .account import (
+    ACCOUNT_SENSORS,
+    CORE_ACCOUNT_SENSORS,
+    NUMERIC_ACCOUNT_SENSORS,
+    SOCIAL_ACCOUNT_SENSORS,
+    summaries,
+)
 from .const import DOMAIN
 from .coordinator import TigerTagDataUpdateCoordinator
 from .helpers import (
     clean_value,
+    container_list,
+    loaded_in,
+    quest_state,
+    reorder_list,
     resolve_reference,
     resolve_spool,
     rgb_hex,
     safe_http_url,
+    slot_label,
     spool_display_name,
     spool_tier,
     spool_weight,
@@ -28,7 +42,7 @@ from .helpers import (
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.0.0"
+INTEGRATION_VERSION = "3.4.0"
 
 
 def device_info(entry: ConfigEntry) -> DeviceInfo:
@@ -52,7 +66,16 @@ async def async_setup_entry(
     coordinator: TigerTagDataUpdateCoordinator = entry.runtime_data
     known_uids: set[str] = set()
 
-    async_add_entities([TigerTagStatsSensor(coordinator, entry)])
+    entities: list[SensorEntity] = [
+        TigerTagStatsSensor(coordinator, entry),
+        TigerTagReorderSensor(coordinator, entry),
+        TigerTagStockValueSensor(coordinator, entry),
+        *(TigerTagAccountSensor(coordinator, entry, key) for key in CORE_ACCOUNT_SENSORS),
+    ]
+    if coordinator.social_enabled:
+        entities.append(TigerTagQuestsSensor(coordinator, entry))
+        entities.extend(TigerTagAccountSensor(coordinator, entry, key) for key in SOCIAL_ACCOUNT_SENSORS)
+    async_add_entities(entities)
 
     @callback
     def _add_new_spools() -> None:
@@ -136,6 +159,9 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
         self._attr_native_value  = weight
         self._attr_entity_picture = image or spool_svg(color)
 
+        rack = ((self.coordinator.data or {}).get("racks") or {}).get(d.get("rack_id") or "", {})
+        level, position = d.get("spool_level"), d.get("spool_position")
+
         attrs: dict[str, Any] = {
             # Identification
             "uid":          self.uid,
@@ -200,9 +226,14 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             # Emplacement (rack et AMS sont exclusifs)
             "ams_location":  None if d.get("rack_id") else self.coordinator.get_location(self.uid),
             "rack_id":       d.get("rack_id"),
-            "rack_name":     ((self.coordinator.data or {}).get("racks") or {}).get(d.get("rack_id") or "", {}).get("name"),
+            "rack_name":     rack.get("name"),
             "rack_level":    d.get("spool_level"),     # 0-based (A = 0)
             "rack_position": d.get("spool_position"),  # 0-based (1 = 0)
+            "rack_depth":    d.get("spool_depth"),     # 0 = devant
+            "rack_slot":     slot_label(rack, level, position, d.get("spool_depth") or 0)
+                             if rack and level is not None and position is not None else None,
+            # Imprimante déclarée dans Studio (lecture seule)
+            "loaded_in":     loaded_in(d, (self.coordinator.data or {}).get("printer_links") or []),
         }
         # None exclu ; 0 et False conservés (rack_level=0 est valide)
         self._attr_extra_state_attributes = {k: v for k, v in attrs.items() if v is not None}
@@ -218,6 +249,8 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
     _attr_icon            = "mdi:printer-3d-nozzle"
     _attr_state_class     = SensorStateClass.MEASUREMENT
     _attr_name            = "Statistiques"
+    # Listes volumineuses : inutiles dans l'historique (limite de 16 Ko)
+    _unrecorded_attributes = frozenset({"racks", "containers", "bambu_profiles", "low_stock_uids"})
 
     def __init__(self, coordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator)
@@ -281,8 +314,160 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             "total_weight_g":      round(total_weight, 1),
             "total_weight_kg":     round(total_weight / 1000, 3),
         }
+        if containers := container_list(data.get("references") or {}, data.get("container_overrides")):
+            attrs["containers"] = containers
         if data.get("racks"):
             attrs["racks"] = data["racks"]
         if data.get("bambu_profiles"):
             attrs["bambu_profiles"] = data["bambu_profiles"]
         self._attr_extra_state_attributes = attrs
+
+
+class TigerTagReorderSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], SensorEntity):
+    """Nombre de bobines à racheter d'après les stocks minimum définis dans Studio."""
+
+    _attr_has_entity_name = False
+    _attr_icon            = "mdi:cart-outline"
+    _attr_name            = "TigerTag à racheter"
+    _attr_state_class     = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset({"products"})
+
+    def __init__(self, coordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id   = f"tigertag_reorder_{entry.entry_id}"
+        self._attr_device_info = device_info(entry)
+        self.entity_id         = "sensor.tigertag_a_racheter"
+        self._compute()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._compute()
+        super()._handle_coordinator_update()
+
+    def _compute(self) -> None:
+        data = self.coordinator.data or {}
+        products = reorder_list(data.get("inventory") or {}, data.get("products") or {})
+        self._attr_native_value = sum(p["missing"] for p in products)
+        self._attr_extra_state_attributes = {"products": products}
+
+    @property
+    def available(self) -> bool:
+        return super().available and (self.coordinator.data or {}).get("products") is not None
+
+
+class TigerTagStockValueSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], SensorEntity):
+    """Valeur HT du stock restant, calculée par le serveur TigerTag."""
+
+    _attr_has_entity_name = False
+    _attr_icon            = "mdi:cash-multiple"
+    _attr_name            = "TigerTag valeur du stock"
+    _attr_device_class    = SensorDeviceClass.MONETARY
+    _attr_state_class     = SensorStateClass.TOTAL
+
+    def __init__(self, coordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id   = f"tigertag_stock_value_{entry.entry_id}"
+        self._attr_device_info = device_info(entry)
+        self.entity_id         = "sensor.tigertag_valeur_stock"
+
+    @property
+    def _stats(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get("stats") or {}
+
+    @property
+    def native_value(self) -> float | None:
+        value = self._stats.get("valueHt")
+        return round(float(value), 2) if isinstance(value, (int, float)) else None
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        return str(self._stats.get("currency") or "EUR")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        stats = self._stats
+        attrs = {"materials_priced": stats.get("materialsPriced"),
+                 "materials_unpriced": stats.get("materialsUnpriced")}
+        return {k: v for k, v in attrs.items() if v is not None}
+
+
+class TigerTagQuestsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], SensorEntity):
+    """Missions du jour accomplies, série et niveau TigerSquad (lecture seule)."""
+
+    _attr_has_entity_name = False
+    _attr_icon            = "mdi:flag-checkered"
+    _attr_name            = "TigerTag quêtes"
+    _unrecorded_attributes = frozenset({"missions"})
+
+    def __init__(self, coordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id   = f"tigertag_quests_{entry.entry_id}"
+        self._attr_device_info = device_info(entry)
+        self.entity_id         = "sensor.tigertag_quetes"
+        self._compute()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._compute()
+        super()._handle_coordinator_update()
+
+    def _compute(self) -> None:
+        data = self.coordinator.data or {}
+        quest = quest_state(data.get("daily_quest") or {}, data.get("references") or {}, dt_util.now())
+        self._attr_native_value = quest.pop("done")
+        squad_summary = (data.get("account_summaries") or {}).get("tigersquad")
+        squad_attrs = squad_summary[1] if squad_summary else {}
+        squad = data.get("squad") or {}
+        attrs = {
+            **quest,
+            "squad_tier": squad.get("tier"),
+            "squad_xp": squad.get("xp"),
+            "squad_badge": squad_attrs.get("badge"),
+            "photo_url": squad_attrs.get("photo_url"),
+            "color": squad_attrs.get("color"),
+            "display_name": squad_attrs.get("display_name"),
+        }
+        self._attr_extra_state_attributes = {k: v for k, v in attrs.items() if v is not None}
+
+    @property
+    def available(self) -> bool:
+        return super().available and (self.coordinator.data or {}).get("daily_quest") is not None
+
+
+class TigerTagAccountSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], SensorEntity):
+    """Une donnée du compte TigerTag (voir `account.ACCOUNT_SENSORS`)."""
+
+    _attr_has_entity_name = False
+    # Listes volumineuses : inutiles dans l'historique (limite de 16 Ko)
+    _unrecorded_attributes = frozenset({"album", "lists", "products", "latest", "names", "people", "scales"})
+
+    def __init__(self, coordinator, entry: ConfigEntry, key: str) -> None:
+        super().__init__(coordinator)
+        self._key = key
+        self._attr_name, self._attr_icon = ACCOUNT_SENSORS[key]
+        if key in NUMERIC_ACCOUNT_SENSORS:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_unique_id   = f"tigertag_{key}_{entry.entry_id}"
+        self._attr_device_info = device_info(entry)
+        self.entity_id         = f"sensor.tigertag_{key}"
+        self._compute()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._compute()
+        super()._handle_coordinator_update()
+
+    def _compute(self) -> None:
+        data = self.coordinator.data or {}
+        cached = data.get("account_summaries")
+        if cached is None:
+            cached = summaries(data, time.time())
+        result = cached.get(self._key)
+        self._missing = result is None
+        state, attrs = result or (None, {})
+        self._attr_native_value = state
+        self._attr_extra_state_attributes = {k: v for k, v in attrs.items() if v is not None}
+
+    @property
+    def available(self) -> bool:
+        return super().available and not self._missing
