@@ -270,8 +270,8 @@ const CSS = `
   transition: border-color .15s;
 }
 .tt-ams-unit .tt-ams-grp-lbl { margin-top: 0; margin-bottom: 6px; }
-.tt-ams-unit .tt-ams-grid { display: grid; grid-template-columns: repeat(4, minmax(46px, 1fr)); gap: 6px; }
-.tt-ams-unit .tt-ams-slot { width: 100%; }
+.tt-ams-unit .tt-ams-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+.tt-ams-unit .tt-ams-slot { flex: none; }
 
 /* Modale configuration sondes */
 .tt-env-overlay {
@@ -366,7 +366,7 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
   padding: 2px; border-width: 2px; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 2px;
 }
 .tt-ams-slot.occupied {
-  position: relative; padding: 3px; border-width: 2px;
+  position: relative; padding: 2px; border-width: 2px; box-sizing: border-box;
   flex-direction: column; justify-content: space-between; align-items: stretch; gap: 2px; overflow: hidden;
 }
 .tt-ams-slot.occupied .tt-ams-code-badge {
@@ -414,7 +414,7 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-ams-grp-lbl { font-size: 9px; font-weight: 700; color: var(--secondary-text-color); letter-spacing: .06em; text-transform: uppercase; margin: 6px 0 4px; }
 .tt-ams-grid { display: flex; gap: 6px; flex-wrap: wrap; }
 .tt-ams-slot {
-  width: 48px; height: 64px; border-radius: 9px; border: 1.5px dashed var(--divider-color);
+  width: 34px; height: 58px; border-radius: 7px; border: 1.5px dashed var(--divider-color); box-sizing: border-box;
   background: var(--secondary-background-color); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 3px; position: relative; overflow: hidden;
   transition: all .14s;
