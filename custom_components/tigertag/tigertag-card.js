@@ -183,7 +183,68 @@ const CSS = `
   font-size: 11px; cursor: pointer; padding: 0 3px; line-height: 1;
 }
 .tt-box-color-clear:hover { color: var(--tt-red); }
+.tt-box-sensor-btn {
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--primary-text-color); border-radius: 6px; padding: 2px 5px; font-size: 11px;
+  cursor: pointer; line-height: 1.2;
+}
+.tt-box-sensor-btn:hover { border-color: var(--tt-green); color: var(--tt-green); }
 .tt-rack-canvas:not(.unlocked) .tt-rack-tools { display: none; }
+
+/* Sondes Température / Humidité + clignotement seuils */
+.tt-env-badges { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tt-env-pill {
+  font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+  background: var(--secondary-background-color); border: 1px solid var(--divider-color);
+  color: var(--primary-text-color); white-space: nowrap; display: inline-flex; align-items: center; gap: 2px;
+}
+.tt-env-pill.warn { background: rgba(245,158,11,.18); border-color: #f59e0b; color: #fbbf24; }
+.tt-env-pill.crit { background: rgba(239,68,68,.2); border-color: #ef4444; color: #f87171; }
+
+@keyframes tt-pulse-warn {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(245,158,11,.55), 0 0 10px rgba(245,158,11,.25); border-color: #f59e0b; }
+  50%      { box-shadow: 0 0 0 3px rgba(245,158,11,.95), 0 0 22px rgba(245,158,11,.6);  border-color: #fbbf24; }
+}
+@keyframes tt-pulse-crit {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(239,68,68,.65), 0 0 12px rgba(239,68,68,.35); border-color: #ef4444; }
+  50%      { box-shadow: 0 0 0 3.5px rgba(239,68,68,1), 0 0 26px rgba(239,68,68,.75); border-color: #f87171; }
+}
+.tt-alert-warn { animation: tt-pulse-warn 1.8s ease-in-out infinite; border-color: #f59e0b !important; }
+.tt-alert-crit { animation: tt-pulse-crit 1.1s ease-in-out infinite; border-color: #ef4444 !important; }
+.tt-depth-shelf.tt-alert-warn, .tt-rack-row.tt-alert-warn {
+  border: 1.5px solid #f59e0b; border-radius: 9px; padding: 6px;
+}
+.tt-depth-shelf.tt-alert-crit, .tt-rack-row.tt-alert-crit {
+  border: 1.5px solid #ef4444; border-radius: 9px; padding: 6px;
+}
+.tt-ams-unit { border-radius: 10px; padding: 4px 6px; border: 1px solid transparent; transition: border-color .15s; }
+
+/* Modale configuration sondes */
+.tt-env-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  backdrop-filter: blur(3px); z-index: 120; align-items: center; justify-content: center; padding: 16px;
+}
+.tt-env-overlay.open { display: flex; }
+.tt-env-modal {
+  width: 100%; max-width: 460px; max-height: 84vh; overflow-y: auto;
+  background: var(--card-background-color); border: 1px solid var(--divider-color);
+  border-radius: 16px; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.6);
+  display: flex; flex-direction: column; gap: 12px; color: var(--primary-text-color);
+}
+.tt-env-mhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tt-env-mhead h3 { margin: 0; font-size: 15px; }
+.tt-env-sec {
+  background: var(--secondary-background-color); border: 1px solid var(--divider-color);
+  border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+}
+.tt-env-sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
+.tt-env-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tt-env-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--secondary-text-color); }
+.tt-env-field select, .tt-env-field input {
+  padding: 6px 8px; border-radius: 7px; border: 1px solid var(--divider-color);
+  background: var(--card-background-color); color: var(--primary-text-color); font-size: 12px;
+}
+.tt-env-mfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .tt-rack-title { font-size: 13px; font-weight: 700; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; }
 .tt-rack-title small { color: var(--secondary-text-color); font-weight: 500; }
 .tt-drag-handle {
@@ -1157,6 +1218,21 @@ class TigerTagCard extends HTMLElement {
       .sort((a, b) => a.id.localeCompare(b.id))
       .map(r => r.id + ":" + JSON.stringify(r.locked_slots || []))
       .join(",");
+    // Inclure les sondes température/humidité configurées sur les racks & imprimantes
+    const envCfg = this._loadEnvConfig();
+    const envIds = new Set();
+    Object.values(envCfg).forEach(entry => {
+      if (entry?.temp) envIds.add(entry.temp);
+      if (entry?.hum)  envIds.add(entry.hum);
+      Object.values(entry?.sub || {}).forEach(sub => {
+        if (sub?.temp) envIds.add(sub.temp);
+        if (sub?.hum)  envIds.add(sub.hum);
+      });
+    });
+    envIds.forEach(eid => {
+      const st = states[eid];
+      if (st) h += "|env:" + eid + ":" + st.state;
+    });
     return h;
   }
 
@@ -1457,7 +1533,14 @@ class TigerTagCard extends HTMLElement {
     this._domTip = document.createElement("div");
     this._domTip.className = "tt-tip";
 
-    this.shadowRoot.replaceChildren(style, root, this._domOverlay, this._domPanel, this._domQrOverlay, this._domTip);
+    // Modale de configuration des sondes Température / Humidité
+    this._domEnvOverlay = document.createElement("div");
+    this._domEnvOverlay.className = "tt-env-overlay";
+    this._domEnvOverlay.addEventListener("click", e => {
+      if (e.target === this._domEnvOverlay) this._domEnvOverlay.classList.remove("open");
+    });
+
+    this.shadowRoot.replaceChildren(style, root, this._domOverlay, this._domPanel, this._domQrOverlay, this._domTip, this._domEnvOverlay);
     this._buildFilters();
   }
 
@@ -2025,6 +2108,135 @@ class TigerTagCard extends HTMLElement {
     try { localStorage.setItem("tigertag_rack_layout_v1", JSON.stringify(layout)); } catch {}
   }
 
+  _loadEnvConfig() {
+    try { return JSON.parse(localStorage.getItem("tigertag_env_sensors_v1") || "{}"); }
+    catch { return {}; }
+  }
+  _saveEnvConfig(cfg) {
+    try { localStorage.setItem("tigertag_env_sensors_v1", JSON.stringify(cfg)); } catch {}
+  }
+
+  _haEnvEntities(kind) {
+    if (!this._hass) return [];
+    return Object.values(this._hass.states)
+      .filter(s => {
+        if (!s.entity_id.startsWith("sensor.")) return false;
+        const dc = s.attributes?.device_class || "";
+        const u  = s.attributes?.unit_of_measurement || "";
+        if (kind === "temp") return dc === "temperature" || u === "°C" || u === "°F";
+        return dc === "humidity" || (u === "%" && /humid|hygro|rh\b/i.test(s.entity_id + " " + (s.attributes?.friendly_name || "")));
+      })
+      .sort((a, b) => (a.attributes?.friendly_name || a.entity_id).localeCompare(b.attributes?.friendly_name || b.entity_id));
+  }
+
+  _evalEnv(cfg) {
+    if (!cfg || !this._hass) return { level: "ok", html: "" };
+    const tWarn = Number(cfg.tWarn ?? 30), tCrit = Number(cfg.tCrit ?? 40);
+    const hWarn = Number(cfg.hWarn ?? 45), hCrit = Number(cfg.hCrit ?? 55);
+    let level = "ok";
+    const bump = (lvl) => { if (lvl === "crit" || (lvl === "warn" && level === "ok")) level = lvl; };
+    const pills = [];
+
+    if (cfg.temp && this._hass.states[cfg.temp]) {
+      const st = this._hass.states[cfg.temp];
+      const v = parseFloat(st.state);
+      if (!isNaN(v)) {
+        const cls = v >= tCrit ? "crit" : v >= tWarn ? "warn" : "";
+        if (cls) bump(cls);
+        const unit = st.attributes?.unit_of_measurement || "°C";
+        pills.push(`<span class="tt-env-pill ${cls}" title="${this._esc(st.attributes?.friendly_name || cfg.temp)}">🌡️ ${v.toFixed(1)}${this._esc(unit)}</span>`);
+      }
+    }
+    if (cfg.hum && this._hass.states[cfg.hum]) {
+      const st = this._hass.states[cfg.hum];
+      const v = parseFloat(st.state);
+      if (!isNaN(v)) {
+        const cls = v >= hCrit ? "crit" : v >= hWarn ? "warn" : "";
+        if (cls) bump(cls);
+        pills.push(`<span class="tt-env-pill ${cls}" title="${this._esc(st.attributes?.friendly_name || cfg.hum)}">💧 ${Math.round(v)}%</span>`);
+      }
+    }
+    return { level, html: pills.length ? `<span class="tt-env-badges">${pills.join("")}</span>` : "" };
+  }
+
+  _openEnvModal(boxKey, boxTitle, subTargets) {
+    const allCfg = this._loadEnvConfig();
+    const cur = allCfg[boxKey] || { temp: "", hum: "", tWarn: 30, tCrit: 40, hWarn: 45, hCrit: 55, sub: {} };
+    const temps = this._haEnvEntities("temp");
+    const hums  = this._haEnvEntities("hum");
+    const opts = (list, selected) =>
+      `<option value="">— Aucune —</option>` + list.map(s =>
+        `<option value="${this._esc(s.entity_id)}"${s.entity_id === selected ? " selected" : ""}>${this._esc(s.attributes?.friendly_name || s.entity_id)} (${this._esc(s.state)}${this._esc(s.attributes?.unit_of_measurement || "")})</option>`
+      ).join("");
+
+    const modal = document.createElement("div");
+    modal.className = "tt-env-modal";
+    modal.innerHTML = `
+      <div class="tt-env-mhead">
+        <h3>🌡️ Sondes — ${this._esc(boxTitle)}</h3>
+        <button type="button" class="tt-panel-close" id="env-close">✕</button>
+      </div>
+      <div class="tt-env-sec">
+        <div class="tt-env-sec-title">Sonde globale (${this._esc(boxTitle)})</div>
+        <div class="tt-env-grid2">
+          <label class="tt-env-field">Température<select id="env-g-temp">${opts(temps, cur.temp)}</select></label>
+          <label class="tt-env-field">Humidité<select id="env-g-hum">${opts(hums, cur.hum)}</select></label>
+        </div>
+        <div class="tt-env-grid2">
+          <label class="tt-env-field">Humidité 🟠 Attention (%)<input id="env-hw" type="number" value="${cur.hWarn ?? 45}"></label>
+          <label class="tt-env-field">Humidité 🔴 Alerte (%)<input id="env-hc" type="number" value="${cur.hCrit ?? 55}"></label>
+        </div>
+        <div class="tt-env-grid2">
+          <label class="tt-env-field">Température 🟠 Attention (°C)<input id="env-tw" type="number" value="${cur.tWarn ?? 30}"></label>
+          <label class="tt-env-field">Température 🔴 Alerte (°C)<input id="env-tc" type="number" value="${cur.tCrit ?? 40}"></label>
+        </div>
+      </div>
+      ${subTargets.length ? `<div class="tt-env-sec">
+        <div class="tt-env-sec-title">Sondes par niveau / unité (optionnel)</div>
+        ${subTargets.map(({ key, label }) => {
+          const sc = (cur.sub || {})[key] || {};
+          return `<div style="border-top:1px solid var(--divider-color);padding-top:6px">
+            <div style="font-size:11px;font-weight:700;margin-bottom:4px">${this._esc(label)}</div>
+            <div class="tt-env-grid2">
+              <label class="tt-env-field">Température<select data-sub-temp="${this._esc(key)}">${opts(temps, sc.temp || "")}</select></label>
+              <label class="tt-env-field">Humidité<select data-sub-hum="${this._esc(key)}">${opts(hums, sc.hum || "")}</select></label>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>` : ""}
+      <div class="tt-env-mfoot">
+        <button type="button" class="tt-rk-reset" id="env-cancel">Annuler</button>
+        <button type="button" class="tt-btn-save" id="env-save">Enregistrer</button>
+      </div>`;
+
+    modal.querySelector("#env-close").onclick = () => this._domEnvOverlay.classList.remove("open");
+    modal.querySelector("#env-cancel").onclick = () => this._domEnvOverlay.classList.remove("open");
+    modal.querySelector("#env-save").onclick = () => {
+      const next = {
+        temp: modal.querySelector("#env-g-temp").value,
+        hum:  modal.querySelector("#env-g-hum").value,
+        hWarn: Number(modal.querySelector("#env-hw").value || 45),
+        hCrit: Number(modal.querySelector("#env-hc").value || 55),
+        tWarn: Number(modal.querySelector("#env-tw").value || 30),
+        tCrit: Number(modal.querySelector("#env-tc").value || 40),
+        sub: {},
+      };
+      subTargets.forEach(({ key }) => {
+        const st = modal.querySelector(`[data-sub-temp="${key}"]`)?.value || "";
+        const sh = modal.querySelector(`[data-sub-hum="${key}"]`)?.value || "";
+        if (st || sh) next.sub[key] = { temp: st, hum: sh };
+      });
+      allCfg[boxKey] = next;
+      this._saveEnvConfig(allCfg);
+      this._domEnvOverlay.classList.remove("open");
+      this._dataHash = null;
+      this._renderGrid();
+      this._toast("Sondes enregistrées", "ok");
+    };
+    this._domEnvOverlay.replaceChildren(modal);
+    this._domEnvOverlay.classList.add("open");
+  }
+
   _bindRackTip(el, s, slotCode = null) {
     const tip = this._domTip;
     if (!tip) return;
@@ -2336,11 +2548,13 @@ class TigerTagCard extends HTMLElement {
     const toolsHtml = (key, title) => {
       const col = layout[key]?.color || "";
       return `<span class="tt-rack-tools">
+        <button type="button" class="tt-box-sensor-btn" data-env-key="${this._esc(key)}" title="Configurer les sondes Température / Humidité">🌡️</button>
         <input type="color" class="tt-box-color" value="${this._esc(col || "#10b981")}" title="Couleur de fond">
         <button type="button" class="tt-box-color-clear" title="Retirer la couleur" style="${col ? "" : "display:none"}">✕</button>
         <span class="tt-drag-handle" title="${this._esc(title)}">✥</span>
       </span>`;
     };
+    const envAll = this._loadEnvConfig();
 
     let maxBottom = 380;
 
@@ -2358,14 +2572,21 @@ class TigerTagCard extends HTMLElement {
       const bySlot = new Map();
       rackSpools.forEach(s => bySlot.set(`${s.rack_level}:${s.rack_position}:${s.rack_depth || 0}`, s));
 
+      const boxKey = "rack_" + rack.id;
+      const rEnvCfg = envAll[boxKey] || {};
+      const rEnv = this._evalEnv(rEnvCfg);
       const box = document.createElement("div");
-      box.className = "tt-rack-box";
+      box.className = "tt-rack-box" + (rEnv.level === "crit" ? " tt-alert-crit" : rEnv.level === "warn" ? " tt-alert-warn" : "");
       const rackLockedCount = locked.reduce((acc, k) => acc + (k.length === 2 ? depthCount : 1), 0);
       const total = Math.max(0, levels * positions * depthCount - rackLockedCount);
       box.innerHTML = `<div class="tt-rack-head">
-        <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small></div>
-        ${toolsHtml("rack_" + rack.id, "Déplacer ce rack")}
+        <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small>${rEnv.html}</div>
+        ${toolsHtml(boxKey, "Déplacer ce rack")}
       </div>`;
+      const subTargets = levels > 1
+        ? Array.from({ length: levels }, (_, l) => ({ key: `lvl_${l}`, label: `Étage ${this._levelName(rack, l)}` }))
+        : (depthCount > 1 ? Array.from({ length: depthCount }, (_, d) => ({ key: `dep_${d}`, label: d === 0 ? "Rang Devant" : `Rang ${d + 1}` })) : []);
+      box.querySelector(".tt-box-sensor-btn")?.addEventListener("click", () => this._openEnvModal(boxKey, rack.name, subTargets));
 
       const isPhoto = this._rackViewStyle === "photo";
       const makeSlot = (l, p, d) => {
@@ -2431,21 +2652,32 @@ class TigerTagCard extends HTMLElement {
         // 3D Escalier pour CHAQUE étage (A, B, C…), séparé par un trait comme dans Studio
         const stepY = 20, stepX = 16;
         for (let l = 0; l < levels; l++) {
+          const subCfg = (rEnvCfg.sub || {})[`lvl_${l}`];
+          const subEnv = subCfg ? this._evalEnv({ ...rEnvCfg, ...subCfg }) : { level: "ok", html: "" };
           const shelf = document.createElement("div");
-          shelf.className = "tt-depth-shelf";
-          if (levels > 1) {
-            const lbl = document.createElement("span");
-            lbl.className = "tt-rack-lvl";
-            lbl.textContent = this._levelName(rack, l);
-            shelf.appendChild(lbl);
+          shelf.className = "tt-depth-shelf" + (subEnv.level === "crit" ? " tt-alert-crit" : subEnv.level === "warn" ? " tt-alert-warn" : "");
+          if (levels > 1 || subEnv.html) {
+            const lblWrap = document.createElement("div");
+            lblWrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px";
+            if (levels > 1) {
+              const lbl = document.createElement("span");
+              lbl.className = "tt-rack-lvl";
+              lbl.textContent = this._levelName(rack, l);
+              lblWrap.appendChild(lbl);
+            }
+            if (subEnv.html) lblWrap.insertAdjacentHTML("beforeend", subEnv.html);
+            shelf.appendChild(lblWrap);
           }
           const stack = document.createElement("div");
           stack.className = "tt-depth-stack";
           stack.style.paddingTop = ((depthCount - 1) * stepY) + "px";
           stack.style.paddingLeft = ((depthCount - 1) * stepX) + "px";
           for (let d = depthCount - 1; d >= 0; d--) {
+            const dSub = levels === 1 ? (rEnvCfg.sub || {})[`dep_${d}`] : null;
+            const dEnv = dSub ? this._evalEnv({ ...rEnvCfg, ...dSub }) : { level: "ok", html: "" };
             const layer = document.createElement("div");
-            layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back");
+            layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back")
+              + (dEnv.level === "crit" ? " tt-alert-crit" : dEnv.level === "warn" ? " tt-alert-warn" : "");
             layer.style.zIndex = String(depthCount - d);
             if (d > 0) {
               layer.style.top = ((depthCount - 1 - d) * stepY) + "px";
@@ -2463,12 +2695,15 @@ class TigerTagCard extends HTMLElement {
         for (let p = 0; p < positions; p++) nums.innerHTML += `<span>${this._esc(this._positionName(rack, p))}</span>`;
         box.appendChild(nums);
         for (let l = 0; l < levels; l++) {
+          const subCfg = (rEnvCfg.sub || {})[`lvl_${l}`];
+          const subEnv = subCfg ? this._evalEnv({ ...rEnvCfg, ...subCfg }) : { level: "ok", html: "" };
           const row = document.createElement("div");
-          row.className = "tt-rack-row";
+          row.className = "tt-rack-row" + (subEnv.level === "crit" ? " tt-alert-crit" : subEnv.level === "warn" ? " tt-alert-warn" : "");
           const lbl = document.createElement("span");
           lbl.className = "tt-rack-lvl"; lbl.textContent = this._levelName(rack, l);
           row.appendChild(lbl);
           for (let p = 0; p < positions; p++) row.appendChild(makeSlot(l, p, 0));
+          if (subEnv.html) row.insertAdjacentHTML("beforeend", subEnv.html);
           box.appendChild(row);
         }
       }
@@ -2497,13 +2732,18 @@ class TigerTagCard extends HTMLElement {
     });
 
     printers.forEach((grp, pName) => {
+      const pKey = "printer_" + pName;
+      const pEnvCfg = envAll[pKey] || {};
+      const pEnv = this._evalEnv(pEnvCfg);
       const box = document.createElement("div");
-      box.className = "tt-rack-box";
+      box.className = "tt-rack-box" + (pEnv.level === "crit" ? " tt-alert-crit" : pEnv.level === "warn" ? " tt-alert-warn" : "");
       box.style.minWidth = "232px";
       box.innerHTML = `<div class="tt-rack-head">
-        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(pName)}</div>
-        ${toolsHtml("printer_" + pName, "Déplacer cette imprimante")}
+        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(pName)}${pEnv.html}</div>
+        ${toolsHtml(pKey, "Déplacer cette imprimante")}
       </div>`;
+      const pSubs = [...grp.ams.keys()].map(amsName => ({ key: amsName, label: amsName }));
+      box.querySelector(".tt-box-sensor-btn")?.addEventListener("click", () => this._openEnvModal(pKey, pName, pSubs));
 
       const renderTraySlot = (tray, label) => {
         const occ = allSpools.find(s => s.ams_entity === tray.entity_id);
@@ -2549,10 +2789,18 @@ class TigerTagCard extends HTMLElement {
         box.append(lbl, row);
       }
       grp.ams.forEach((list, amsName) => {
-        const lbl = document.createElement("div"); lbl.className = "tt-ams-grp-lbl"; lbl.textContent = amsName;
+        const aCfg = (pEnvCfg.sub || {})[amsName];
+        const aEnv = aCfg ? this._evalEnv({ ...pEnvCfg, ...aCfg }) : { level: "ok", html: "" };
+        const unit = document.createElement("div");
+        unit.className = "tt-ams-unit" + (aEnv.level === "crit" ? " tt-alert-crit" : aEnv.level === "warn" ? " tt-alert-warn" : "");
+        const lbl = document.createElement("div");
+        lbl.className = "tt-ams-grp-lbl";
+        lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px";
+        lbl.innerHTML = `<span>${this._esc(amsName)}</span>${aEnv.html}`;
         const row = document.createElement("div"); row.className = "tt-ams-grid";
         list.forEach((t, idx) => row.appendChild(renderTraySlot(t, `T${idx + 1}`)));
-        box.append(lbl, row);
+        unit.append(lbl, row);
+        box.appendChild(unit);
       });
 
       const estH = 60 + (grp.ext.length ? 86 : 0) + grp.ams.size * 86;
