@@ -432,7 +432,8 @@ class TigerTagNfcCard extends HTMLElement {
       showInfo:    tabs.info       !== false,   // true par défaut
       showWeight:  tabs.weight     !== false,
       showLocation:tabs.location   !== false,
-      defaultTab:  cfg.default_tab || "info",   // "info" | "weight" | "location"
+      defaultTab:   cfg.default_tab || "info",   // "info" | "weight" | "location"
+      autoOpenHash: (cfg.auto_open_hash || "").trim(),  // ex. "#nfc" pour ouvrir une pop-up Bubble Card au scan
     };
     // Garantir que le defaultTab correspond à un onglet activé
     const enabled = ["info","weight","location"].filter(k => this._config["show" + k.charAt(0).toUpperCase() + k.slice(1)]);
@@ -504,6 +505,16 @@ class TigerTagNfcCard extends HTMLElement {
       this._spool    = null;
       this._selected = null;
       this._showUnknown(uid);
+    }
+
+    // Ouverture automatique de la pop-up Bubble Card (ex. "#nfc") lors d'un scan
+    if (this._config?.autoOpenHash) {
+      const hash = this._config.autoOpenHash.startsWith("#") ? this._config.autoOpenHash : "#" + this._config.autoOpenHash;
+      if (window.location.hash !== hash) {
+        window.history.pushState(null, "", hash);
+        window.dispatchEvent(new Event("location-changed"));
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }
     }
   }
 
@@ -2980,6 +2991,24 @@ class TigerTagNfcCardEditor extends HTMLElement {
     });
     titleField.appendChild(titleInp);
     form.appendChild(titleField);
+
+    // ── Ouverture auto pop-up Bubble Card au scan NFC ────────────────────────
+    const hashField = document.createElement("div");
+    hashField.className = "field";
+    hashField.innerHTML = '<div class="label">Pop-up à ouvrir au scan NFC (optionnel, ex. #nfc)</div>';
+    const hashInp = document.createElement("input");
+    hashInp.className = "input"; hashInp.type = "text";
+    hashInp.placeholder = "#nfc"; hashInp.value = this._config.auto_open_hash || "";
+    hashInp.addEventListener("input", e => {
+      const val = e.target.value.trim();
+      const next = { ...this._config };
+      if (val) next.auto_open_hash = val;
+      else delete next.auto_open_hash;
+      this._config = next;
+      this._fire();
+    });
+    hashField.appendChild(hashInp);
+    form.appendChild(hashField);
 
     // ── Onglets visibles ─────────────────────────────────────────────────────
     const tabsField = document.createElement("div");

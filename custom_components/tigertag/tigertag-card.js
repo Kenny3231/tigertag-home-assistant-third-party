@@ -53,6 +53,76 @@ const CSS = `
 @keyframes tt-spin { to { transform: rotate(360deg); } }
 
 /* Filtres */
+.tt-color-bar-wrap {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px 2px;
+}
+.tt-color-bar {
+  flex: 1; height: 14px; border-radius: 999px; cursor: pointer; position: relative;
+  border: 1px solid var(--divider-color); overflow: visible;
+  background: linear-gradient(90deg, #ff2a2a 0%, #ff9900 16%, #ffe600 30%, #22c55e 48%, #06b6d4 62%, #3b82f6 76%, #a855f7 88%, #ff2a85 100%);
+}
+.tt-mono-bar {
+  width: 22%; min-width: 72px; height: 14px; border-radius: 999px; cursor: pointer; position: relative;
+  border: 1px solid var(--divider-color);
+  background: linear-gradient(90deg, #ffffff 0%, #9ca3af 52%, #111827 100%);
+}
+.tt-color-marker {
+  position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.45);
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+.tt-color-clear {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color);
+  background: var(--secondary-background-color); color: var(--primary-text-color); cursor: pointer; white-space: nowrap;
+}
+.tt-color-clear:hover { border-color: var(--tt-red); color: var(--tt-red); }
+
+/* Badges Studio sur l'image */
+.tt-top-left-badges {
+  position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; flex-wrap: wrap; pointer-events: none;
+}
+.tt-tag-refill-pill { background: rgba(16,185,129,.92); color: #fff; font-weight: 700; border-radius: 999px; padding: 2px 7px; }
+.tt-tag-eco-pill { background: rgba(34,197,94,.92); color: #fff; font-weight: 700; border-radius: 999px; padding: 2px 6px; }
+.tt-tag-td { background: rgba(15,23,42,.85); color: #f8fafc; font-weight: 700; border: 1px solid rgba(255,255,255,.18); }
+.tt-fav-star { color: #f59e0b; font-size: 12px; line-height: 1; }
+.tt-tag-plus-gold { background: linear-gradient(135deg,#f59e0b,#d97706); color: #111827; font-weight: 700; }
+
+/* Vue Racks visuelle */
+.tt-racks-wrap { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
+.tt-rack-card {
+  background: var(--secondary-background-color); border: 1px solid var(--divider-color);
+  border-radius: 12px; padding: 12px; overflow-x: auto;
+}
+.tt-rack-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.tt-rack-title { font-size: 14px; font-weight: 700; color: var(--primary-text-color); }
+.tt-rack-sub { font-size: 11px; color: var(--secondary-text-color); }
+.tt-rack-depths { display: flex; gap: 4px; }
+.tt-rack-depth-btn {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--divider-color);
+  background: var(--card-background-color); color: var(--secondary-text-color); cursor: pointer;
+}
+.tt-rack-depth-btn.active { background: var(--tt-green); border-color: var(--tt-green); color: #fff; }
+.tt-rack-grid { display: flex; flex-direction: column; gap: 6px; }
+.tt-rack-row { display: flex; align-items: stretch; gap: 6px; }
+.tt-rack-lvl {
+  width: 28px; flex: none; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: var(--secondary-text-color);
+}
+.tt-rack-slots { flex: 1; display: grid; gap: 6px; }
+.tt-slot {
+  min-width: 78px; min-height: 62px; border-radius: 8px; padding: 5px 6px; box-sizing: border-box;
+  border: 1px dashed var(--divider-color); background: var(--card-background-color);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 3px; position: relative;
+}
+.tt-slot.occupied { border-style: solid; cursor: pointer; transition: transform .12s, border-color .12s; }
+.tt-slot.occupied:hover { border-color: var(--tt-green); transform: translateY(-1px); }
+.tt-slot.locked { opacity: .45; border-style: solid; align-items: center; justify-content: center; font-size: 13px; }
+.tt-slot-code { font-size: 9px; font-weight: 700; color: var(--secondary-text-color); }
+.tt-slot-spool { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.tt-slot-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid var(--divider-color); }
+.tt-slot-name { font-size: 10px; font-weight: 600; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-slot-w { font-size: 9px; color: var(--secondary-text-color); }
+
 .tt-filters {
   display: flex; gap: 5px; padding: 8px 16px; flex-wrap: wrap;
   border-bottom: 1px solid var(--divider-color);
@@ -548,6 +618,8 @@ class TigerTagCard extends HTMLElement {
     this._selected    = null;
     this._search      = "";
     this._filter      = "Toutes";
+    this._colorFilter = null;   // { mode: "hue", h } | { mode: "mono", l }
+    this._rackDepths  = {};     // { rack_id: depthIndex }
     this._editWeight  = null;
     this._initialized = false;
     this._refreshing  = false;
@@ -870,28 +942,84 @@ class TigerTagCard extends HTMLElement {
       tb.appendChild(qrBtn);
     }
 
-    // Toggle Grille / Tableau
+    // Toggle Grille / Tableau / Racks
     const viewToggle = document.createElement("div");
     viewToggle.className = "tt-view-toggle";
+
+    const setMode = (mode) => {
+      this._viewMode = mode;
+      btnGrid.classList.toggle("active", mode === "grid");
+      btnTable.classList.toggle("active", mode === "table");
+      btnRacks.classList.toggle("active", mode === "racks");
+      this._renderGrid();
+    };
 
     const btnGrid = document.createElement("button");
     btnGrid.className = "tt-view-btn" + (this._viewMode==='grid'?" active":"");
     btnGrid.title = "Vue grille";
     btnGrid.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg><span>Grille</span>`;
-    btnGrid.addEventListener("click", () => { this._viewMode="grid"; btnGrid.classList.add("active"); btnTable.classList.remove("active"); this._renderGrid(); });
+    btnGrid.addEventListener("click", () => setMode("grid"));
 
     const btnTable = document.createElement("button");
     btnTable.className = "tt-view-btn" + (this._viewMode==='table'?" active":"");
     btnTable.title = "Vue tableau";
     btnTable.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="12" height="3" rx="1"/><rect x="1" y="6" width="12" height="3" rx="1"/><rect x="1" y="11" width="12" height="3" rx="1"/></svg><span>Tableau</span>`;
-    btnTable.addEventListener("click", () => { this._viewMode="table"; btnTable.classList.add("active"); btnGrid.classList.remove("active"); this._renderGrid(); });
+    btnTable.addEventListener("click", () => setMode("table"));
+
+    const btnRacks = document.createElement("button");
+    btnRacks.className = "tt-view-btn" + (this._viewMode==='racks'?" active":"");
+    btnRacks.title = "Vue Racks";
+    btnRacks.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="12" height="12" rx="1.5"/><line x1="1" y1="5" x2="13" y2="5"/><line x1="1" y1="9" x2="13" y2="9"/><line x1="5" y1="1" x2="5" y2="13"/><line x1="9" y1="1" x2="9" y2="13"/></svg><span>Racks</span>`;
+    btnRacks.addEventListener("click", () => setMode("racks"));
 
     this._btnGrid  = btnGrid;
     this._btnTable = btnTable;
+    this._btnRacks = btnRacks;
     viewToggle.appendChild(btnGrid);
     viewToggle.appendChild(btnTable);
+    viewToggle.appendChild(btnRacks);
     tb.appendChild(viewToggle);
     root.appendChild(tb);
+
+    // Barre spectre couleur (arc-en-ciel + monochrome, façon Tiger Studio Manager)
+    const colorWrap = document.createElement("div");
+    colorWrap.className = "tt-color-bar-wrap";
+    const hueBar = document.createElement("div");
+    hueBar.className = "tt-color-bar";
+    hueBar.title = "Filtrer par teinte";
+    hueBar.addEventListener("click", e => {
+      const r = hueBar.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const h = Math.round(pct * 360);
+      this._colorFilter = { mode: "hue", h, pct: pct * 100 };
+      this._updateColorMarkers();
+      this._renderGrid();
+    });
+    const monoBar = document.createElement("div");
+    monoBar.className = "tt-mono-bar";
+    monoBar.title = "Filtrer blanc / gris / noir";
+    monoBar.addEventListener("click", e => {
+      const r = monoBar.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      const l = Math.round((1 - pct) * 100);
+      this._colorFilter = { mode: "mono", l, pct: pct * 100 };
+      this._updateColorMarkers();
+      this._renderGrid();
+    });
+    const clearColor = document.createElement("button");
+    clearColor.className = "tt-color-clear";
+    clearColor.textContent = "✕ Couleur";
+    clearColor.style.display = "none";
+    clearColor.addEventListener("click", () => {
+      this._colorFilter = null;
+      this._updateColorMarkers();
+      this._renderGrid();
+    });
+    this._domHueBar = hueBar;
+    this._domMonoBar = monoBar;
+    this._domColorClear = clearColor;
+    colorWrap.append(hueBar, monoBar, clearColor);
+    root.appendChild(colorWrap);
 
     // Filtres
     this._domFilters = document.createElement("div");
@@ -912,6 +1040,13 @@ class TigerTagCard extends HTMLElement {
     tw.style.display = "none";
     this._domTable = tw;
     root.appendChild(tw);
+
+    // Racks
+    const rw = document.createElement("div");
+    rw.className = "tt-racks-wrap";
+    rw.style.display = "none";
+    this._domRacks = rw;
+    root.appendChild(rw);
 
     // Overlay
     this._domOverlay = document.createElement("div");
@@ -935,10 +1070,77 @@ class TigerTagCard extends HTMLElement {
     this._buildFilters();
   }
 
+  _updateColorMarkers() {
+    if (!this._domHueBar || !this._domMonoBar) return;
+    this._domHueBar.innerHTML = "";
+    this._domMonoBar.innerHTML = "";
+    const cf = this._colorFilter;
+    this._domColorClear.style.display = cf ? "" : "none";
+    if (!cf) return;
+    const m = document.createElement("span");
+    m.className = "tt-color-marker";
+    m.style.left = cf.pct + "%";
+    if (cf.mode === "hue") {
+      m.style.background = `hsl(${cf.h}, 90%, 50%)`;
+      this._domHueBar.appendChild(m);
+    } else {
+      m.style.background = `hsl(0, 0%, ${cf.l}%)`;
+      this._domMonoBar.appendChild(m);
+    }
+  }
+
+  _favoriteProducts() {
+    const list = this._hass?.states["sensor.tigertag_favoris"]?.attributes?.products || [];
+    return new Set(list.map(x => String(x || "").toLowerCase()));
+  }
+
+  _isFavorite(s, favSet) {
+    if (!favSet || !favSet.size) return false;
+    const full = [s.brand, s.material, s.name].filter(Boolean).join(" ").toLowerCase();
+    return favSet.has(full);
+  }
+
+  _hexToHsl(hex) {
+    const clean = String(hex || "").trim().replace(/^#/, "").slice(0, 6);
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    const l = (max + min) / 2;
+    let h = 0, s = 0;
+    if (d !== 0) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (max === r) h = ((g - b) / d) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h = Math.round(h * 60);
+      if (h < 0) h += 360;
+    }
+    return { h, s: Math.round(s * 100), l: Math.round(l * 100) };
+  }
+
+  _matchesColor(s) {
+    const cf = this._colorFilter;
+    if (!cf) return true;
+    const candidates = [s.color_hex, s.color_hex2, s.color_hex3, ...(s.color_list || [])].filter(Boolean);
+    return candidates.some(hex => {
+      const hsl = this._hexToHsl(hex);
+      if (!hsl) return false;
+      if (cf.mode === "mono") {
+        return hsl.s <= 22 && Math.abs(hsl.l - cf.l) <= 24;
+      }
+      if (hsl.s < 18 || hsl.l < 8 || hsl.l > 94) return false;
+      const diff = Math.abs(hsl.h - cf.h);
+      return Math.min(diff, 360 - diff) <= 28;
+    });
+  }
+
   _buildFilters() {
     const racks   = this._getRacks();
     const rackNames = Object.values(racks).sort((a,b) => a.order - b.order).map(r => r.name);
-    const filters = ["Toutes","Dans un AMS","Non placées","Stock faible",...rackNames];
+    const hasFavs = this._favoriteProducts().size > 0;
+    const filters = ["Toutes", ...(hasFavs ? ["★ Favoris"] : []), "Dans un AMS", "Non placées", "Stock faible", ...rackNames];
     this._domFilters.innerHTML = "";
     filters.forEach(f => {
       const b = document.createElement("button");
@@ -1226,6 +1428,8 @@ class TigerTagCard extends HTMLElement {
       link_youtube: a.link_youtube || null,
       is_refill:    !!a.is_refill,
       is_recycled:  !!a.is_recycled,
+      td:           a.td ?? null,
+      rack_slot:    a.rack_slot || null,
       sku:          a.sku || null,
       barcode:      a.barcode || null,
       diameter:     a.diameter || null,
@@ -1253,15 +1457,17 @@ class TigerTagCard extends HTMLElement {
     const q   = this._search.toLowerCase();
     const f   = this._filter;
     const thr = this._lowThreshold();
+    const favSet = this._favoriteProducts();
     const filtered = all.filter(s => {
       const mq = !q || s.name.toLowerCase().includes(q) || s.brand.toLowerCase().includes(q)
                || s.material.toLowerCase().includes(q)  || s.uid.toLowerCase().includes(q);
       const mf = f === "Toutes"
+        || (f === "★ Favoris"    && this._isFavorite(s, favSet))
         || (f === "Dans un AMS"  && s.ams_entity)
         || (f === "Non placées"  && !s.ams_entity && !s.rack_id)
         || (f === "Stock faible" && s.weight < thr && s.weight >= 0)
         || s.rack_name === f;
-      return mq && mf;
+      return mq && mf && this._matchesColor(s);
     });
 
     // Tri spécifique par filtre :
@@ -1305,12 +1511,22 @@ class TigerTagCard extends HTMLElement {
     if (this._viewMode === 'table') {
       this._domGrid.parentElement.style.display = "none";
       this._domTable.style.display = "";
+      this._domRacks.style.display = "none";
       this._renderTable(spools, thr);
+      return;
+    }
+
+    if (this._viewMode === 'racks') {
+      this._domGrid.parentElement.style.display = "none";
+      this._domTable.style.display = "none";
+      this._domRacks.style.display = "";
+      this._renderRacksView(spools);
       return;
     }
 
     this._domGrid.parentElement.style.display = "";
     this._domTable.style.display = "none";
+    this._domRacks.style.display = "none";
 
     if (!spools.length) {
       this._domGrid.innerHTML = `<div class="tt-empty">Aucune bobine trouvée</div>`;
@@ -1358,6 +1574,106 @@ class TigerTagCard extends HTMLElement {
           this._domGrid.replaceChild(newEl, el);
         }
       }
+    });
+  }
+
+  /* ── Vue Racks visuelle ──────────────────────────────────────────────── */
+  _renderRacksView(filteredSpools) {
+    const racks = Object.values(this._getRacks()).sort((a, b) => (a.order || 0) - (b.order || 0));
+    this._domRacks.innerHTML = "";
+    if (!racks.length) {
+      this._domRacks.innerHTML = `<div class="tt-empty">Aucun rack configuré dans Tiger Studio</div>`;
+      return;
+    }
+    const visibleUids = new Set(filteredSpools.map(s => s.uid));
+    const allSpools = this._deduplicated(this._allSpools());
+
+    racks.forEach(rack => {
+      const depthCount = Math.max(1, rack.depth_count || 1);
+      const curDepth = Math.min(this._rackDepths[rack.id] || 0, depthCount - 1);
+      const levels = rack.level_count || 0;
+      const positions = rack.position_count || 0;
+      const locked = rack.locked_slots || [];
+      const isLocked = (l, p, d) => locked.some(k =>
+        (k.length === 2 && k[0] === l && k[1] === p) || (k.length === 3 && k[0] === l && k[1] === p && k[2] === d)
+      );
+
+      const rackSpools = allSpools.filter(s => s.rack_id === rack.id);
+      const bySlot = new Map();
+      rackSpools.forEach(s => {
+        const key = `${s.rack_level}:${s.rack_position}:${s.rack_depth || 0}`;
+        bySlot.set(key, s);
+      });
+
+      const card = document.createElement("div");
+      card.className = "tt-rack-card";
+
+      const head = document.createElement("div");
+      head.className = "tt-rack-head";
+      const totalSlots = levels * positions * depthCount;
+      head.innerHTML = `<div><div class="tt-rack-title">${this._esc(rack.name)}</div>
+        <div class="tt-rack-sub">${rackSpools.length} / ${totalSlots} bobines${rack.subtitle ? " · " + this._esc(rack.subtitle) : ""}</div></div>`;
+
+      if (depthCount > 1) {
+        const depths = document.createElement("div");
+        depths.className = "tt-rack-depths";
+        for (let d = 0; d < depthCount; d++) {
+          const b = document.createElement("button");
+          b.className = "tt-rack-depth-btn" + (d === curDepth ? " active" : "");
+          b.textContent = d === 0 ? "Devant" : `Rang ${d + 1}`;
+          b.addEventListener("click", () => {
+            this._rackDepths[rack.id] = d;
+            this._renderRacksView(filteredSpools);
+          });
+          depths.appendChild(b);
+        }
+        head.appendChild(depths);
+      }
+      card.appendChild(head);
+
+      const grid = document.createElement("div");
+      grid.className = "tt-rack-grid";
+      for (let l = 0; l < levels; l++) {
+        const row = document.createElement("div");
+        row.className = "tt-rack-row";
+        const lvl = document.createElement("div");
+        lvl.className = "tt-rack-lvl";
+        lvl.textContent = this._levelName(rack, l);
+        row.appendChild(lvl);
+
+        const slots = document.createElement("div");
+        slots.className = "tt-rack-slots";
+        slots.style.gridTemplateColumns = `repeat(${Math.max(1, positions)}, minmax(78px, 1fr))`;
+
+        for (let p = 0; p < positions; p++) {
+          const cell = document.createElement("div");
+          const code = `${this._levelName(rack, l)}${this._positionName(rack, p)}`;
+          const occupant = bySlot.get(`${l}:${p}:${curDepth}`);
+          if (isLocked(l, p, curDepth)) {
+            cell.className = "tt-slot locked";
+            cell.title = `${code} verrouillé`;
+            cell.textContent = "🔒";
+          } else if (occupant) {
+            cell.className = "tt-slot occupied";
+            if (!visibleUids.has(occupant.uid)) cell.style.opacity = "0.35";
+            cell.innerHTML = `<div class="tt-slot-code">${this._esc(code)}</div>
+              <div class="tt-slot-spool">
+                <span class="tt-slot-dot" style="background:${this._colorBackground(occupant)}"></span>
+                <span class="tt-slot-name">${this._esc(occupant.name)}</span>
+              </div>
+              <div class="tt-slot-w">${Math.round(occupant.weight)} g · ${this._esc(occupant.material || "")}</div>`;
+            cell.addEventListener("click", () => this._openPanel(occupant));
+          } else {
+            cell.className = "tt-slot";
+            cell.innerHTML = `<div class="tt-slot-code">${this._esc(code)}</div><div class="tt-slot-w">Libre</div>`;
+          }
+          slots.appendChild(cell);
+        }
+        row.appendChild(slots);
+        grid.appendChild(row);
+      }
+      card.appendChild(grid);
+      this._domRacks.appendChild(card);
     });
   }
 
@@ -1643,6 +1959,15 @@ class TigerTagCard extends HTMLElement {
     } else {
       imgWrap.appendChild(this._colorDiv(s, "tt-spool-color"));
     }
+    // Badges en haut à gauche sur l'image (Refill / Recyclé, style Studio)
+    if (s.is_refill || s.is_recycled) {
+      const tl = document.createElement("div");
+      tl.className = "tt-top-left-badges";
+      tl.innerHTML = (s.is_refill ? `<span class="tt-tag tt-tag-refill-pill">Refill</span>` : "")
+                   + (s.is_recycled ? `<span class="tt-tag tt-tag-eco-pill" title="Filament recyclé">♻</span>` : "");
+      imgWrap.appendChild(tl);
+    }
+
     // Badge twin avec logo chaîne
     if (s.has_twin) {
       const dot = document.createElement("div");
@@ -1663,27 +1988,35 @@ class TigerTagCard extends HTMLElement {
         .replace(/\s+/g, " ").trim();
     }
 
-    // Badges en overlay sur l'image — ordre : emplacement → TigerTag/TigerTag+
+    // Badges en overlay bas-gauche sur l'image : TD + emplacement (rack + slot)
+    const tdBadge = s.td != null && s.td !== "" ? `<span class="tt-tag tt-tag-td">TD ${this._esc(s.td)}</span>` : "";
+    const rackTxt = s.rack_name ? (s.rack_slot ? `${s.rack_name} · ${s.rack_slot}` : s.rack_name) : "";
     const locBadge = amsLabel
       ? `<span class="tt-tag tt-tag-ams" title="${this._esc(s.ams_entity || '')}">${this._esc(amsLabel)}</span>`
-      : s.rack_name
-        ? `<span class="tt-tag tt-tag-room">${this._esc(s.rack_name)}</span>`
+      : rackTxt
+        ? `<span class="tt-tag tt-tag-room">${this._esc(rackTxt)}</span>`
         : "";
-    const typeBadge = `<span class="tt-tag ${s.is_plus ? "tt-tag-plus" : "tt-tag-base"}">${s.is_plus ? "TigerTag+" : "TigerTag"}</span>`;
-    const allBadges = (locBadge ? locBadge + typeBadge : typeBadge);
+    const allBadges = tdBadge + locBadge;
 
-    const badgeOverlay = document.createElement("div");
-    badgeOverlay.className = "tt-panel-badges";
-    badgeOverlay.style.cssText = "position:absolute;bottom:8px;left:8px;top:auto;display:flex;gap:4px;flex-wrap:wrap";
-    badgeOverlay.innerHTML = allBadges;
-    imgWrap.appendChild(badgeOverlay);
+    if (allBadges) {
+      const badgeOverlay = document.createElement("div");
+      badgeOverlay.className = "tt-panel-badges";
+      badgeOverlay.style.cssText = "position:absolute;bottom:8px;left:8px;top:auto;display:flex;gap:4px;flex-wrap:wrap";
+      badgeOverlay.innerHTML = allBadges;
+      imgWrap.appendChild(badgeOverlay);
+    }
 
+    const isFav = this._isFavorite(s, this._favoriteProducts());
+    const tierBadge = `<span class="tt-tag ${s.is_plus ? "tt-tag-plus-gold" : "tt-tag-base"}">${s.is_plus ? "TigerTag+" : "TigerTag"}</span>`;
     const body = document.createElement("div");
     body.className = "tt-spool-body";
     body.innerHTML = `
       <div class="tt-spool-name">${this._esc(s.name)}</div>
       <div class="tt-spool-sub">${this._esc(s.material)}${s.brand ? " · " + this._esc(s.brand) : ""}</div>
-      <div class="tt-spool-foot"><span class="tt-spool-weight">${Math.round(s.weight)} g</span></div>
+      <div class="tt-spool-foot">
+        <span class="tt-spool-weight">${Math.round(s.weight)} g</span>
+        <span style="display:inline-flex;align-items:center;gap:4px">${isFav ? `<span class="tt-fav-star" title="Favori">★</span>` : ""}${tierBadge}</span>
+      </div>
       <div class="tt-bar"><div class="tt-bar-fill" style="width:${pct}%;background:${bc}"></div></div>`;
     card.appendChild(body);
     card.addEventListener("click", () => this._openPanel(s));
