@@ -121,18 +121,34 @@ const CSS = `
 .tt-rk-bar { height: 4px; border-radius: 99px; background: var(--divider-color); margin-top: 4px; overflow: hidden; }
 .tt-rk-bar > i { display: block; height: 100%; background: linear-gradient(90deg,#f59e0b,var(--tt-green)); }
 .tt-rk-reset {
-  margin-left: auto; font-size: 11px; padding: 6px 11px; border-radius: 10px;
+  font-size: 11px; padding: 6px 11px; border-radius: 10px;
   border: 1px solid var(--divider-color); background: var(--secondary-background-color);
   color: var(--secondary-text-color); cursor: pointer;
 }
 .tt-rk-reset:hover { border-color: var(--tt-green); color: var(--tt-green); }
+.tt-rk-lock {
+  margin-left: auto; font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 10px;
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--primary-text-color); cursor: pointer; transition: all .15s;
+}
+.tt-rk-lock.unlocked { background: rgba(16,185,129,.16); border-color: var(--tt-green); color: var(--tt-green); }
 
 .tt-rack-canvas {
   position: relative; width: 100%; min-height: 360px; overflow: auto;
-  border-radius: 14px; border: 1px dashed var(--divider-color);
-  background: radial-gradient(circle at 1px 1px, color-mix(in srgb,var(--divider-color) 65%,transparent) 1px, transparent 0);
+  border-radius: 14px; border: 1px solid var(--divider-color);
+  background: var(--secondary-background-color);
+}
+.tt-rack-canvas.unlocked {
+  border-style: dashed; border-color: var(--tt-green);
+  background: radial-gradient(circle at 1px 1px, color-mix(in srgb,var(--divider-color) 75%,transparent) 1px, transparent 0);
   background-size: 24px 24px;
 }
+.tt-rack-canvas:not(.unlocked) .tt-drag-handle { display: none; }
+.tt-depth-shelf {
+  display: flex; align-items: flex-end; gap: 6px; padding-bottom: 10px; margin-bottom: 10px;
+  border-bottom: 1px solid var(--divider-color);
+}
+.tt-depth-shelf:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 2px; }
 .tt-rack-box {
   position: absolute; background: var(--card-background-color);
   border: 1px solid var(--divider-color); border-radius: 14px;
@@ -725,8 +741,9 @@ class TigerTagCard extends HTMLElement {
     this._selected    = null;
     this._search      = "";
     this._filter      = "Toutes";
-    this._colorFilter = null;   // { mode: "hue", h } | { mode: "mono", l }
+    this._colorFilter = null;   // { mode: "hue", a, b } | { mode: "mono", a, b }
     this._rackDepths  = {};     // { rack_id: depthIndex }
+    this._rackLayoutLocked = true; // disposition verrouillée par défaut
     this._editWeight  = null;
     this._initialized = false;
     this._refreshing  = false;
@@ -1807,6 +1824,7 @@ class TigerTagCard extends HTMLElement {
     if (!handle) return;
     let startX = 0, startY = 0, origX = 0, origY = 0, dragging = false;
     handle.addEventListener("pointerdown", e => {
+      if (this._rackLayoutLocked) return;
       e.preventDefault(); e.stopPropagation();
       dragging = true;
       startX = e.clientX; startY = e.clientY;
@@ -1862,19 +1880,30 @@ class TigerTagCard extends HTMLElement {
       <div class="tt-rk-kpi"><strong>${inAms.length}</strong><span>Dans AMS</span></div>
       <div class="tt-rk-kpi"><strong>${unplaced.length}</strong><span>Non rangées</span></div>
     `;
-    const resetBtn = document.createElement("button");
-    resetBtn.className = "tt-rk-reset";
-    resetBtn.textContent = "↺ Réinitialiser la disposition";
-    resetBtn.addEventListener("click", () => {
-      this._saveRackLayout({});
+    const lockBtn = document.createElement("button");
+    lockBtn.className = "tt-rk-lock" + (this._rackLayoutLocked ? "" : " unlocked");
+    lockBtn.textContent = this._rackLayoutLocked ? "🔒 Déplacer les racks" : "🔓 Verrouiller la disposition";
+    lockBtn.addEventListener("click", () => {
+      this._rackLayoutLocked = !this._rackLayoutLocked;
       this._renderRacksView(filteredSpools);
     });
-    kpis.appendChild(resetBtn);
+    kpis.appendChild(lockBtn);
+
+    if (!this._rackLayoutLocked) {
+      const resetBtn = document.createElement("button");
+      resetBtn.className = "tt-rk-reset";
+      resetBtn.textContent = "↺ Réinitialiser";
+      resetBtn.addEventListener("click", () => {
+        this._saveRackLayout({});
+        this._renderRacksView(filteredSpools);
+      });
+      kpis.appendChild(resetBtn);
+    }
     this._domRacks.appendChild(kpis);
 
     // 2. Canvas libre pour les Racks et les Imprimantes Bambu Lab
     const canvas = document.createElement("div");
-    canvas.className = "tt-rack-canvas";
+    canvas.className = "tt-rack-canvas" + (this._rackLayoutLocked ? "" : " unlocked");
     const layout = this._loadRackLayout();
     let autoX = 16, autoY = 16, rowMaxH = 0;
     const canvasW = Math.max(960, this._domRacks.clientWidth || 1100);
@@ -1956,25 +1985,36 @@ class TigerTagCard extends HTMLElement {
         return el;
       };
 
-      if (depthCount > 1 && levels === 1) {
-        // 3D Escalier : tous les rangs visibles en perspective
-        const stack = document.createElement("div");
-        stack.className = "tt-depth-stack";
+      if (depthCount > 1) {
+        // 3D Escalier pour CHAQUE étage (A, B, C…), séparé par un trait comme dans Studio
         const stepY = 20, stepX = 16;
-        stack.style.paddingTop = ((depthCount - 1) * stepY) + "px";
-        stack.style.paddingLeft = ((depthCount - 1) * stepX) + "px";
-        for (let d = depthCount - 1; d >= 0; d--) {
-          const layer = document.createElement("div");
-          layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back");
-          layer.style.zIndex = String(depthCount - d);
-          if (d > 0) {
-            layer.style.top = ((depthCount - 1 - d) * stepY) + "px";
-            layer.style.left = (d * stepX) + "px";
+        for (let l = 0; l < levels; l++) {
+          const shelf = document.createElement("div");
+          shelf.className = "tt-depth-shelf";
+          if (levels > 1) {
+            const lbl = document.createElement("span");
+            lbl.className = "tt-rack-lvl";
+            lbl.textContent = this._levelName(rack, l);
+            shelf.appendChild(lbl);
           }
-          for (let p = 0; p < positions; p++) layer.appendChild(makeSlot(0, p, d));
-          stack.appendChild(layer);
+          const stack = document.createElement("div");
+          stack.className = "tt-depth-stack";
+          stack.style.paddingTop = ((depthCount - 1) * stepY) + "px";
+          stack.style.paddingLeft = ((depthCount - 1) * stepX) + "px";
+          for (let d = depthCount - 1; d >= 0; d--) {
+            const layer = document.createElement("div");
+            layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back");
+            layer.style.zIndex = String(depthCount - d);
+            if (d > 0) {
+              layer.style.top = ((depthCount - 1 - d) * stepY) + "px";
+              layer.style.left = (d * stepX) + "px";
+            }
+            for (let p = 0; p < positions; p++) layer.appendChild(makeSlot(l, p, d));
+            stack.appendChild(layer);
+          }
+          shelf.appendChild(stack);
+          box.appendChild(shelf);
         }
-        box.appendChild(stack);
       } else {
         const nums = document.createElement("div");
         nums.className = "tt-col-nums";
@@ -1991,8 +2031,9 @@ class TigerTagCard extends HTMLElement {
         }
       }
 
-      const estW = positions * 39 + (depthCount > 1 ? depthCount * 18 : 54);
-      const estH = levels * 68 + (depthCount > 1 ? depthCount * 22 : 0) + 56;
+      const estW = positions * 39 + (depthCount > 1 ? depthCount * 18 + (levels > 1 ? 26 : 0) : 54);
+      const shelfH = 66 + (depthCount > 1 ? (depthCount - 1) * 20 + 22 : 6);
+      const estH = levels * shelfH + 56;
       maxBottom = Math.max(maxBottom, placeBox(box, "rack_" + rack.id, estW, estH));
     });
 
