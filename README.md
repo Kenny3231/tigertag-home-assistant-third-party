@@ -26,6 +26,8 @@ Elle inclut :
 - 🖼️ **Images produit** — photo officielle pour les TigerTag+, SVG coloré dynamique pour les TigerTag classiques
 - 🗄️ **Racks de stockage** — assignez chaque bobine à un rack, un niveau (A, B, C…) et une position (1, 2, 3…)
 - 🏭 **Intégration Bambu Lab** — envoi de la configuration filament vers l'AMS de votre imprimante
+- 🧱 **Vue Racks** — racks et AMS visuels, glisser-déposer, emplacements bloquables, sondes température / humidité avec alertes
+- 🏆 **Partie sociale (option)** — quêtes, TigerSquad, trophées, amis
 - 📊 **Sensor statistiques** — nombre de bobines, poids total, stock faible, bobines dans l'AMS, grille des racks
 - 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
 - 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
@@ -88,6 +90,7 @@ Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.1.0.
 |--------|--------|-------------|
 | Intervalle de rafraîchissement | 5 min | Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
 | Seuil de stock faible | 250 g | Utilisé par le capteur statistiques, les cartes et l'app mobile |
+| Activer la partie sociale et gamification | désactivée | Quêtes, TigerSquad, XP, puces, soutien, trophées, amis, notifications (appareil « TigerTag Social ») |
 
 ### 3. Ajouter les ressources Lovelace (mode YAML uniquement)
 
@@ -99,6 +102,14 @@ lovelace:
     - url: /local/tigertag-card.js
       type: module
     - url: /local/tigertag-nfc-card.js
+      type: module
+    - url: /local/tigertag-quests-card.js
+      type: module
+    - url: /local/tigertag-trophies-card.js
+      type: module
+    - url: /local/tigertag-social-card.js
+      type: module
+    - url: /local/tigertag-squad-card.js
       type: module
 
 # Optionnel : panneau latéral d'appairage des téléphones (réservé aux admins)
@@ -113,7 +124,16 @@ panel_custom:
 
 En **mode UI**, la ressource est enregistrée automatiquement.
 
-### 4. Ajouter la carte au dashboard
+### 4. Ajouter les cartes au dashboard
+
+| Carte | Contenu |
+|-------|---------|
+| `custom:tigertag-card` | Inventaire : grille, tableau, racks et AMS |
+| `custom:tigertag-nfc-card` | Bobine scannée par NFC |
+| `custom:tigertag-quests-card` | Quêtes du jour (option sociale) |
+| `custom:tigertag-trophies-card` | Album des trophées (option sociale) |
+| `custom:tigertag-social-card` | Profil, amis, demandes, notifications (option sociale) |
+| `custom:tigertag-squad-card` | Badge TigerSquad (option sociale) |
 
 ```yaml
 type: custom:tigertag-card
@@ -177,6 +197,11 @@ Pour chaque bobine TigerTag :
 | Entité | Description |
 |--------|-------------|
 | `sensor.tigertag_statistiques` | Statistiques globales + données des racks |
+| `sensor.tigertag_a_racheter`, `_valeur_stock` | Réapprovisionnement et valeur du stock |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listes, panier, favoris, TigerScale |
+| `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Option sociale |
+
+Événements pour vos automatisations (option sociale) : `tigertag_new_trophy`, `tigertag_friend_request`.
 
 ### Attributs du sensor bobine
 
@@ -271,6 +296,15 @@ data:
   uid: "1D01FDF60D1080"
   tare: 180
 ```
+
+### `tigertag.set_spool_container`
+Change le support (Masterspool) d'une bobine ; la tare suit. Champs : `uid`, `container_id` (liste dans l'attribut `containers` de `sensor.tigertag_statistiques`).
+
+### `tigertag.toggle_rack_slot_lock`
+Bloque ou débloque un emplacement. Champs : `rack_id`, `level` (0 = A), `position` (0 = 1), `depth` (facultatif, 0 = devant).
+
+### `tigertag.fetch_bambu_profiles`
+Récupère les profils filament proposés par l'imprimante Bambu Lab pour une bobine. Champs : `device_id`, `uid`.
 
 ### `tigertag.refresh`
 Force un rafraîchissement immédiat de l'inventaire.
