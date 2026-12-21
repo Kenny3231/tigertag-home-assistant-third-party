@@ -270,7 +270,7 @@ const CSS = `
   transition: border-color .15s;
 }
 .tt-ams-unit .tt-ams-grp-lbl { margin-top: 0; margin-bottom: 6px; }
-.tt-ams-unit .tt-ams-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+.tt-ams-unit .tt-ams-grid { display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-evenly; }
 .tt-ams-unit .tt-ams-slot { flex: none; }
 
 /* Modale configuration sondes */
