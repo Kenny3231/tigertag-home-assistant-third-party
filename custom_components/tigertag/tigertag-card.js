@@ -301,6 +301,15 @@ const CSS = `
 .tt-unplaced-chip:hover { border-color: var(--tt-green); }
 .tt-unplaced-chip.dimmed { opacity: .22; filter: grayscale(.6); }
 .tt-unplaced-chip.highlighted { border-color: var(--tt-green); box-shadow: 0 0 0 2px rgba(16,185,129,.45); transform: translateY(-1px); }
+.tt-unplaced-photo {
+  width: 38px; height: 58px; border-radius: 8px; padding: 2px; box-sizing: border-box;
+  border: 2px solid var(--divider-color); background: #1c2333; cursor: grab;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 2px;
+  transition: transform .13s, opacity .15s, box-shadow .15s, border-color .15s;
+}
+.tt-unplaced-photo:hover { transform: translateY(-2px) scale(1.05); border-color: #fff !important; }
+.tt-unplaced-photo.dimmed { opacity: .22; filter: grayscale(.6); }
+.tt-unplaced-photo.highlighted { box-shadow: 0 0 0 2px var(--tt-green), 0 0 12px rgba(16,185,129,.55); transform: translateY(-2px); }
 .tt-unplaced-sw { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--divider-color); flex: none; }
 
 /* Tooltip flottant Racks */
@@ -2393,12 +2402,24 @@ class TigerTagCard extends HTMLElement {
     const unp = document.createElement("div");
     unp.className = "tt-unplaced" + (this._filter === "Non placées" ? " focus-unplaced" : "");
     unp.innerHTML = `<span class="tt-unplaced-lbl">📦 Non rangées (déposer ici pour sortir d'un rack) :</span>`;
+    const isPhotoView = this._rackViewStyle === "photo";
     unplaced.forEach(s => {
       const ch = document.createElement("div");
-      ch.className = "tt-unplaced-chip";
+      if (isPhotoView) {
+        const pct = Math.max(8, this._pct(s.weight, s.capacity));
+        const bc  = this._barColor(s.weight, s.capacity);
+        ch.className = "tt-unplaced-photo";
+        ch.style.borderColor = s.color_hex || "rgba(255,255,255,.3)";
+        ch.innerHTML = (s.img_url
+          ? `<img class="tt-rslot-photo" src="${this._esc(s.img_url)}" alt="" loading="lazy">`
+          : `<div class="tt-rslot-solid" style="background:${this._colorBackground(s)}"></div>`)
+          + `<div class="tt-rslot-mini-bar"><i style="width:${pct}%;background:${bc}"></i></div>`;
+      } else {
+        ch.className = "tt-unplaced-chip";
+        ch.innerHTML = `<span class="tt-unplaced-sw" style="background:${this._colorBackground(s)}"></span><span>${this._esc(s.name)} (${Math.round(s.weight)} g)</span>`;
+      }
       if (filtering) ch.classList.add(visibleUids.has(s.uid) ? "highlighted" : "dimmed");
       ch.draggable = true;
-      ch.innerHTML = `<span class="tt-unplaced-sw" style="background:${this._colorBackground(s)}"></span><span>${this._esc(s.name)} (${Math.round(s.weight)} g)</span>`;
       this._bindRackTip(ch, s);
       ch.addEventListener("click", () => this._openPanel(s));
       ch.addEventListener("dragstart", e => {
