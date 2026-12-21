@@ -2582,17 +2582,67 @@ class TigerTagCard extends HTMLElement {
     }
   }
 
-  async _dropSpoolToAms(uid, trayEntityId) {
-    try {
-      await this._hass.callService("tigertag", "set_bambu_ams_filament", {
-        uid, tray_entity_id: trayEntityId,
-      });
-      this._toast("Bobine assignée à l'AMS", "ok");
-      this._dataHash = null;
-      this._renderGrid();
-    } catch (err) {
-      this._fail("Assignation AMS impossible", err);
-    }
+  async _dropSpoolToAms(uid, trayEntityId, slotText = "") {
+    const spool = this._getSpools().find(x => x.uid === uid);
+    if (!spool) return;
+    const pName = this._printerName(trayEntityId);
+    this._amsState = { tray: trayEntityId, profile: null };
+
+    const modal = document.createElement("div");
+    modal.className = "tt-env-modal";
+    modal.style.maxWidth = "420px";
+    const thumb = spool.img_url
+      ? `<img src="${this._esc(spool.img_url)}" alt="" style="width:46px;height:46px;border-radius:9px;object-fit:cover;background:#fff;border:2px solid ${this._esc(spool.color_hex || "var(--divider-color)")}">`
+      : `<span style="width:46px;height:46px;border-radius:9px;display:inline-block;background:${this._colorBackground(spool)};border:2px solid var(--divider-color)"></span>`;
+    modal.innerHTML = `
+      <div class="tt-env-mhead">
+        <h3>🖨️ ${this._esc(pName)}${slotText ? " · " + this._esc(slotText) : ""}</h3>
+        <button type="button" class="tt-panel-close" id="ams-drop-close">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--secondary-background-color);border:1px solid var(--divider-color)">
+        ${thumb}
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${this._esc(spool.name)}</div>
+          <div style="font-size:11.5px;color:var(--secondary-text-color)">${this._esc([spool.material, spool.brand].filter(Boolean).join(" · "))} · <strong>${Math.round(spool.weight || 0)} g</strong></div>
+        </div>
+      </div>
+      <div class="tt-env-sec">
+        <div class="tt-env-sec-title">Profil filament Bambu</div>
+        <div id="tt-profile-list" style="font-size:12px;color:var(--secondary-text-color)">Chargement des profils…</div>
+      </div>
+      <div class="tt-env-mfoot">
+        <button type="button" class="tt-rk-reset" id="ams-drop-cancel">Annuler</button>
+        <button type="button" class="tt-btn-save" id="ams-drop-save">Assigner</button>
+      </div>`;
+
+    const close = () => this._domEnvOverlay.classList.remove("open");
+    modal.querySelector("#ams-drop-close").onclick = close;
+    modal.querySelector("#ams-drop-cancel").onclick = close;
+    const saveBtn = modal.querySelector("#ams-drop-save");
+    saveBtn.onclick = async () => {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Envoi…";
+      try {
+        const payload = { uid, tray_entity_id: trayEntityId };
+        if (this._amsState?.profile?.tray_info_idx) {
+          payload.tray_info_idx = this._amsState.profile.tray_info_idx;
+          if (this._amsState.profile.name) payload.profile_name = this._amsState.profile.name;
+        }
+        await this._hass.callService("tigertag", "set_bambu_ams_filament", payload);
+        close();
+        this._toast("Bobine assignée à l'AMS", "ok");
+        this._dataHash = null;
+        this._renderGrid();
+      } catch (err) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Assigner";
+        this._fail("Assignation AMS impossible", err);
+      }
+    };
+
+    this._domEnvOverlay.replaceChildren(modal);
+    this._domEnvOverlay.classList.add("open");
+    this._loadProfilesForPrinter(pName, spool, modal);
   }
 
   async _dropSpoolUnplaced(uid) {
@@ -3080,7 +3130,7 @@ class TigerTagCard extends HTMLElement {
         el.addEventListener("drop", e => {
           e.preventDefault(); el.classList.remove("drag-over");
           const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
-          if (uid) this._dropSpoolToAms(uid, tray.entity_id);
+          if (uid) this._dropSpoolToAms(uid, tray.entity_id, amsLabel === "EXT" ? "EXT" : `${amsLabel} · ${label}`);
         });
         return el;
       };
