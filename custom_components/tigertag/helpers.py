@@ -304,6 +304,119 @@ def loaded_in(spool: dict, links: list[dict]) -> str | None:
     return None
 
 
+_NO_SLOT_LINK = {
+    "loadedSpoolId": None,
+    "loadedTagUid": None,
+    "loadedAt": None,
+    "loadedFromRack": None,
+}
+_AMS_UNIT_KINDS = frozenset({"ams", "amsHt", "ams3h", "ams3p"})
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
+def parse_ha_bambu_tray(tray_entity_id: str) -> tuple[str, str, int, int]:
+    """
+    Extrait `(printer_slug, kind, unit_index, slot_index)` d'une entité Bambu Lab HA.
+    Ex. `sensor.p2s_ams_1_emplacement_4` → `("p2s", "ams", 0, 3)`
+        `sensor.p2s_externalspool_bobine_externe` → `("p2s", "ext", 0, 0)`
+    """
+    obj = tray_entity_id.split(".", 1)[-1].lower()
+    m = re.match(r"^(.+?)_ams_(\d+).*?(?:emplacement|slot|tray)_(\d+)$", obj)
+    if m:
+        return _slug(m.group(1)), "ams", max(0, int(m.group(2)) - 1), max(0, int(m.group(3)) - 1)
+    m_ext = re.match(r"^(.+?)_(?:external(?:_?spool)?|bobine_externe)", obj)
+    if m_ext:
+        return _slug(m_ext.group(1)), "ext", 0, 0
+    return _slug(obj.split("_", 1)[0]), "ams", 0, 0
+
+
+def find_firestore_printer_slot(
+    printers: list[dict[str, Any]],
+    tray_entity_id: str,
+) -> tuple[dict[str, Any], str, int] | None:
+    """Associe une entité tray Bambu Lab HA au `(printer, unit_id, slot_index)` Firestore."""
+    bambu = [p for p in (printers or []) if p.get("brand") == "bambulab"]
+    if not bambu:
+        return None
+    p_slug, kind, unit_idx, slot_idx = parse_ha_bambu_tray(tray_entity_id)
+    printer = next((p for p in bambu if _slug(p.get("printerName") or "") == p_slug), None)
+    if printer is None and len(bambu) == 1:
+        printer = bambu[0]
+    if printer is None:
+        return None
+
+    for unit_id, unit in (printer.get("units") or {}).items():
+        if not isinstance(unit, dict) or unit.get("present") is False:
+            continue
+        u_kind = unit.get("kind")
+        if kind == "ext" and u_kind == "ext":
+            slots = unit.get("slots") or []
+            if slots:
+                return printer, unit_id, 0
+        elif kind == "ams" and u_kind in _AMS_UNIT_KINDS and int(unit.get("index") or 0) == unit_idx:
+            slots = unit.get("slots") or []
+            if 0 <= slot_idx < len(slots):
+                return printer, unit_id, slot_idx
+    return None
+
+
+def build_printer_slot_writes(
+    printers: list[dict[str, Any]],
+    spool_ids: set[str],
+    spool_uids: set[str],
+    target: tuple[dict[str, Any], str, int] | None = None,
+    link: dict[str, Any] | None = None,
+) -> tuple[list[tuple[str, str, str, list[dict[str, Any]]]], dict[tuple[str, str, str], list[dict[str, Any]]]]:
+    """
+    Construit les écritures `units.{unitId}.slots` pour :
+    - retirer la bobine (et son twin) de tout autre slot imprimante où elle serait encore ;
+    - assigner `link` au slot cible si `target` est fourni.
+    Regroupe toutes les modifications d'une même unité en une seule écriture.
+    """
+    pending: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+
+    def _copy_slots(p: dict[str, Any], unit_id: str) -> list[dict[str, Any]] | None:
+        key = (p["brand"], p["doc_id"], unit_id)
+        if key not in pending:
+            raw = ((p.get("units") or {}).get(unit_id) or {}).get("slots")
+            if not isinstance(raw, list):
+                return None
+            pending[key] = [dict(s) if isinstance(s, dict) else {} for s in raw]
+        return pending[key]
+
+    tgt_key = (target[0]["brand"], target[0]["doc_id"], target[1], target[2]) if target else None
+
+    for p in printers or []:
+        for unit_id, unit in (p.get("units") or {}).items():
+            if not isinstance(unit, dict) or unit.get("present") is False:
+                continue
+            for idx, slot in enumerate(unit.get("slots") or []):
+                if not isinstance(slot, dict):
+                    continue
+                sid = str(slot.get("loadedSpoolId") or "")
+                tuid = str(slot.get("loadedTagUid") or "").upper()
+                if not sid and not tuid:
+                    continue
+                if sid in spool_ids or tuid in spool_uids:
+                    if tgt_key == (p["brand"], p["doc_id"], unit_id, idx):
+                        continue
+                    slots_copy = _copy_slots(p, unit_id)
+                    if slots_copy is not None and idx < len(slots_copy):
+                        slots_copy[idx].update(_NO_SLOT_LINK)
+
+    if target and link is not None:
+        p, unit_id, slot_idx = target
+        slots_copy = _copy_slots(p, unit_id)
+        if slots_copy is not None and 0 <= slot_idx < len(slots_copy):
+            slots_copy[slot_idx].update(link)
+
+    writes = [(b, d, u, s) for (b, d, u), s in pending.items()]
+    return writes, pending
+
+
 def stock_by_key(inventory: dict[str, dict]) -> dict[str, int]:
     """Bobines physiques par produit (une paire twin compte pour une)."""
     stock: dict[str, int] = {}

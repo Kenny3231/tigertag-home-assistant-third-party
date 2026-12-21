@@ -556,12 +556,12 @@
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
         </div>
         <div>
-          <div class="callout-title">Fonctionnalité spécifique à cette intégration (non présente dans TigerTag Studio)</div>
+          <div class="callout-title">Synchronisation « Chargée dans » + exclusivité profils Bambu Lab</div>
           <p>
-            Le placement d'une bobine dans une <strong>imprimante</strong> ou un <strong>AMS</strong>, ainsi que la sélection
-            du <strong>profil filament Bambu Lab</strong>, sont gérés exclusivement côté Home Assistant via cette intégration
-            (en s'appuyant sur <code>ha-bambulab</code>). Ces informations ne proviennent pas et ne sont pas synchronisées dans
-            l'outil officiel TigerTag Studio pour le moment.
+            Si votre imprimante est déclarée dans <strong>TigerTag Studio</strong>, le chargement / déchargement d'une bobine
+            dans un AMS ou porte-bobine externe est <strong>synchronisé dans les deux sens avec Firestore</strong>
+            (statut <em>« Chargée dans »</em> dans Studio). Le pilotage direct de l'imprimante et la sélection du
+            <strong>profil filament Bambu Lab</strong> (<code>ha-bambulab</code>) restent eux exclusifs à cette intégration Home Assistant.
           </p>
         </div>
       </div>

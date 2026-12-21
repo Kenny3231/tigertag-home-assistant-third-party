@@ -18,6 +18,7 @@ from .api import (
     TigerTagApiClientAuthenticationError,
     TigerTagApiClientError,
 )
+from .helpers import parse_ha_bambu_tray, printer_links
 from .const import (
     ACCOUNT_INTERVAL,
     CONF_ENABLE_SOCIAL,
@@ -130,12 +131,23 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"Mise à jour TigerTag échouée : {exc}") from exc
 
         # Données rapides (chaque cycle) en parallèle
-        fast_keys = ("printer_links", "scales")
-        fast_vals = await asyncio.gather(
-            self._optional("printer_links", self.client.get_printer_links),
+        has_get_printers = hasattr(self.client, "get_printers")
+        printers_res, scales_res = await asyncio.gather(
+            self._optional("printers", self.client.get_printers) if has_get_printers
+            else self._optional("printer_links", self.client.get_printer_links),
             self._optional("scales", self.client.get_scales),
         )
-        extras: dict[str, Any] = dict(zip(fast_keys, fast_vals))
+        if has_get_printers and isinstance(printers_res, list) and (not printers_res or "units" in printers_res[0]):
+            printers_list = printers_res
+            links_list = [link for p in printers_list for link in printer_links(p["brand"], p)]
+        else:
+            printers_list = prev.get("printers") or []
+            links_list = printers_res if isinstance(printers_res, list) else (prev.get("printer_links") or [])
+        extras: dict[str, Any] = {
+            "printers":      printers_list,
+            "printer_links": links_list,
+            "scales":        scales_res,
+        }
 
         # Données lentes (toutes les 15 min) en parallèle : limite la charge Firestore
         prev = self.data or {}
@@ -169,6 +181,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self._persist_rotated_token()
         self._align_twins(inventory)
+        await self._sync_studio_printer_locations(inventory, printers_list)
 
         data: dict[str, Any] = {
             **extras,
@@ -282,3 +295,73 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.config_entry.async_create_background_task(
             self.hass, _apply(), f"{DOMAIN}_align_twins",
         )
+
+    async def _sync_studio_printer_locations(
+        self,
+        inventory: dict[str, dict[str, Any]],
+        printers: list[dict[str, Any]],
+    ) -> None:
+        """
+        Synchronise `storage.locations` (emplacements AMS HA) depuis les imprimantes
+        Bambu Lab déclarées dans Firestore (`printers/bambulab/devices`) :
+        - si une bobine est chargée dans Studio sur un slot Bambu connu de HA → reflété dans HA ;
+        - si elle a été déchargée dans Studio sur une imprimante connue de Firestore → retiré de HA.
+        """
+        bambu_printers = [p for p in printers if p.get("brand") == "bambulab"]
+        if not bambu_printers or not hasattr(self.hass, "states"):
+            return
+
+        # Index des entités tray ha-bambulab présentes dans HA
+        tray_by_key: dict[tuple[str, str, int, int], str] = {}
+        for st in self.hass.states.async_all("sensor"):
+            eid = st.entity_id
+            if "tray_uuid" in st.attributes or "externalspool" in eid.lower() or "external_spool" in eid.lower():
+                tray_by_key[parse_ha_bambu_tray(eid)] = eid
+        if not tray_by_key:
+            return
+
+        import re
+        _slug = lambda s: re.sub(r"[^a-z0-9]", "", str(s or "").lower())  # noqa: E731
+        managed_trays: set[str] = set()
+        desired: dict[str, str] = {}
+
+        by_doc = {s.get("_doc_id"): uid for uid, s in inventory.items() if s.get("_doc_id")}
+        for p in bambu_printers:
+            p_slug = _slug(p.get("printerName") or "")
+            for unit in (p.get("units") or {}).values():
+                if not isinstance(unit, dict) or unit.get("present") is False:
+                    continue
+                u_kind = unit.get("kind")
+                kind = "ext" if u_kind == "ext" else "ams"
+                u_idx = 0 if kind == "ext" else int(unit.get("index") or 0)
+                for s_idx, slot in enumerate(unit.get("slots") or []):
+                    if not isinstance(slot, dict):
+                        continue
+                    tray_eid = tray_by_key.get((p_slug, kind, u_idx, s_idx))
+                    if not tray_eid and len(bambu_printers) == 1:
+                        tray_eid = next(
+                            (eid for (ks, kk, ku, ksl), eid in tray_by_key.items()
+                             if (kk, ku, ksl) == (kind, u_idx, s_idx)),
+                            None,
+                        )
+                    if not tray_eid:
+                        continue
+                    managed_trays.add(tray_eid)
+                    sid = str(slot.get("loadedSpoolId") or "")
+                    tuid = str(slot.get("loadedTagUid") or "").upper()
+                    uid = (tuid if tuid in inventory else None) or by_doc.get(sid)
+                    if uid:
+                        desired[uid] = tray_eid
+                        twin = inventory[uid].get("twin_tag_uid")
+                        if twin and twin in inventory:
+                            desired[twin] = tray_eid
+
+        if not managed_trays:
+            return
+        # Applique les différences sans écrire inutilement sur disque
+        for uid, tray_eid in desired.items():
+            if self.storage.get_location(uid) != tray_eid:
+                await self.storage.async_set_location(uid, tray_eid)
+        for uid, cur_tray in list(self.storage.locations.items()):
+            if cur_tray in managed_trays and desired.get(uid) != cur_tray:
+                await self.storage.async_set_location(uid, None)

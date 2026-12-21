@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import socket
 import time
 from typing import Any
@@ -105,6 +106,25 @@ def _parse_doc(doc: dict) -> dict[str, Any]:
 def _to_fs_int(value: int) -> dict:
     """Encode un entier au format Firestore REST (integerValue = string)."""
     return {"integerValue": str(int(value))}
+
+
+def _to_fs_val(val: Any) -> dict[str, Any]:
+    """Encode récursivement une valeur Python en champ Firestore REST."""
+    if val is None:
+        return {"nullValue": None}
+    if isinstance(val, bool):
+        return {"booleanValue": val}
+    if isinstance(val, int):
+        return {"integerValue": str(val)}
+    if isinstance(val, float):
+        return {"doubleValue": val}
+    if isinstance(val, str):
+        return {"stringValue": val}
+    if isinstance(val, (list, tuple)):
+        return {"arrayValue": {"values": [_to_fs_val(v) for v in val]}}
+    if isinstance(val, dict):
+        return {"mapValue": {"fields": {str(k): _to_fs_val(v) for k, v in val.items()}}}
+    return {"stringValue": str(val)}
 
 
 def _fs_nullable_int(val: int | None) -> dict:
@@ -489,9 +509,9 @@ class TigerTagApiClient:
         _LOGGER.debug("%d rack(s) chargé(s)", len(racks))
         return racks
 
-    async def get_printer_links(self) -> list[dict[str, Any]]:
+    async def get_printers(self) -> list[dict[str, Any]]:
         """
-        Bobines chargées dans les imprimantes, déclarées dans Studio (lecture seule).
+        Imprimantes déclarées dans Studio (`printers/{marque}/devices`).
         Le masque évite de rapatrier les secrets des imprimantes (codes, mots de passe).
         Les requêtes sont parallélisées et une marque refusée (403) n'est plus ré-interrogée.
         """
@@ -515,11 +535,25 @@ class TigerTagApiClient:
                 return []
             out: list[dict[str, Any]] = []
             for doc in docs:
-                out += printer_links(brand, _parse_doc(doc))
+                doc_id = doc.get("name", "").rsplit("/", 1)[-1]
+                if not is_valid_doc_id(doc_id):
+                    continue
+                parsed = _parse_doc(doc)
+                out.append({
+                    "brand":       brand,
+                    "doc_id":      doc_id,
+                    "printerName": parsed.get("printerName") or brand,
+                    "units":       parsed.get("units") or {},
+                })
             return out
 
         results = await asyncio.gather(*(_fetch_brand(b) for b in brands))
-        return [link for batch in results for link in batch]
+        return [p for batch in results for p in batch]
+
+    async def get_printer_links(self) -> list[dict[str, Any]]:
+        """Bobines chargées dans les imprimantes, déclarées dans Studio."""
+        printers = await self.get_printers()
+        return [link for p in printers for link in printer_links(p["brand"], p)]
 
     async def get_products(self) -> dict[str, dict[str, Any]]:
         """Fiches produit (stock minimum, commandes en cours), indexées par productKey."""
@@ -746,6 +780,35 @@ class TigerTagApiClient:
             "lastUpdate":  _to_fs_int(_now_ms()),
         }
         await self._commit([self._update_write(self._user_path("racks", rack_id), fields)])
+
+    async def set_printer_unit_slots(
+        self,
+        unit_writes: list[tuple[str, str, str, list[dict[str, Any]]]],
+    ) -> None:
+        """
+        Met à jour `units.{unitId}.slots` sur un ou plusieurs documents imprimantes
+        existant dans Firestore (`printers/{brand}/devices/{doc_id}`), sans toucher
+        aux autres champs ni aux secrets de l'imprimante.
+        """
+        writes: list[dict[str, Any]] = []
+        for brand, doc_id, unit_id, slots in unit_writes:
+            doc_path = self._user_path("printers", brand, "devices", doc_id)
+            safe_unit = unit_id if re.fullmatch(r"[A-Za-z0-9_]+", unit_id) else f"`{unit_id}`"
+            writes.append({
+                "update": {
+                    "name": f"{self._db_root()}/{doc_path}",
+                    "fields": {
+                        "units": {"mapValue": {"fields": {
+                            unit_id: {"mapValue": {"fields": {
+                                "slots": _to_fs_val(slots),
+                            }}},
+                        }}},
+                    },
+                },
+                "updateMask": {"fieldPaths": [f"units.{safe_unit}.slots"]},
+                "currentDocument": {"exists": True},
+            })
+        await self._commit(writes)
 
     async def set_weight(self, doc_ids: list[str], weight: int) -> None:
         """Poids net disponible (g) — bobine + twin dans le même commit."""
