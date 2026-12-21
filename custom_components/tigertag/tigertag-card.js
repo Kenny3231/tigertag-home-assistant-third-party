@@ -477,7 +477,18 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
   overflow: hidden; z-index: 100; box-shadow: -4px 0 24px rgba(0,0,0,.18);
 }
 .tt-panel.open { transform: translateX(0); }
-@media (max-width: 700px) { .tt-panel { width: 100%; border-left: none; } }
+.tt-panel.modal {
+  top: 50%; left: 50%; right: auto; bottom: auto;
+  width: min(440px, 94vw); max-height: 88vh;
+  border: 1px solid var(--divider-color); border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0,0,0,.62);
+  transform: translate(-50%, -46%) scale(.96); opacity: 0; pointer-events: none;
+  transition: transform .22s cubic-bezier(.16,1,.3,1), opacity .18s ease;
+}
+.tt-panel.modal.open {
+  transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: auto;
+}
+@media (max-width: 700px) { .tt-panel:not(.modal) { width: 100%; border-left: none; } }
 
 /* Panneau — Hero compact horizontal + badges sombres + boutons rapides + Empl. 3 choix */
 .tt-hero {
@@ -1175,6 +1186,7 @@ class TigerTagCard extends HTMLElement {
     this._config = {
       title:        cfg.title        || null,
       defaultView:  cfg.default_view || 'grid',
+      panelMode:    cfg.panel_mode   || 'drawer',
       nfcSelection: cfg.nfc_selection !== false,
       showQr:       cfg.show_qr !== false,
       showInfo:     tabs.info      !== false,
@@ -1187,6 +1199,9 @@ class TigerTagCard extends HTMLElement {
     if (!enabled.includes(this._config.defaultTab)) this._config.defaultTab = enabled[0] || 'info';
 
     this._viewMode = this._config.defaultView;
+    if (this._domPanel) {
+      this._domPanel.classList.toggle("modal", this._config.panelMode === "modal");
+    }
 
     if (prevNfc !== undefined && prevNfc !== this._config.nfcSelection) {
       if (this._config.nfcSelection) this._subscribeNfc();
@@ -1536,7 +1551,7 @@ class TigerTagCard extends HTMLElement {
 
     // Panneau détail bobine
     this._domPanel = document.createElement("div");
-    this._domPanel.className = "tt-panel";
+    this._domPanel.className = "tt-panel" + (this._config.panelMode === "modal" ? " modal" : "");
 
     this._amsState = { tray: null, profile: null, uid: null, spool: null };
 
@@ -5001,6 +5016,7 @@ class TigerTagCardEditor extends HTMLElement {
       ...cfg,
       title:         cfg.title         || "",
       default_view:  cfg.default_view  || "grid",
+      panel_mode:    cfg.panel_mode    || "drawer",
       nfc_selection: cfg.nfc_selection !== false,
       show_qr:       cfg.show_qr !== false,
       tabs: {
@@ -5081,10 +5097,49 @@ class TigerTagCardEditor extends HTMLElement {
        <rect x="1" y="7" width="16" height="4" rx="1"/>
        <rect x="1" y="13" width="16" height="4" rx="1"/>`
     );
+    const btnRacks = makeViewBtn(
+      "racks", "Racks",
+      `<rect x="1" y="1" width="16" height="16" rx="1.5"/>
+       <line x1="1" y1="6.5" x2="17" y2="6.5"/>
+       <line x1="1" y1="12" x2="17" y2="12"/>
+       <line x1="6.5" y1="1" x2="6.5" y2="17"/>
+       <line x1="12" y1="1" x2="12" y2="17"/>`
+    );
     viewGroup.appendChild(btnGrid);
     viewGroup.appendChild(btnTable);
+    viewGroup.appendChild(btnRacks);
     viewField.appendChild(viewGroup);
     form.appendChild(viewField);
+
+    // ── Mode d'ouverture du détail bobine (latéral / centré) ───────────────
+    const panelModeField = document.createElement("div");
+    panelModeField.className = "ed-field";
+    panelModeField.innerHTML = `<div class="ed-label">Affichage du détail d'une bobine</div>`;
+    const panelModeGroup = document.createElement("div");
+    panelModeGroup.className = "ed-view-group";
+    const makeModeBtn = (value, label, svgPath) => {
+      const btn = document.createElement("button");
+      btn.className = "ed-view-btn" + ((this._config.panel_mode || "drawer") === value ? " active" : "");
+      btn.type = "button";
+      btn.innerHTML = `<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6">${svgPath}</svg><span>${label}</span>`;
+      btn.addEventListener("click", () => {
+        panelModeGroup.querySelectorAll(".ed-view-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        this._config = { ...this._config, panel_mode: value };
+        this._fire(this._config);
+      });
+      return btn;
+    };
+    panelModeGroup.appendChild(makeModeBtn(
+      "drawer", "Panneau latéral",
+      `<rect x="1" y="2" width="16" height="14" rx="2"/><rect x="10" y="2" width="7" height="14" rx="1.5" fill="currentColor" fill-opacity=".22"/>`
+    ));
+    panelModeGroup.appendChild(makeModeBtn(
+      "modal", "Fenêtre centrée",
+      `<rect x="1" y="2" width="16" height="14" rx="2" stroke-opacity=".4"/><rect x="4" y="4" width="10" height="10" rx="2" fill="currentColor" fill-opacity=".22"/>`
+    ));
+    panelModeField.appendChild(panelModeGroup);
+    form.appendChild(panelModeField);
 
     // ── Sélection NFC ──────────────────────────────────────────────────────
     const nfcField = document.createElement("div");
