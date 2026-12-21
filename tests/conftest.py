@@ -113,8 +113,10 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "material": [{"id": 38219, "label": "PLA"}],
             "container": [{"id": "bambu_grey", "brand": "Bambu Lab", "label": "Grey", "container_weight": 249}],
         })) as refs,
-        patch(f"{base}.get_printer_links", new=AsyncMock(return_value=[
-            {"spool_id": "04AABBCCDDEE11", "tag_uid": "", "label": "P1S · AMS 1 · A2"}])),
+        patch(f"{base}.get_printers", new=AsyncMock(return_value=[
+            {"brand": "bambulab", "doc_id": "p1s", "printerName": "P1S", "units": {"0": {
+                "kind": "ams", "index": 0, "label": "AMS 1",
+                "slots": [{"label": "A2", "loadedSpoolId": "04AABBCCDDEE11"}]}}}])),
         patch(f"{base}.get_products", new=AsyncMock(return_value={
             "k1": {"minStockSpools": 2, "label": {"brand": "Rosa3D", "material": "PLA"}}})),
         patch(f"{base}.get_stats", new=AsyncMock(return_value={"valueHt": 42.5, "currency": "EUR"})),
@@ -129,6 +131,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         })) as account,
         patch(f"{base}.get_scales", new=AsyncMock(side_effect=lambda: [
             {"id": "s", "last_heartbeat_at": datetime.now(timezone.utc).isoformat()}])),
+        patch(f"{base}.set_printer_unit_slots", new=AsyncMock()),
         patch(f"{base}.set_weight", new=AsyncMock()) as set_weight,
         patch(f"{base}.set_rack_assignments", new=AsyncMock()) as set_racks,
         patch(f"{base}.set_container_weight", new=AsyncMock()) as set_tare,
