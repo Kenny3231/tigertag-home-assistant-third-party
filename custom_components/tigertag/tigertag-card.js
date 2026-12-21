@@ -365,6 +365,17 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-racks-photo .tt-rslot.occupied {
   padding: 2px; border-width: 2px; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 2px;
 }
+.tt-ams-slot.occupied {
+  position: relative; padding: 3px; border-width: 2px;
+  flex-direction: column; justify-content: space-between; align-items: stretch; gap: 2px; overflow: hidden;
+}
+.tt-ams-slot.occupied .tt-ams-code-badge {
+  position: absolute; top: 3px; left: 3px; z-index: 2;
+  font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 4px;
+  background: rgba(10,14,22,.82); color: #fff; line-height: 1.2;
+}
+.tt-ams-slot.occupied .tt-rslot-photo,
+.tt-ams-slot.occupied .tt-rslot-solid { border-radius: 6px; }
 .tt-rslot-photo { width: 100%; flex: 1; min-height: 0; object-fit: cover; border-radius: 4px; display: block; background: #fff; }
 .tt-rslot-solid { width: 100%; flex: 1; min-height: 0; border-radius: 4px; }
 .tt-rslot-mini-bar { height: 4px; width: 100%; border-radius: 99px; background: rgba(0,0,0,.45); overflow: hidden; flex: none; }
@@ -3011,17 +3022,43 @@ class TigerTagCard extends HTMLElement {
         : [];
       box.querySelector(".tt-box-sensor-btn")?.addEventListener("click", () => this._openEnvModal(pKey, pName, pSubs));
 
-      const renderTraySlot = (tray, label) => {
-        const occ = allSpools.find(s => s.ams_entity === tray.entity_id);
+      const matchLoadedIn = (s, amsLabel, slotLabel) => {
+        if (!s.loaded_in) return false;
+        const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const li = norm(s.loaded_in);
+        if (!li.includes(norm(pName))) return false;
+        if (slotLabel === "EXT") return li.includes("ext");
+        const amsNum = (amsLabel.match(/\d+/) || ["1"])[0];
+        const slotNum = (slotLabel.match(/\d+/) || ["1"])[0];
+        return li.includes("ams" + amsNum) && new RegExp(`[a-z]?${slotNum}$`).test(li);
+      };
+
+      const renderTraySlot = (tray, label, amsLabel = "EXT") => {
+        // Priorité #1 : bobine TigerTag (Firestore loaded_in ou emplacement HA), repli #2 : état imprimante
+        const occ = allSpools.find(s => s.ams_entity === tray.entity_id)
+          || allSpools.find(s => matchLoadedIn(s, amsLabel, label));
         const el = document.createElement("div");
         el.className = "tt-ams-slot" + (occ ? " occupied" : "");
         el.title = tray.attributes.friendly_name || tray.entity_id;
         if (occ) {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
-          el.style.background = this._colorBackground(occ);
-          el.innerHTML = `<span class="tt-ams-code">${this._esc(label)}</span><span class="tt-ams-mat">${this._esc((occ.material || "").slice(0, 5))}</span>`;
-          this._bindRackTip(el, occ);
+          const pct = Math.max(8, this._pct(occ.weight, occ.capacity));
+          const bc  = this._barColor(occ.weight, occ.capacity);
+          el.style.borderColor = occ.color_hex || "var(--tt-green)";
+          if (isPhoto) {
+            el.style.background = "#151a24";
+            el.innerHTML = `<span class="tt-ams-code-badge">${this._esc(label)}</span>`
+              + (occ.img_url
+                ? `<img class="tt-rslot-photo" src="${this._esc(occ.img_url)}" alt="" loading="lazy">`
+                : `<div class="tt-rslot-solid" style="background:${this._colorBackground(occ)}"></div>`)
+              + `<div class="tt-rslot-mini-bar"><i style="width:${pct}%;background:${bc}"></i></div>`;
+          } else {
+            el.style.background = "#151a24";
+            el.innerHTML = `<span class="tt-ams-code-badge">${this._esc(label)}</span>`
+              + `<div style="flex:1;display:flex;align-items:flex-end;width:100%"><div class="tt-rslot-fill" style="height:${Math.max(22, pct)}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 5))}</span></div></div>`;
+          }
+          this._bindRackTip(el, occ, `${amsLabel} · ${label}`);
           el.addEventListener("click", () => this._openPanel(occ));
           el.addEventListener("dragstart", e => {
             this._dragSpoolUid = occ.uid;
@@ -3051,7 +3088,7 @@ class TigerTagCard extends HTMLElement {
       if (grp.ext.length) {
         const lbl = document.createElement("div"); lbl.className = "tt-ams-grp-lbl"; lbl.textContent = "EXT.";
         const row = document.createElement("div"); row.className = "tt-ams-grid";
-        grp.ext.forEach(t => row.appendChild(renderTraySlot(t, "EXT")));
+        grp.ext.forEach(t => row.appendChild(renderTraySlot(t, "EXT", "EXT")));
         box.append(lbl, row);
       }
       grp.ams.forEach((list, amsName) => {
@@ -3064,7 +3101,7 @@ class TigerTagCard extends HTMLElement {
         lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px";
         lbl.innerHTML = `<span>${this._esc(amsName)}</span>${aEnv.html}`;
         const row = document.createElement("div"); row.className = "tt-ams-grid";
-        list.forEach((t, idx) => row.appendChild(renderTraySlot(t, `T${idx + 1}`)));
+        list.forEach((t, idx) => row.appendChild(renderTraySlot(t, `T${idx + 1}`, amsName)));
         unit.append(lbl, row);
         box.appendChild(unit);
       });
@@ -4521,6 +4558,7 @@ class TigerTagCard extends HTMLElement {
     });
 
     // Listeners rack
+    let _toggleAmsSec = () => {};
     rackSel.addEventListener("change", e => {
       const rid = e.target.value || null;
       this._rackState.rack_id = rid;
@@ -4813,7 +4851,7 @@ class TigerTagCard extends HTMLElement {
 
     // Initialiser la visibilité : rack sélectionné → cacher AMS+profil
     // On doit le faire après avoir appended les deux sections
-    const _toggleAmsSec = (show) => {
+    _toggleAmsSec = (show) => {
       amsSec.style.display     = show ? "" : "none";
       profileSec.style.display = show ? "" : "none";
     };
