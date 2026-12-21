@@ -19,6 +19,7 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 - **Réalignement twin sur le poids** : si un tag jumeau a un `last_update` plus récent (ex. balance externe), son poids est propagé à son jumeau.
 - **API mobile** : `set_spool_container` autorisé dans `MOBILE_SERVICES` et `sensor.tigertag_quetes` exclu de l'exposition mobile.
 - **`tools/tigertag-token/index.html`** : suppression de la clé Firebase en dur — configuration chargée dynamiquement depuis `https://tigertag-cdn.web.app/__/firebase/init.json`.
+- Plus d'appel à `async_get_device` (déprécié par HA 2026) lors du nettoyage du sous-appareil Social.
 
 ---
 

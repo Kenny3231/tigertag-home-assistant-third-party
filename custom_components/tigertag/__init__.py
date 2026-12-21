@@ -175,8 +175,11 @@ def _cleanup_orphan_entities(
                 registry.async_remove(ent.entity_id)
     if not coordinator.social_enabled:
         dev_reg = dr.async_get(hass)
-        if dev := dev_reg.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_social")}):
-            dev_reg.async_remove_device(dev.id)
+        social = (DOMAIN, f"{entry.entry_id}_social")
+        # Pas de async_get_device : déprécié depuis HA 2026
+        for dev in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+            if social in dev.identifiers:
+                dev_reg.async_remove_device(dev.id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> bool:
