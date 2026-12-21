@@ -2900,7 +2900,7 @@ class TigerTagCard extends HTMLElement {
         if (occ) {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
-          if (isPhoto) {
+          if (this._rackViewStyle === "photo") {
             const pct = Math.max(8, this._pct(occ.weight, occ.capacity));
             const bc  = this._barColor(occ.weight, occ.capacity);
             el.style.borderColor = occ.color_hex || "rgba(255,255,255,.3)";
@@ -3046,7 +3046,7 @@ class TigerTagCard extends HTMLElement {
           const pct = Math.max(8, this._pct(occ.weight, occ.capacity));
           const bc  = this._barColor(occ.weight, occ.capacity);
           el.style.borderColor = occ.color_hex || "var(--tt-green)";
-          if (isPhoto) {
+          if (this._rackViewStyle === "photo") {
             el.style.background = "var(--card-background-color)";
             el.innerHTML = `<span class="tt-ams-code-badge">${this._esc(label)}</span>`
               + (occ.img_url
