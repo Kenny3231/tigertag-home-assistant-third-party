@@ -806,9 +806,8 @@ details.tt-tare-details[open] summary { color: var(--primary-text-color); margin
 .tt-panel-name { font-size: 16px; font-weight: 500; color: var(--primary-text-color); }
 .tt-panel-meta { font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; }
 .tt-panel-tags {
-  display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 10px;
-  background: linear-gradient(to bottom, transparent 0%, var(--card-background-color) 80%);
-  margin-top: -32px; position: relative; z-index: 2;
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 0;
+  background: none; margin-top: 7px; position: relative; z-index: 2;
 }
 .tt-panel-split { border-top: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); }
 .tt-section-label { font-size: 10px; font-weight: 500; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
