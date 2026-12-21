@@ -1,13 +1,24 @@
-"""Config flow pour TigerTag — Email/Password ou Firebase Refresh Token."""
+"""Config flow TigerTag — Email/Mot de passe ou refresh token, réauth et options.
+
+Sécurité : le mot de passe n'est utilisé qu'une fois, pour obtenir un refresh
+token Firebase. Il n'est jamais enregistré dans la config entry.
+"""
+from __future__ import annotations
+
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
-from homeassistant import config_entries
-from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import (
     TigerTagApiClient,
@@ -15,182 +26,203 @@ from .api import (
     TigerTagApiClientCommunicationError,
 )
 from .const import (
-    CONF_EMAIL, CONF_PASSWORD, CONF_FIREBASE_UID, DOMAIN,
+    CONF_AUTH_MODE,
+    CONF_EMAIL,
+    CONF_ENABLE_SOCIAL,
+    CONF_FIREBASE_UID,
+    CONF_LOW_STOCK_THRESHOLD,
+    CONF_PASSWORD,
+    CONF_REFRESH_TOKEN,
+    CONF_SCAN_INTERVAL,
+    DEFAULT_ENABLE_SOCIAL,
+    DEFAULT_LOW_STOCK_THRESHOLD,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    MAX_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-# ── Schémas ────────────────────────────────────────────────────────────────
+_EMAIL_SELECTOR    = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.EMAIL, autocomplete="username"))
+_PASSWORD_SELECTOR = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD, autocomplete="current-password"))
+_TOKEN_SELECTOR    = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
 
 STEP_USER_SCHEMA = vol.Schema({
-    vol.Required("auth_mode", default="password"): selector.selector({
-        "select": {
-            "options": ["password", "token"],
-            "translation_key": "auth_mode",
-        }
-    }),
-})
-
-STEP_PASSWORD_SCHEMA = vol.Schema({
-    vol.Required(CONF_EMAIL):    selector.selector({"text": {"type": "email"}}),
-    vol.Required(CONF_PASSWORD): selector.selector({"text": {"type": "password"}}),
-})
-
-STEP_TOKEN_SCHEMA = vol.Schema({
-    vol.Optional(CONF_EMAIL, default=""): selector.selector({"text": {"type": "email"}}),
-    vol.Required("refresh_token"): selector.selector({"text": {"multiline": True}}),
+    vol.Required(CONF_AUTH_MODE, default="password"): selector.SelectSelector(
+        selector.SelectSelectorConfig(options=["password", "token"], translation_key="auth_mode")
+    ),
 })
 
 
-# ── Helpers de validation ───────────────────────────────────────────────────
-
-async def _validate_password(hass, data: dict[str, Any]) -> tuple[str, str, str]:
-    """Valide email/password. Retourne (title, firebase_uid, refresh_token)."""
-    session = async_get_clientsession(hass)
-    client  = TigerTagApiClient(
-        email=data[CONF_EMAIL],
-        password=data[CONF_PASSWORD],
-        session=session,
-    )
-    await client.authenticate()
-    return f"TigerTag ({data[CONF_EMAIL]})", client.firebase_uid, client.refresh_token
+async def _login_with_password(hass: HomeAssistant, email: str, password: str) -> TigerTagApiClient:
+    client = TigerTagApiClient(session=async_get_clientsession(hass))
+    await client.authenticate(email.strip(), password)
+    return client
 
 
-async def _validate_token(hass, data: dict[str, Any]) -> tuple[str, str, str]:
-    """
-    Valide un refresh token Firebase.
-    Retourne (title, firebase_uid, refresh_token).
-    L'email est optionnel — le firebase_uid est toujours récupéré depuis le token.
-    """
-    session = async_get_clientsession(hass)
-    email   = data.get(CONF_EMAIL, "").strip()
-    client  = TigerTagApiClient(
-        email=email,
-        password="",
-        session=session,
-        refresh_token=data["refresh_token"],
-    )
+async def _login_with_token(hass: HomeAssistant, token: str) -> TigerTagApiClient:
+    client = TigerTagApiClient(session=async_get_clientsession(hass), refresh_token=token.strip())
     await client.refresh_id_token()
-    label = email if email else client.firebase_uid
-    return f"TigerTag ({label})", client.firebase_uid, client.refresh_token
+    return client
 
 
-# ── Config Flow ─────────────────────────────────────────────────────────────
+def _entry_data(client: TigerTagApiClient, email: str, mode: str) -> dict[str, Any]:
+    return {
+        CONF_FIREBASE_UID:  client.firebase_uid,
+        CONF_EMAIL:         email.strip(),
+        CONF_REFRESH_TOKEN: client.refresh_token,
+        CONF_AUTH_MODE:     mode,
+    }
 
-class TigerTagConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Config flow TigerTag — deux modes d'auth."""
 
-    VERSION = 2
+class TigerTagConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Config flow TigerTag."""
 
-    def __init__(self) -> None:
-        self._data:  dict[str, Any] = {}
-        self._title: str = ""
+    VERSION = 3
 
     # ── Étape 1 : choix du mode ─────────────────────────────────────────────
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            if user_input["auth_mode"] == "token":
-                return await self.async_step_token(None)
-            return await self.async_step_password(None)
+            if user_input[CONF_AUTH_MODE] == "token":
+                return await self.async_step_token()
+            return await self.async_step_password()
+        return self.async_show_form(step_id="user", data_schema=STEP_USER_SCHEMA)
 
-        return self.async_show_form(
-            step_id="user",
-            data_schema=STEP_USER_SCHEMA,
-            errors={},
-        )
-
-    # ── Étape 2a : Email + Password ─────────────────────────────────────────
-    async def async_step_password(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    # ── Étape 2a : email + mot de passe ─────────────────────────────────────
+    async def async_step_password(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-
         if user_input is not None:
-            try:
-                self._title, firebase_uid, refresh_token = await _validate_password(
-                    self.hass, user_input,
-                )
-            except TigerTagApiClientAuthenticationError:
-                errors["base"] = "invalid_auth"
-            except TigerTagApiClientCommunicationError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Erreur validation TigerTag email/password")
-                errors["base"] = "unknown"
-            else:
-                await self.async_set_unique_id(firebase_uid)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title=self._title,
-                    data={
-                        CONF_EMAIL:         user_input[CONF_EMAIL],
-                        CONF_PASSWORD:      user_input[CONF_PASSWORD],
-                        CONF_FIREBASE_UID:  firebase_uid,
-                        "_refresh_token":   refresh_token,
-                        "_auth_mode":       "password",
-                    },
-                )
+            client, errors = await self._try(
+                _login_with_password(self.hass, user_input[CONF_EMAIL], user_input[CONF_PASSWORD]),
+                "invalid_auth",
+            )
+            if client:
+                return await self._create(client, user_input[CONF_EMAIL], "password")
 
         return self.async_show_form(
             step_id="password",
-            data_schema=STEP_PASSWORD_SCHEMA,
+            data_schema=vol.Schema({
+                vol.Required(CONF_EMAIL, default=(user_input or {}).get(CONF_EMAIL, "")): _EMAIL_SELECTOR,
+                vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
+            }),
             errors=errors,
         )
 
-    # ── Étape 2b : Refresh Token ─────────────────────────────────────────────
-    async def async_step_token(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    # ── Étape 2b : refresh token ────────────────────────────────────────────
+    async def async_step_token(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-
         if user_input is not None:
-            try:
-                self._title, firebase_uid, refresh_token = await _validate_token(
-                    self.hass, user_input,
-                )
-            except TigerTagApiClientAuthenticationError:
-                errors["base"] = "invalid_token"
-            except TigerTagApiClientCommunicationError:
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Erreur validation TigerTag refresh token")
-                errors["base"] = "unknown"
-            else:
-                await self.async_set_unique_id(firebase_uid)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title=self._title,
-                    data={
-                        CONF_EMAIL:         user_input.get(CONF_EMAIL, ""),
-                        CONF_PASSWORD:      "",
-                        CONF_FIREBASE_UID:  firebase_uid,
-                        "_refresh_token":   refresh_token,
-                        "_auth_mode":       "token",
-                    },
-                )
+            client, errors = await self._try(
+                _login_with_token(self.hass, user_input[CONF_REFRESH_TOKEN]), "invalid_token",
+            )
+            if client:
+                return await self._create(client, user_input.get(CONF_EMAIL, ""), "token")
 
         return self.async_show_form(
             step_id="token",
-            data_schema=STEP_TOKEN_SCHEMA,
+            data_schema=vol.Schema({
+                vol.Optional(CONF_EMAIL, default=""): _EMAIL_SELECTOR,
+                vol.Required(CONF_REFRESH_TOKEN): _TOKEN_SELECTOR,
+            }),
             errors=errors,
         )
 
-    # ── Options flow ─────────────────────────────────────────────────────────
+    async def _create(self, client: TigerTagApiClient, email: str, mode: str) -> ConfigFlowResult:
+        await self.async_set_unique_id(client.firebase_uid)
+        self._abort_if_unique_id_configured()
+        label = email.strip() or client.firebase_uid
+        return self.async_create_entry(title=f"TigerTag ({label})", data=_entry_data(client, email, mode))
+
+    # ── Réauthentification ──────────────────────────────────────────────────
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry  = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            token    = (user_input.get(CONF_REFRESH_TOKEN) or "").strip()
+            password = user_input.get(CONF_PASSWORD) or ""
+            email    = (user_input.get(CONF_EMAIL) or "").strip()
+            if token:
+                client, errors = await self._try(_login_with_token(self.hass, token), "invalid_token")
+                mode = "token"
+            elif email and password:
+                client, errors = await self._try(
+                    _login_with_password(self.hass, email, password), "invalid_auth",
+                )
+                mode = "password"
+            else:
+                client, errors, mode = None, {"base": "missing_credentials"}, ""
+
+            if client:
+                await self.async_set_unique_id(client.firebase_uid)
+                self._abort_if_unique_id_mismatch(reason="wrong_account")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=_entry_data(client, email or entry.data.get(CONF_EMAIL, ""), mode),
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_EMAIL, default=entry.data.get(CONF_EMAIL, "")): _EMAIL_SELECTOR,
+                vol.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR,
+                vol.Optional(CONF_REFRESH_TOKEN): _TOKEN_SELECTOR,
+            }),
+            description_placeholders={"account": entry.title},
+            errors=errors,
+        )
+
+    # ── Utilitaire ──────────────────────────────────────────────────────────
+    @staticmethod
+    async def _try(coro, auth_error: str) -> tuple[TigerTagApiClient | None, dict[str, str]]:
+        try:
+            return await coro, {}
+        except TigerTagApiClientAuthenticationError:
+            return None, {"base": auth_error}
+        except TigerTagApiClientCommunicationError:
+            return None, {"base": "cannot_connect"}
+        except Exception:  # noqa: BLE001 — remonté à l'utilisateur comme erreur inconnue
+            _LOGGER.exception("Erreur inattendue pendant l'authentification TigerTag")
+            return None, {"base": "unknown"}
+
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
-        return TigerTagOptionsFlow(config_entry)
+    def async_get_options_flow(config_entry: ConfigEntry) -> TigerTagOptionsFlow:
+        return TigerTagOptionsFlow()
 
 
-class TigerTagOptionsFlow(config_entries.OptionsFlow):
-    """Options flow TigerTag (vide pour l'instant)."""
+class TigerTagOptionsFlow(OptionsFlowWithReload):
+    """Options : intervalle de rafraîchissement, seuil de stock faible et partie sociale."""
 
-    def __init__(self, config_entry) -> None:
-        self._entry = config_entry
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data={
+                CONF_SCAN_INTERVAL:       int(user_input[CONF_SCAN_INTERVAL]),
+                CONF_LOW_STOCK_THRESHOLD: int(user_input[CONF_LOW_STOCK_THRESHOLD]),
+                CONF_ENABLE_SOCIAL:       bool(user_input.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL)),
+            })
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        return self.async_create_entry(title="", data={})
+        opts = self.config_entry.options
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Required(
+                    CONF_SCAN_INTERVAL, default=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                ): selector.NumberSelector(selector.NumberSelectorConfig(
+                    min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL, step=1,
+                    unit_of_measurement="min", mode=selector.NumberSelectorMode.BOX,
+                )),
+                vol.Required(
+                    CONF_LOW_STOCK_THRESHOLD, default=opts.get(CONF_LOW_STOCK_THRESHOLD, DEFAULT_LOW_STOCK_THRESHOLD),
+                ): selector.NumberSelector(selector.NumberSelectorConfig(
+                    min=0, max=5000, step=10, unit_of_measurement="g",
+                    mode=selector.NumberSelectorMode.BOX,
+                )),
+                vol.Required(
+                    CONF_ENABLE_SOCIAL, default=bool(opts.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL)),
+                ): selector.BooleanSelector(),
+            }),
+        )

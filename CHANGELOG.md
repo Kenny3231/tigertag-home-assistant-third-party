@@ -7,6 +7,110 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.4.0] — 2026-12-21
+
+### Ajouté
+- Capteurs de compte utilitaires (toujours actifs) : listes, panier, favoris, balances TigerScale.
+- **Option « Activer la partie sociale et gamification »** (désactivée par défaut dans les options de l'intégration) : active les capteurs Quêtes, TigerSquad, XP, puces, puces certifiées, soutien, trophées, amis, demandes d'ami et notifications, ainsi que les événements `tigertag_new_trophy` et `tigertag_friend_request`.
+- Avatars publics (`userProfiles/{uid}`) et badges TigerSquad officiels (MIT, embarqués sous `/tigertag_static/tigersquad/`) affichés dans les cartes `custom:tigertag-social-card` et `custom:tigertag-quests-card`.
+- Cartes avec éditeur visuel intégré : `custom:tigertag-squad-card` (badge officiel TigerSquad avec ou sans XP, 3 styles), `custom:tigertag-trophies-card` (album avec filtres obtenus / manquants et barre de progression), `custom:tigertag-social-card` (profil, amis avec avatars, demandes et notifications) et `custom:tigertag-quests-card`.
+
+### Amélioré / Corrigé
+- **Charge Firestore réduite & parallélisée** : requêtes `asyncio.gather`, données lentes (`products`, `stats`, `containerOverrides`, `account`, `daily_quest`, `squad`) cadencées à 15 min, marques d'imprimantes refusées en `403` ignorées ensuite.
+- **Performance capteurs** : `summaries()` calculé une seule fois par cycle dans le coordinator (au lieu de ×13 dans chaque capteur de compte) ; cache des `trophyEvents`.
+- **Authentification** : rafraîchissement automatique du token + nouvel essai sur HTTP `401` (distinction `401` vs `403`).
+- Attributs volumineux exclus du recorder (`_unrecorded_attributes`) et `state_class` ajoutés.
+
+---
+
+## [3.3.0] — 2026-12-21
+
+### Ajouté
+- Les supports mis en favoris dans Studio sont proposés en premier (★).
+- `sensor.tigertag_quetes` et la carte `custom:tigertag-quests-card` : quêtes du jour, série, niveau TigerSquad (lecture seule).
+
+---
+
+## [3.2.0] — 2026-12-21
+
+### Ajouté
+- Choix du support (Masterspool) dans les cartes et service `set_spool_container` : la tare suit, avec vos corrections de poids faites dans Studio.
+
+### Corrigé
+- Les ressources des cartes sont enregistrées avec `?v=<version>` : plus d'ancienne carte en cache après une mise à jour.
+
+---
+
+## [3.1.0] — 2026-12-21
+
+Alignement avec Tiger Studio Manager 2.66.
+
+### Corrigé
+- Les slots verrouillés au format `étage:position:profondeur` étaient ignorés.
+- Racks à plusieurs rangs : ranger une bobine libérait toute la colonne et plaçait la bobine devant.
+
+### Ajouté
+- `set_spool_rack` accepte `depth` (0 = devant) ; les cartes proposent le rang et affichent les noms de rangées / colonnes.
+- Attributs `rack_slot`, `rack_depth`, `loaded_in` (bobine chargée dans une imprimante, lecture seule).
+- `sensor.tigertag_a_racheter` (stocks minimum de Studio) et `sensor.tigertag_valeur_stock` (valeur HT calculée par TigerTag).
+
+---
+
+## [3.0.0] — 2026-09-26
+
+> ⚠️ **Changement de sécurité** : à la mise à jour, l'entrée TigerTag est migrée et **le mot de passe
+> est supprimé** de Home Assistant. Seul le refresh token est conservé. Les téléphones appairés avec
+> l'ancienne app (token HA longue durée) doivent être ré-appairés avec l'app v2 — puis **supprimez
+> l'ancien token longue durée** dans votre profil HA (Sécurité → Jetons d'accès longue durée).
+
+### Sécurité
+- **Mot de passe jamais stocké** : il ne sert qu'à obtenir un refresh token ; migration v2→v3 qui le retire des entrées existantes.
+- **Réauthentification** HA native (`ConfigEntryAuthFailed`) quand la session TigerTag expire.
+- **API mobile à portée limitée** (`mobile_api.py`) : appairage par code à usage unique (10 min), jetons d'appareil
+  (`ttm1.<id>.<secret>`) dont seul le SHA-256 est stocké, comparaison en temps constant, révocation, limitation
+  des échecs par IP (429) + bannissement IP natif HA. Le jeton n'ouvre aucune autre API Home Assistant.
+- **Carte** : suppression du token HA dans `localStorage` et dans le QR ; plus aucun script chargé depuis un CDN
+  (générateur QR embarqué dans `www/qrcode.mjs`, servi par HA).
+- **Firestore** : validation stricte des UID / rack_id (anti injection de chemin), écritures atomiques
+  (`documents:commit`) avec `currentDocument.exists` (une écriture ne peut plus créer de document).
+- Liens et images limités à `http(s)` ; températures échappées dans la carte ; diagnostics masqués.
+
+### Alignement avec l'écosystème officiel TigerTag
+- Lectures paginées bornées (`pageSize` 200 inventaire / 50 racks) — exigence des futures Security Rules.
+- `updated_at` horodaté par le serveur à chaque écriture, `last_update` en ms.
+- Lecture rack : objet `rack.*` prioritaire, repli sur les anciens champs plats si `rack` est absent.
+- `lockedSlots` des racks respectés ; étage / position hors du rack refusés.
+- Nouveaux attributs : `tier` (TigerTag / TigerTag+ / TigerTag Init / TigerData / TigerData+), `td`, `message`,
+  `emoji`, `id_product`, `link_tips`, `low_stock` ; statistiques `low_stock_uids`, `count_digital`.
+
+### Ajouté
+- Options : intervalle de rafraîchissement (≥ 5 min) et seuil de stock faible.
+- Service `tigertag.nfc_scan` documenté ; diagnostics HA.
+- Carte : fenêtre d'appairage (QR, compte à rebours, code copiable, liste des téléphones, révocation),
+  toasts d'erreur, transitions (cascade, panneau glissant, overlay flouté, onglets animés),
+  accessibilité clavier (Échap, Entrée, focus visible), `prefers-reduced-motion`.
+- Panneau `tigertag-qr-panel` réécrit (servi par l'intégration — il renvoyait 404).
+- API mobile compatible avec l'app **TigerHome NFC 1.6.0** (états et services restreints, profils Bambu) ; attribut `rack_name`.
+- 27 tests (pytest-homeassistant-custom-component) + tests Flutter.
+
+### Corrigé
+- Bobine vide (0 g) affichée à sa capacité pleine (`0 or measure_gr`).
+- Éjection de l'occupant d'un slot (régression `level`/`position` vs `spool_level`/`spool_position`).
+- Le capteur `sensor.tigertag_statistiques` était supprimé du registre à chaque démarrage.
+- `async_timeout` absent de Home Assistant 2026 (remplacé par `asyncio.timeout`).
+- Erreurs d'authentification Firebase (HTTP 400) remontées en « impossible de se connecter ».
+- Correction automatique des twins relancée à chaque rafraîchissement en tâche orpheline.
+- Recherche de bobine en O(n) répétée pour chaque attribut (index par UID).
+
+---
+
+## [2.1.0] — 2026-06-09 (version déployée, non publiée)
+
+- Service `nfc_scan` + carte `tigertag-nfc-card`, panneau QR, tare stockée dans Firestore (`container_weight`),
+  exclusion mutuelle rack ↔ AMS.
+
+---
+
 ## [2.0.6] — 2026-05-10
 
 ### Corrigé

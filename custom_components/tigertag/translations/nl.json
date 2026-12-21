@@ -2,55 +2,78 @@
   "config": {
     "step": {
       "user": {
-        "title": "TigerTag — Authenticatie",
-        "description": "Kies uw Firebase-authenticatiemethode.",
+        "title": "TigerTag — Aanmelden",
+        "description": "Kies hoe u uw TigerTag-account koppelt. Uw wachtwoord wordt alleen gebruikt om een sessietoken op te halen en wordt nooit opgeslagen.",
         "data": {
           "auth_mode": "Authenticatiemodus"
         }
       },
       "password": {
-        "title": "TigerTag — E-mail / Wachtwoord",
-        "description": "Voer uw TigerTag-inloggegevens in.",
+        "title": "TigerTag — E-mail / wachtwoord",
+        "description": "Voer uw TigerTag-gegevens in.",
         "data": {
           "email": "E-mailadres",
           "password": "Wachtwoord"
         }
       },
       "token": {
-        "title": "TigerTag — Firebase-token",
-        "description": "Plak het token uit de [TigerTag-Token 1.0.0.exe](https://github.com/Kenny3231/TigerTag) app op GitHub.",
+        "title": "TigerTag — Token",
+        "description": "Plak de refresh token verkregen met het hulpprogramma TigerTag-Token.",
         "data": {
           "email": "E-mailadres (optioneel)",
-          "refresh_token": "Token"
+          "refresh_token": "Refresh token"
         },
         "data_description": {
-          "email": "Laat leeg om de Firebase-UID als accountnaam te gebruiken."
+          "email": "Alleen om de invoer een naam te geven."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Opnieuw verbinden",
+        "description": "De sessie van {account} is verlopen. Voer uw wachtwoord OF een nieuwe refresh token in.",
+        "data": {
+          "email": "E-mailadres",
+          "password": "Wachtwoord",
+          "refresh_token": "Refresh token"
         }
       }
     },
     "error": {
       "invalid_auth": "Ongeldig e-mailadres of wachtwoord.",
-      "invalid_token": "Ongeldig of verlopen token.",
-      "cannot_connect": "Kan geen verbinding maken met Firebase.",
-      "unknown": "Onbekende fout. Controleer de logboeken."
+      "invalid_token": "Ongeldige of verlopen token.",
+      "cannot_connect": "TigerTag / Firebase onbereikbaar.",
+      "unknown": "Onverwachte fout — bekijk de logboeken.",
+      "missing_credentials": "Voer het wachtwoord of een refresh token in."
     },
     "abort": {
-      "already_configured": "Dit TigerTag-account is al geconfigureerd."
+      "already_configured": "Dit TigerTag-account is al geconfigureerd.",
+      "reauth_successful": "Opnieuw verbonden.",
+      "wrong_account": "Deze gegevens horen bij een ander TigerTag-account.",
+      "unique_id_mismatch": "Deze gegevens horen bij een ander TigerTag-account."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "TigerTag-opties",
-        "description": "Nog geen opties beschikbaar."
+        "description": "Verversing en meldingen.",
+        "data": {
+          "scan_interval": "Verversingsinterval",
+          "low_stock_threshold": "Drempel lage voorraad",
+          "enable_social": "Sociale functies & gamification inschakelen"
+        },
+        "data_description": {
+          "scan_interval": "Minimaal 5 min (TigerTag-aanbeveling om de Firestore-belasting te beperken).",
+          "low_stock_threshold": "Een spoel onder dit nettogewicht wordt als lage voorraad gemarkeerd.",
+          "enable_social": "Schakelt sensoren in voor Quests, TigerSquad, XP, Trofeeën, Vrienden, Vriendschapsverzoeken en Meldingen."
+        }
       }
     }
   },
   "selector": {
     "auth_mode": {
       "options": {
-        "password": "E-mail / Wachtwoord",
-        "token": "Token (uit de app)"
+        "password": "E-mail / wachtwoord",
+        "token": "Token"
       }
     }
   }

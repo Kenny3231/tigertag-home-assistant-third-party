@@ -21,7 +21,7 @@ update_spool_weight:
           mode: box
     container_weight:
       name: "Poids du support (grammes)"
-      description: "Mettre 0 si déjà déduit. Défaut : 0."
+      description: "Soustrait du poids saisi (poids brut). Mettre 0 si le poids est déjà net."
       required: false
       default: 0
       selector:
@@ -82,7 +82,7 @@ set_spool_rack:
           mode: box
     position:
       name: "Position"
-      description: "Position dans l'étage (commence à 1). Obligatoire si rack_id est fourni."
+      description: "Position dans l'étage (0 = première position, affichée 1). Obligatoire si rack_id est fourni. Les slots verrouillés sont refusés."
       required: false
       selector:
         number:
@@ -90,6 +90,32 @@ set_spool_rack:
           max: 999
           step: 1
           mode: box
+    depth:
+      name: "Profondeur"
+      description: "Rang dans les racks profonds (0 = devant, par défaut)."
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 3
+          step: 1
+          mode: box
+
+set_spool_container:
+  name: "Changer le support d'une bobine"
+  description: "Choisit la Masterspool (ou autre support) : la tare suit."
+  fields:
+    uid:
+      name: "UID de la bobine"
+      required: true
+      selector:
+        text:
+    container_id:
+      name: "ID du support"
+      description: "ex: bambu_grey (voir l'attribut containers de sensor.tigertag_statistiques)"
+      required: true
+      selector:
+        text:
 
 set_spool_tare:
   name: "Définir la tare d'une bobine"
@@ -129,3 +155,13 @@ fetch_bambu_profiles:
 refresh:
   name: "Rafraîchir l'inventaire TigerTag"
   description: "Force une mise à jour immédiate depuis Firebase."
+
+nfc_scan:
+  name: "Signaler un scan NFC"
+  description: "Ouvre la fiche de la bobine dans les cartes TigerTag (événement tigertag_nfc_scan). Utilisable depuis une étiquette NFC de l'app compagnon HA."
+  fields:
+    uid:
+      name: "UID de la bobine"
+      required: true
+      selector:
+        text:

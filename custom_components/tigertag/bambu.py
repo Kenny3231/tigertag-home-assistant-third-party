@@ -10,6 +10,7 @@ Point d'entrée principal : build_ams_payload()
 from __future__ import annotations
 
 import logging
+import re
 from typing import TYPE_CHECKING, Any
 
 from .const import (
@@ -41,7 +42,13 @@ def resolve_tray_type(
     serait injectée dans la commande MQTT envoyée à l'imprimante.
     """
     raw = resolve_reference(coordinator, "material", spool_data.get("id_material"))
-    tray_type = raw.upper() if raw else "PLA"
+    tray_type = raw.upper().strip() if raw else "PLA"
+
+    # "PLA HIGH SPEED", "PETG-CF", "PLA+" → type de base whitelisté
+    if tray_type not in BAMBU_VALID_TRAY_TYPES:
+        base = re.split(r"[\s\-+_/]+", tray_type, maxsplit=1)[0]
+        if base in BAMBU_VALID_TRAY_TYPES:
+            return base
 
     if tray_type not in BAMBU_VALID_TRAY_TYPES:
         _LOGGER.warning(
