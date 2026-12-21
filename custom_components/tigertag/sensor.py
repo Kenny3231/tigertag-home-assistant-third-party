@@ -284,8 +284,8 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
         thr       = self.coordinator.low_stock_threshold
 
         seen: set[str] = set()
-        count_unique = count_ams = count_no_loc = count_low = count_refill = twin_pairs = count_digital = 0
-        total_weight = 0.0
+        count_unique = count_in_rack = count_ams = count_no_loc = count_low = count_refill = twin_pairs = count_single = count_digital = 0
+        total_weight = weight_twin = weight_single = total_capacity = 0.0
         low_uids: list[str] = []
 
         for uid, spool in inventory.items():
@@ -293,15 +293,33 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
                 continue
             seen.add(uid)
             count_unique += 1
-            if spool.get("twin_tag_uid"):
-                seen.add(spool["twin_tag_uid"])
+            twin_uid = spool.get("twin_tag_uid")
+            twin_spool = inventory.get(twin_uid) if twin_uid else None
+            if twin_uid:
+                seen.add(twin_uid)
                 twin_pairs += 1
+            else:
+                count_single += 1
 
-            w = spool_weight(spool) or 0.0
+            w = spool_weight(spool)
+            if w is None and twin_spool:
+                w = spool_weight(twin_spool)
+            w = w or 0.0
             total_weight += w
-            if spool.get("rack_id"):
+            if twin_uid:
+                weight_twin += w
+            else:
+                weight_single += w
+
+            cap = spool.get("measure_gr") or spool.get("measure") or spool.get("capacity") or 0
+            try:
+                total_capacity += float(cap)
+            except (TypeError, ValueError):
                 pass
-            elif self.coordinator.get_location(uid):
+
+            if spool.get("rack_id") or (twin_spool and twin_spool.get("rack_id")):
+                count_in_rack += 1
+            elif self.coordinator.get_location(uid) or (twin_uid and self.coordinator.get_location(twin_uid)):
                 count_ams += 1
             else:
                 count_no_loc += 1
@@ -313,11 +331,14 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             if spool_tier(spool).startswith("TigerData"):
                 count_digital += 1
 
+        fill_pct = round((total_weight / total_capacity) * 100, 1) if total_capacity > 0 else 0.0
         self._attr_native_value = count_unique
         attrs: dict[str, Any] = {
             "count_unique":        count_unique,
             "count_total_tags":    len(inventory),
             "count_twin_pairs":    twin_pairs,
+            "count_single":        count_single,
+            "count_in_rack":       count_in_rack,
             "count_in_ams":        count_ams,
             "count_no_location":   count_no_loc,
             "count_low_stock":     count_low,
@@ -327,6 +348,13 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             "low_stock_uids":      low_uids,
             "total_weight_g":      round(total_weight, 1),
             "total_weight_kg":     round(total_weight / 1000, 3),
+            "weight_twin_g":       round(weight_twin, 1),
+            "weight_twin_kg":      round(weight_twin / 1000, 3),
+            "weight_single_g":     round(weight_single, 1),
+            "weight_single_kg":    round(weight_single / 1000, 3),
+            "total_capacity_g":    round(total_capacity, 1),
+            "total_capacity_kg":   round(total_capacity / 1000, 3),
+            "fill_percent":        fill_pct,
         }
         if containers := container_list(data.get("references") or {}, data.get("container_overrides")):
             attrs["containers"] = containers
