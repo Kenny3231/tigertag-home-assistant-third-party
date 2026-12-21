@@ -126,12 +126,20 @@ const CSS = `
   color: var(--secondary-text-color); cursor: pointer;
 }
 .tt-rk-reset:hover { border-color: var(--tt-green); color: var(--tt-green); }
+.tt-rk-seg { display: inline-flex; background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 10px; padding: 2px; gap: 2px; }
+.tt-rk-seg button {
+  border: none; background: transparent; color: var(--secondary-text-color); font-size: 11px; font-weight: 600;
+  padding: 4px 9px; border-radius: 7px; cursor: pointer; transition: all .15s;
+}
+.tt-rk-seg button.active { background: var(--tt-green); color: #fff; }
 .tt-rk-lock {
-  margin-left: auto; font-size: 11px; font-weight: 600; padding: 6px 12px; border-radius: 10px;
+  font-size: 11px; font-weight: 600; padding: 6px 11px; border-radius: 10px;
   border: 1px solid var(--divider-color); background: var(--secondary-background-color);
   color: var(--primary-text-color); cursor: pointer; transition: all .15s;
 }
 .tt-rk-lock.unlocked { background: rgba(16,185,129,.16); border-color: var(--tt-green); color: var(--tt-green); }
+.tt-rk-lock.block-mode { background: rgba(239,68,68,.16); border-color: var(--tt-red); color: var(--tt-red); }
+.tt-rk-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 .tt-rack-canvas {
   position: relative; width: 100%; min-height: 360px; overflow: auto;
@@ -191,7 +199,41 @@ const CSS = `
 .tt-rslot.drag-over { border-color: var(--tt-green) !important; border-style: solid !important; box-shadow: 0 0 0 3px rgba(16,185,129,.35); transform: scale(1.08); }
 .tt-rslot.dimmed { opacity: .2; filter: grayscale(.6); }
 .tt-rslot.highlighted { border-color: #fff; box-shadow: 0 0 0 2px var(--tt-green), 0 0 14px rgba(16,185,129,.6); transform: translateY(-2px); }
-.tt-rslot.locked { border-style: solid; align-items: center; font-size: 12px; opacity: .45; cursor: not-allowed; }
+.tt-rslot.locked {
+  border-style: solid; border-color: rgba(255,255,255,.12); align-items: center; font-size: 12px;
+  background: repeating-linear-gradient(-45deg, rgba(255,255,255,.04) 0 6px, transparent 6px 12px);
+  cursor: pointer; opacity: .75;
+}
+.tt-rslot.locked:hover { border-color: var(--tt-red); opacity: 1; }
+.tt-rslot.can-block { cursor: pointer; }
+.tt-rslot.can-block:hover { border-color: var(--tt-red) !important; background: rgba(239,68,68,.12); }
+
+/* Mode Photos dans la vue Racks (façon Tiger Studio Manager) */
+.tt-racks-photo .tt-col-nums span { width: 46px; }
+.tt-racks-photo .tt-rslot { width: 46px; height: 46px; border-radius: 9px; align-items: center; }
+.tt-racks-photo .tt-rslot.occupied { padding: 2px; border-width: 2px; }
+.tt-rslot-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; background: #fff; }
+.tt-rslot-solid { width: 100%; height: 100%; border-radius: 6px; }
+
+/* Tooltip enrichi façon Studio (photo + marque + slot + barre de poids) */
+.tt-tip {
+  position: fixed; pointer-events: none; z-index: 999; display: none;
+  background: #111622; color: #f8fafc; border: 1px solid rgba(255,255,255,.16);
+  border-radius: 12px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(0,0,0,.68); min-width: 225px;
+}
+.tt-tip.show { display: block; }
+.tt-tip-row { display: flex; align-items: center; gap: 10px; }
+.tt-tip-thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; background: #fff; border: 2px solid var(--tip-col, #888); }
+.tt-tip-info { flex: 1; min-width: 0; }
+.tt-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tt-tip-sw { width: 14px; height: 24px; border-radius: 4px; flex: none; border: 1px solid rgba(255,255,255,.25); }
+.tt-tip-brand { font-size: 13px; font-weight: 800; color: #fff; }
+.tt-tip-sub { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-tip-slot { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(245,158,11,.15); color: #f59e0b; border: 1px solid rgba(245,158,11,.45); white-space: nowrap; }
+.tt-tip-meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; margin-top: 8px; }
+.tt-tip-pct { font-weight: 800; color: #f59e0b; }
+.tt-tip-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; }
+.tt-tip-bar > i { display: block; height: 100%; border-radius: 99px; }
 .tt-rslot-fill {
   width: 100%; border-radius: 4px; display: flex; align-items: center; justify-content: center;
   transition: height .2s ease;
@@ -744,6 +786,8 @@ class TigerTagCard extends HTMLElement {
     this._colorFilter = null;   // { mode: "hue", a, b } | { mode: "mono", a, b }
     this._rackDepths  = {};     // { rack_id: depthIndex }
     this._rackLayoutLocked = true; // disposition verrouillée par défaut
+    this._rackBlockMode    = false; // mode blocage/déblocage des slots au clic
+    this._rackViewStyle    = (localStorage.getItem("tigertag_rack_style") === "photo") ? "photo" : "gauge";
     this._editWeight  = null;
     this._initialized = false;
     this._refreshing  = false;
@@ -1751,22 +1795,56 @@ class TigerTagCard extends HTMLElement {
     try { localStorage.setItem("tigertag_rack_layout_v1", JSON.stringify(layout)); } catch {}
   }
 
-  _bindRackTip(el, s) {
+  _bindRackTip(el, s, slotCode = null) {
     const tip = this._domTip;
     if (!tip) return;
     const move = e => {
-      tip.style.left = Math.min(window.innerWidth - 210, e.clientX + 14) + "px";
-      tip.style.top  = Math.min(window.innerHeight - 95, e.clientY + 14) + "px";
+      tip.style.left = Math.min(window.innerWidth - 260, e.clientX + 14) + "px";
+      tip.style.top  = Math.min(window.innerHeight - 130, e.clientY + 14) + "px";
     };
     el.addEventListener("mouseenter", e => {
-      tip.innerHTML = `<div class="tt-tip-top"><span class="tt-tip-sw" style="background:${this._colorBackground(s)}"></span>
-        <div><div class="tt-tip-name">${this._esc(s.name)}</div><div class="tt-tip-sub">${this._esc(s.brand || "")} · ${this._esc(s.material || "")}</div></div></div>
-        <div class="tt-tip-meta"><span>Poids net</span><b>${Math.round(s.weight)} g / ${s.capacity} g</b></div>`;
+      const pct = this._pct(s.weight, s.capacity);
+      const bc  = this._barColor(s.weight, s.capacity);
+      const col = s.color_hex || "#888888";
+      const thumb = s.img_url
+        ? `<img class="tt-tip-thumb" style="--tip-col:${this._esc(col)}" src="${this._esc(s.img_url)}" alt="">`
+        : `<div class="tt-tip-thumb" style="--tip-col:${this._esc(col)};background:${this._colorBackground(s)}"></div>`;
+      const code = slotCode || s.rack_slot || "";
+      tip.innerHTML = `<div class="tt-tip-row">
+        ${thumb}
+        <div class="tt-tip-info">
+          <div class="tt-tip-head">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0">
+              <span class="tt-tip-sw" style="background:${this._colorBackground(s)}"></span>
+              <div style="min-width:0">
+                <div class="tt-tip-brand">${this._esc(s.brand || s.name)}</div>
+                <div class="tt-tip-sub">${this._esc(s.material || "")}${s.name ? " · " + this._esc(s.name) : ""}</div>
+              </div>
+            </div>
+            ${code ? `<span class="tt-tip-slot">${this._esc(code)}</span>` : ""}
+          </div>
+          <div class="tt-tip-meta"><span><b>${Math.round(s.weight)}</b> / ${s.capacity} g</span><span class="tt-tip-pct">${pct}%</span></div>
+          <div class="tt-tip-bar"><i style="width:${pct}%;background:${bc}"></i></div>
+        </div>
+      </div>`;
       tip.classList.add("show");
       move(e);
     });
     el.addEventListener("mousemove", move);
     el.addEventListener("mouseleave", () => tip.classList.remove("show"));
+  }
+
+  async _toggleSlotLock(rackId, level, position, depth, code, currentlyLocked) {
+    try {
+      await this._hass.callService("tigertag", "toggle_rack_slot_lock", {
+        rack_id: rackId, level, position, depth,
+      });
+      this._toast(currentlyLocked ? `Slot ${code} débloqué` : `Slot ${code} bloqué`, "ok");
+      this._dataHash = null;
+      this._renderGrid();
+    } catch (err) {
+      this._fail("Modification du slot impossible", err);
+    }
   }
 
   async _dropSpoolToRack(uid, rackId, level, position, depth, occupant) {
@@ -1867,19 +1945,55 @@ class TigerTagCard extends HTMLElement {
     const inRacks = allSpools.filter(s => s.rack_id);
     const inAms = allSpools.filter(s => s.ams_entity && !s.rack_id);
     const unplaced = allSpools.filter(s => !s.rack_id && !s.ams_entity);
+    const totalLocked = racks.reduce((acc, r) => {
+      const dc = Math.max(1, r.depth_count || 1);
+      let cnt = 0;
+      for (const k of (r.locked_slots || [])) cnt += (k.length === 2 ? dc : 1);
+      return acc + cnt;
+    }, 0);
     const totalSlots = racks.reduce((acc, r) => acc + (r.level_count || 0) * (r.position_count || 0) * Math.max(1, r.depth_count || 1), 0);
-    const pctOcc = totalSlots ? Math.round((inRacks.length / totalSlots) * 100) : 0;
+    const usableSlots = Math.max(0, totalSlots - totalLocked);
+    const pctOcc = usableSlots ? Math.round((inRacks.length / usableSlots) * 100) : 0;
 
-    // 1. Barre KPIs Racks + bouton reset disposition
+    // 1. Barre KPIs Racks + contrôles (Jauge/Photos, Bloquer slots, Verrouiller disposition)
     const kpis = document.createElement("div");
     kpis.className = "tt-rk-kpis";
     kpis.innerHTML = `
       <div class="tt-rk-kpi"><strong>${racks.length}</strong><span>Racks</span></div>
-      <div class="tt-rk-kpi" style="min-width:140px"><strong>${inRacks.length} / ${totalSlots}</strong><span>Slots occupés</span><div class="tt-rk-bar"><i style="width:${pctOcc}%"></i></div></div>
-      <div class="tt-rk-kpi"><strong>${Math.max(0, totalSlots - inRacks.length)}</strong><span>Libres</span></div>
+      <div class="tt-rk-kpi" style="min-width:140px"><strong>${inRacks.length} / ${usableSlots}</strong><span>Slots occupés</span><div class="tt-rk-bar"><i style="width:${pctOcc}%"></i></div></div>
+      <div class="tt-rk-kpi"><strong>${Math.max(0, usableSlots - inRacks.length)}</strong><span>Libres</span></div>
+      <div class="tt-rk-kpi"><strong>${totalLocked}</strong><span>Bloqués</span></div>
       <div class="tt-rk-kpi"><strong>${inAms.length}</strong><span>Dans AMS</span></div>
       <div class="tt-rk-kpi"><strong>${unplaced.length}</strong><span>Non rangées</span></div>
     `;
+    const actions = document.createElement("div");
+    actions.className = "tt-rk-actions";
+
+    const styleSeg = document.createElement("div");
+    styleSeg.className = "tt-rk-seg";
+    for (const [val, lbl] of [["gauge", "🎨 Jauge"], ["photo", "🖼️ Photos"]]) {
+      const b = document.createElement("button");
+      b.className = this._rackViewStyle === val ? "active" : "";
+      b.textContent = lbl;
+      b.addEventListener("click", () => {
+        this._rackViewStyle = val;
+        try { localStorage.setItem("tigertag_rack_style", val); } catch {}
+        this._renderRacksView(filteredSpools);
+      });
+      styleSeg.appendChild(b);
+    }
+    actions.appendChild(styleSeg);
+
+    const blockBtn = document.createElement("button");
+    blockBtn.className = "tt-rk-lock" + (this._rackBlockMode ? " block-mode" : "");
+    blockBtn.title = "Cliquer sur un slot vide ou bloqué pour le bloquer/débloquer (ou clic droit à tout moment)";
+    blockBtn.textContent = this._rackBlockMode ? "🚫 Fin blocage slots" : "🚫 Bloquer slots";
+    blockBtn.addEventListener("click", () => {
+      this._rackBlockMode = !this._rackBlockMode;
+      this._renderRacksView(filteredSpools);
+    });
+    actions.appendChild(blockBtn);
+
     const lockBtn = document.createElement("button");
     lockBtn.className = "tt-rk-lock" + (this._rackLayoutLocked ? "" : " unlocked");
     lockBtn.textContent = this._rackLayoutLocked ? "🔒 Déplacer les racks" : "🔓 Verrouiller la disposition";
@@ -1887,7 +2001,7 @@ class TigerTagCard extends HTMLElement {
       this._rackLayoutLocked = !this._rackLayoutLocked;
       this._renderRacksView(filteredSpools);
     });
-    kpis.appendChild(lockBtn);
+    actions.appendChild(lockBtn);
 
     if (!this._rackLayoutLocked) {
       const resetBtn = document.createElement("button");
@@ -1897,13 +2011,16 @@ class TigerTagCard extends HTMLElement {
         this._saveRackLayout({});
         this._renderRacksView(filteredSpools);
       });
-      kpis.appendChild(resetBtn);
+      actions.appendChild(resetBtn);
     }
+    kpis.appendChild(actions);
     this._domRacks.appendChild(kpis);
 
     // 2. Canvas libre pour les Racks et les Imprimantes Bambu Lab
     const canvas = document.createElement("div");
-    canvas.className = "tt-rack-canvas" + (this._rackLayoutLocked ? "" : " unlocked");
+    canvas.className = "tt-rack-canvas"
+      + (this._rackLayoutLocked ? "" : " unlocked")
+      + (this._rackViewStyle === "photo" ? " tt-racks-photo" : "");
     const layout = this._loadRackLayout();
     let autoX = 16, autoY = 16, rowMaxH = 0;
     const canvasW = Math.max(960, this._domRacks.clientWidth || 1100);
@@ -1946,34 +2063,59 @@ class TigerTagCard extends HTMLElement {
 
       const box = document.createElement("div");
       box.className = "tt-rack-box";
-      const total = levels * positions * depthCount;
+      const rackLockedCount = locked.reduce((acc, k) => acc + (k.length === 2 ? depthCount : 1), 0);
+      const total = Math.max(0, levels * positions * depthCount - rackLockedCount);
       box.innerHTML = `<div class="tt-rack-head">
         <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small></div>
         <span class="tt-drag-handle" title="Déplacer ce rack">✥</span>
       </div>`;
 
+      const isPhoto = this._rackViewStyle === "photo";
       const makeSlot = (l, p, d) => {
         const el = document.createElement("div");
         const code = `${this._levelName(rack, l)}${this._positionName(rack, p)}${d ? "·" + (d + 1) : ""}`;
         const occ = bySlot.get(`${l}:${p}:${d}`);
         if (isLocked(l, p, d)) {
-          el.className = "tt-rslot locked"; el.title = `${code} verrouillé`; el.textContent = "🔒";
+          el.className = "tt-rslot locked";
+          el.title = `[${code}] Slot bloqué — cliquer (mode blocage) ou clic droit pour débloquer`;
+          el.addEventListener("contextmenu", e => {
+            e.preventDefault();
+            this._toggleSlotLock(rack.id, l, p, d, code, true);
+          });
+          if (this._rackBlockMode) {
+            el.addEventListener("click", () => this._toggleSlotLock(rack.id, l, p, d, code, true));
+          }
           return el;
         }
-        el.className = "tt-rslot" + (occ ? " occupied" : "");
-        el.title = code;
+        el.className = "tt-rslot" + (occ ? " occupied" : "") + (!occ && this._rackBlockMode ? " can-block" : "");
+        el.title = occ ? code : `[${code}] Libre — clic droit pour bloquer`;
         if (occ) {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
-          const pct = Math.max(16, this._pct(occ.weight, occ.capacity));
-          el.innerHTML = `<div class="tt-rslot-fill" style="height:${pct}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 4))}</span></div>`;
-          this._bindRackTip(el, occ);
+          if (isPhoto) {
+            el.style.borderColor = occ.color_hex || "rgba(255,255,255,.3)";
+            el.innerHTML = occ.img_url
+              ? `<img class="tt-rslot-photo" src="${this._esc(occ.img_url)}" alt="" loading="lazy">`
+              : `<div class="tt-rslot-solid" style="background:${this._colorBackground(occ)}"></div>`;
+          } else {
+            const pct = Math.max(16, this._pct(occ.weight, occ.capacity));
+            el.innerHTML = `<div class="tt-rslot-fill" style="height:${pct}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 4))}</span></div>`;
+          }
+          this._bindRackTip(el, occ, code);
           el.addEventListener("click", () => this._openPanel(occ));
           el.addEventListener("dragstart", e => {
             this._dragSpoolUid = occ.uid;
             e.dataTransfer.setData("text/plain", occ.uid);
             this._domTip?.classList.remove("show");
           });
+        } else {
+          el.addEventListener("contextmenu", e => {
+            e.preventDefault();
+            this._toggleSlotLock(rack.id, l, p, d, code, false);
+          });
+          if (this._rackBlockMode) {
+            el.addEventListener("click", () => this._toggleSlotLock(rack.id, l, p, d, code, false));
+          }
         }
         el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag-over"); });
         el.addEventListener("dragleave", () => el.classList.remove("drag-over"));

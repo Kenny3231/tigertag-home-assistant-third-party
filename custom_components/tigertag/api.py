@@ -738,6 +738,15 @@ class TigerTagApiClient:
         """Place (ou retire) une ou plusieurs bobines au même endroit, atomiquement."""
         await self.set_rack_assignments([(d, rack_id, level, position, depth) for d in doc_ids])
 
+    async def set_rack_locked_slots(self, rack_id: str, locked_slots: list[list[int]]) -> None:
+        """Met à jour `lockedSlots` sur un rack existant (format 'étage:position[:profondeur]')."""
+        values = [{"stringValue": ":".join(str(x) for x in entry)} for entry in locked_slots]
+        fields = {
+            "lockedSlots": {"arrayValue": {"values": values}},
+            "lastUpdate":  _to_fs_int(_now_ms()),
+        }
+        await self._commit([self._update_write(self._user_path("racks", rack_id), fields)])
+
     async def set_weight(self, doc_ids: list[str], weight: int) -> None:
         """Poids net disponible (g) — bobine + twin dans le même commit."""
         fields = {"weight_available": _to_fs_int(max(0, int(weight)))}

@@ -29,6 +29,7 @@ from .const import (
     SERVICE_SET_CONTAINER,
     SERVICE_SET_RACK,
     SERVICE_SET_TARE,
+    SERVICE_TOGGLE_LOCK,
     SERVICE_UPDATE_WEIGHT,
 )
 from .coordinator import TigerTagDataUpdateCoordinator
@@ -66,6 +67,12 @@ SET_RACK_SCHEMA = vol.Schema({
     vol.Optional("level"):    vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=99))),
     vol.Optional("position"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=999))),
     vol.Optional("depth"):    vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=3))),
+})
+TOGGLE_LOCK_SCHEMA = vol.Schema({
+    vol.Required("rack_id"):  vol.All(cv.string, vol.Length(min=1, max=128)),
+    vol.Required("level"):    vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
+    vol.Required("position"): vol.All(vol.Coerce(int), vol.Range(min=0, max=999)),
+    vol.Optional("depth", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=3)),
 })
 BAMBU_AMS_SCHEMA = vol.Schema({
     vol.Required("uid"):            _UID,
@@ -219,6 +226,58 @@ async def async_set_rack(
     _push(coord)
 
 
+async def async_toggle_rack_slot_lock(
+    coord: TigerTagDataUpdateCoordinator,
+    rack_id: str,
+    level: int,
+    position: int,
+    depth: int = 0,
+) -> bool:
+    """Bloque ou débloque un emplacement de rack dans Firestore. Retourne le nouvel état (True = bloqué)."""
+    if not is_valid_doc_id(rack_id):
+        raise ServiceValidationError(f"rack_id invalide : {rack_id!r}")
+    rack = (coord.data or {}).get("racks", {}).get(rack_id)
+    if not rack:
+        raise ServiceValidationError(f"Rack {rack_id} introuvable")
+    if rack["level_count"] and level >= rack["level_count"]:
+        raise ServiceValidationError(f"Étage {level} hors du rack « {rack['name']} »")
+    if rack["position_count"] and position >= rack["position_count"]:
+        raise ServiceValidationError(f"Position {position} hors du rack « {rack['name']} »")
+    depth_count = max(1, rack.get("depth_count", 1))
+    if depth >= depth_count:
+        raise ServiceValidationError(f"Profondeur {depth} hors du rack « {rack['name']} »")
+
+    locked = [list(x) for x in (rack.get("locked_slots") or [])]
+    key3 = [level, position, depth]
+    key2 = [level, position]
+
+    if key3 in locked or key2 in locked:
+        # Déblocage : si verrouillage ancien (colonne entière), on débloque uniquement ce rang
+        if key2 in locked:
+            locked = [x for x in locked if x != key2]
+            if depth_count > 1:
+                for d in range(depth_count):
+                    if d != depth and [level, position, d] not in locked:
+                        locked.append([level, position, d])
+        else:
+            locked = [x for x in locked if x != key3]
+        now_locked = False
+    else:
+        inventory = (coord.data or {}).get("inventory", {})
+        for sp in inventory.values():
+            if (sp.get("rack_id"), sp.get("spool_level"), sp.get("spool_position"), sp.get("spool_depth") or 0) == (rack_id, level, position, depth):
+                raise ServiceValidationError(
+                    f"Impossible de bloquer {slot_label(rack, level, position, depth)} : une bobine y est rangée"
+                )
+        locked.append(key3 if depth_count > 1 else key2)
+        now_locked = True
+
+    await _firestore(coord.client.set_rack_locked_slots(rack_id, locked))
+    rack["locked_slots"] = locked
+    _push(coord)
+    return now_locked
+
+
 # ── Handlers de services ─────────────────────────────────────────────────────
 
 async def _handle_update_weight(call: ServiceCall) -> None:
@@ -243,6 +302,16 @@ async def _handle_set_rack(call: ServiceCall) -> None:
         call.data.get("level"),
         call.data.get("position"),
         call.data.get("depth"),
+    )
+
+
+async def _handle_toggle_lock(call: ServiceCall) -> None:
+    await async_toggle_rack_slot_lock(
+        get_coordinator(call.hass),
+        call.data["rack_id"],
+        int(call.data["level"]),
+        int(call.data["position"]),
+        int(call.data.get("depth", 0)),
     )
 
 
@@ -425,6 +494,7 @@ def async_register_services(hass: HomeAssistant) -> None:
     for name, handler, schema in (
         (SERVICE_UPDATE_WEIGHT,  _handle_update_weight,  UPDATE_WEIGHT_SCHEMA),
         (SERVICE_SET_RACK,       _handle_set_rack,       SET_RACK_SCHEMA),
+        (SERVICE_TOGGLE_LOCK,    _handle_toggle_lock,    TOGGLE_LOCK_SCHEMA),
         (SERVICE_SET_TARE,       _handle_set_tare,       SET_TARE_SCHEMA),
         (SERVICE_BAMBU_AMS,      _handle_bambu_ams,      BAMBU_AMS_SCHEMA),
         (SERVICE_FETCH_PROFILES, _handle_fetch_profiles, FETCH_PROFILES_SCHEMA),

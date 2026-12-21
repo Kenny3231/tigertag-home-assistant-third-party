@@ -7,11 +7,21 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Non publié]
+
+### Corrigé
+- `tools/tigertag-token` : la configuration Firebase est relayée par le serveur local de l'outil. Son téléchargement direct par la page était bloqué (CORS), la connexion échouait.
+
+---
+
 ## [3.5.0] — 2026-12-21
 
 ### Optimisé
 - **Deux appareils Home Assistant distincts** : **TigerTag Studio** (bobines, stock, rack, balances) et **TigerTag Social** (rattaché via `via_device`, créé uniquement si l'option sociale est activée et nettoyé automatiquement si désactivée).
 - **Catégorie Diagnostic** (`EntityCategory.DIAGNOSTIC`) sur les compteurs techniques (`balances`, `puces`, `puces_certifiees`, `soutien`) pour alléger la liste des capteurs principaux.
+- **Vue `Racks` interactive** (Style Studio+ `🎨 Jauge` ou `🖼️ Photos`, 3D Escalier multi-étages, imprimantes Bambu Lab AMS/EXT., drag & drop complet, verrouillage de la disposition des racks, infobulle enrichie avec photo et jauge).
+- **Service `tigertag.toggle_rack_slot_lock`** : bloquer / débloquer facilement des slots de stockage directement depuis la vue Racks (mode `🚫 Bloquer slots` ou clic droit), synchronisé avec Firestore / Tiger Studio.
+- **Spectre couleur linéaire HSL** avec sélection de zone glissable et barre neutre Blanc/Gris/Noir.
 - **Noms de bobines distinctifs** : les puces RFID hex utilisent désormais les 6 premiers caractères de l'UID (au lieu des 5 derniers souvent identiques comme `D1080`), permettant de distinguer visuellement chaque tag jumeau sans casser les `entity_id` ni l'app mobile TigerHome NFC.
 
 ### Corrigé & Sécurité Firebase

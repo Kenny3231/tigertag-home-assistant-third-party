@@ -152,6 +152,38 @@ fetch_bambu_profiles:
       selector:
         text:
 
+toggle_rack_slot_lock:
+  name: Bloquer / débloquer un emplacement de rack
+  description: Verrouille ou déverrouille un slot de stockage dans Firestore (synchronisé avec Tiger Studio).
+  fields:
+    rack_id:
+      name: ID du rack
+      required: true
+      selector:
+        text:
+    level:
+      name: Étage (0 = A)
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 99
+    position:
+      name: Position (0 = 1)
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 999
+    depth:
+      name: Profondeur (0 = devant)
+      required: false
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 3
+
 refresh:
   name: "Rafraîchir l'inventaire TigerTag"
   description: "Force une mise à jour immédiate depuis Firebase."
