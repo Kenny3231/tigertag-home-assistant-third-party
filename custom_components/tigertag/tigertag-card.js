@@ -201,16 +201,58 @@ const CSS = `
 .tt-env-pill.warn { background: rgba(245,158,11,.18); border-color: #f59e0b; color: #fbbf24; }
 .tt-env-pill.crit { background: rgba(239,68,68,.2); border-color: #ef4444; color: #f87171; }
 
-@keyframes tt-pulse-warn {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(245,158,11,.55), 0 0 10px rgba(245,158,11,.25); border-color: #f59e0b; }
-  50%      { box-shadow: 0 0 0 3px rgba(245,158,11,.95), 0 0 22px rgba(245,158,11,.6);  border-color: #fbbf24; }
+@keyframes tt-bg-warn {
+  0%, 100% {
+    background: linear-gradient(145deg, rgba(245,158,11,.10), rgba(245,158,11,.02));
+    box-shadow: 0 0 0 1px rgba(245,158,11,.55), 0 0 12px rgba(245,158,11,.2);
+    border-color: #f59e0b;
+  }
+  50% {
+    background: linear-gradient(145deg, rgba(245,158,11,.32), rgba(245,158,11,.12));
+    box-shadow: 0 0 0 3px rgba(245,158,11,.95), 0 0 26px rgba(245,158,11,.55);
+    border-color: #fbbf24;
+  }
 }
-@keyframes tt-pulse-crit {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(239,68,68,.65), 0 0 12px rgba(239,68,68,.35); border-color: #ef4444; }
-  50%      { box-shadow: 0 0 0 3.5px rgba(239,68,68,1), 0 0 26px rgba(239,68,68,.75); border-color: #f87171; }
+@keyframes tt-bg-crit {
+  0%, 100% {
+    background: linear-gradient(145deg, rgba(239,68,68,.12), rgba(239,68,68,.03));
+    box-shadow: 0 0 0 1.5px rgba(239,68,68,.65), 0 0 14px rgba(239,68,68,.25);
+    border-color: #ef4444;
+  }
+  50% {
+    background: linear-gradient(145deg, rgba(239,68,68,.38), rgba(239,68,68,.16));
+    box-shadow: 0 0 0 3.5px rgba(239,68,68,1), 0 0 30px rgba(239,68,68,.75);
+    border-color: #f87171;
+  }
 }
-.tt-alert-warn { animation: tt-pulse-warn 1.8s ease-in-out infinite; border-color: #f59e0b !important; }
-.tt-alert-crit { animation: tt-pulse-crit 1.1s ease-in-out infinite; border-color: #ef4444 !important; }
+@keyframes tt-blink-warn {
+  0%, 49%  { background: rgba(245,158,11,.28); border-color: #fbbf24; box-shadow: 0 0 20px rgba(245,158,11,.55); }
+  50%, 100% { background: var(--card-background-color); border-color: rgba(245,158,11,.45); box-shadow: none; }
+}
+@keyframes tt-blink-crit {
+  0%, 49%  { background: rgba(239,68,68,.34); border-color: #f87171; box-shadow: 0 0 24px rgba(239,68,68,.7); }
+  50%, 100% { background: var(--card-background-color); border-color: rgba(239,68,68,.45); box-shadow: none; }
+}
+@keyframes tt-pill-bounce {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.1); }
+}
+.tt-alert-warn { animation: tt-bg-warn 1.9s ease-in-out infinite; border-color: #f59e0b !important; }
+.tt-alert-crit { animation: tt-bg-crit 1.15s ease-in-out infinite; border-color: #ef4444 !important; }
+.tt-alert-warn.fx-blink { animation: tt-blink-warn 1.2s step-end infinite; }
+.tt-alert-crit.fx-blink { animation: tt-blink-crit 0.8s step-end infinite; }
+.tt-alert-warn.fx-subtle { animation: none; box-shadow: 0 0 0 2px rgba(245,158,11,.75), 0 0 16px rgba(245,158,11,.3); }
+.tt-alert-crit.fx-subtle { animation: none; box-shadow: 0 0 0 2.5px rgba(239,68,68,.9), 0 0 20px rgba(239,68,68,.45); }
+.tt-alert-warn .tt-env-pill.warn, .tt-alert-crit .tt-env-pill.crit { animation: tt-pill-bounce 1.2s ease-in-out infinite; }
+.tt-color-picker-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--divider-color); cursor: pointer; font-size: 11px; font-weight: 700;
+  background: linear-gradient(90deg, rgba(255,42,42,.22), rgba(255,180,0,.22), rgba(34,197,94,.22), rgba(59,130,246,.22), rgba(168,85,247,.22));
+  color: var(--primary-text-color); position: relative;
+}
+.tt-color-picker-btn input[type=color] {
+  position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+}
 .tt-depth-shelf.tt-alert-warn, .tt-rack-row.tt-alert-warn {
   border: 1.5px solid #f59e0b; border-radius: 9px; padding: 6px;
 }
@@ -2189,13 +2231,18 @@ class TigerTagCard extends HTMLElement {
         pills.push(`<span class="tt-env-pill ${cls}" title="${this._esc(st.attributes?.friendly_name || cfg.hum)}">💧 ${Math.round(v)}%</span>`);
       }
     }
-    return { level, html: pills.length ? `<span class="tt-env-badges">${pills.join("")}</span>` : "" };
+    const fxCls = (lvl, fx) => {
+      if (lvl !== "crit" && lvl !== "warn") return "";
+      const base = lvl === "crit" ? " tt-alert-crit" : " tt-alert-warn";
+      return base + (fx === "blink" ? " fx-blink" : fx === "subtle" ? " fx-subtle" : "");
+    };
+    return { level, effect: cfg.effect || "pulse", cls: fxCls(level, cfg.effect || "pulse"), html: pills.length ? `<span class="tt-env-badges">${pills.join("")}</span>` : "" };
   }
 
   _openEnvModal(boxKey, boxTitle, subGroups) {
     const allCfg = this._loadEnvConfig();
     const layout = this._loadRackLayout();
-    const cur = allCfg[boxKey] || { temp: "", hum: "", tWarn: 30, tCrit: 40, hWarn: 45, hCrit: 55, sub: {} };
+    const cur = allCfg[boxKey] || { temp: "", hum: "", tWarn: 30, tCrit: 40, hWarn: 45, hCrit: 55, effect: "pulse", sub: {} };
     let chosenColor = layout[boxKey]?.color || "";
     const temps = this._haEnvEntities("temp");
     const hums  = this._haEnvEntities("hum");
@@ -2204,7 +2251,10 @@ class TigerTagCard extends HTMLElement {
         `<option value="${this._esc(s.entity_id)}"${s.entity_id === selected ? " selected" : ""}>${this._esc(s.attributes?.friendly_name || s.entity_id)} (${this._esc(s.state)}${this._esc(s.attributes?.unit_of_measurement || "")})</option>`
       ).join("");
 
-    const PRESETS = ["#10b981", "#38bdf8", "#f59e0b", "#a855f7", "#ef4444", "#64748b"];
+    const PRESETS = [
+      "#10b981", "#06b6d4", "#38bdf8", "#3b82f6", "#6366f1", "#a855f7",
+      "#ec4899", "#ef4444", "#f97316", "#f59e0b", "#84cc16", "#64748b",
+    ];
 
     const renderGroup = (grp) => {
       if (!grp.items.length) return "";
@@ -2234,9 +2284,11 @@ class TigerTagCard extends HTMLElement {
       <div class="tt-env-sec">
         <div class="tt-env-sec-title">Couleur de fond</div>
         <div class="tt-env-swatches">
-          <input type="color" id="env-color" class="tt-box-color" value="${this._esc(chosenColor || "#10b981")}" title="Couleur personnalisée">
           ${PRESETS.map(c => `<button type="button" class="tt-env-swatch${chosenColor.toLowerCase() === c ? " active" : ""}" data-sw="${c}" style="background:${c}" title="${c}"></button>`).join("")}
-          <button type="button" class="tt-rk-reset" id="env-color-clear" style="padding:3px 8px;font-size:11px">✕ Sans couleur</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap">
+          <label class="tt-color-picker-btn">🎨 Couleur libre <span id="env-hex" style="opacity:.8">${this._esc(chosenColor || "")}</span><input type="color" id="env-color" value="${this._esc(chosenColor || "#10b981")}"></label>
+          <button type="button" class="tt-rk-reset" id="env-color-clear" style="padding:4px 9px;font-size:11px">✕ Sans couleur</button>
         </div>
       </div>
       <div class="tt-env-sec">
@@ -2246,13 +2298,20 @@ class TigerTagCard extends HTMLElement {
           <label class="tt-env-field">Humidité<select id="env-g-hum">${opts(hums, cur.hum)}</select></label>
         </div>
         <div class="tt-env-grid2">
-          <label class="tt-env-field">Humidité 🟠 Attention (%)<input id="env-hw" type="number" value="${cur.hWarn ?? 45}"></label>
-          <label class="tt-env-field">Humidité 🔴 Alerte (%)<input id="env-hc" type="number" value="${cur.hCrit ?? 55}"></label>
+          <label class="tt-env-field">Humidité 🟠 Attention (%)<input id="env-hw" type="number" min="0" max="99" value="${cur.hWarn ?? 45}"></label>
+          <label class="tt-env-field">Humidité 🔴 Alerte (%)<input id="env-hc" type="number" min="${(cur.hWarn ?? 45) + 1}" max="100" value="${Math.max((cur.hWarn ?? 45) + 1, cur.hCrit ?? 55)}"></label>
         </div>
         <div class="tt-env-grid2">
-          <label class="tt-env-field">Température 🟠 Attention (°C)<input id="env-tw" type="number" value="${cur.tWarn ?? 30}"></label>
-          <label class="tt-env-field">Température 🔴 Alerte (°C)<input id="env-tc" type="number" value="${cur.tCrit ?? 40}"></label>
+          <label class="tt-env-field">Température 🟠 Attention (°C)<input id="env-tw" type="number" min="-20" max="119" value="${cur.tWarn ?? 30}"></label>
+          <label class="tt-env-field">Température 🔴 Alerte (°C)<input id="env-tc" type="number" min="${(cur.tWarn ?? 30) + 1}" max="120" value="${Math.max((cur.tWarn ?? 30) + 1, cur.tCrit ?? 40)}"></label>
         </div>
+        <label class="tt-env-field">Effet visuel en cas d'alerte
+          <select id="env-effect">
+            <option value="pulse"${(cur.effect || "pulse") === "pulse" ? " selected" : ""}>Fond qui respire + halo (recommandé)</option>
+            <option value="blink"${cur.effect === "blink" ? " selected" : ""}>Clignotement vif du fond</option>
+            <option value="subtle"${cur.effect === "subtle" ? " selected" : ""}>Halo fixe + pastille qui pulse</option>
+          </select>
+        </label>
       </div>
       ${subGroups.map(renderGroup).join("")}
       <div class="tt-env-mfoot">
@@ -2261,7 +2320,9 @@ class TigerTagCard extends HTMLElement {
       </div>`;
 
     const colorInp = modal.querySelector("#env-color");
+    const hexLbl   = modal.querySelector("#env-hex");
     const syncSwatches = () => {
+      if (hexLbl) hexLbl.textContent = chosenColor || "";
       modal.querySelectorAll(".tt-env-swatch").forEach(b => b.classList.toggle("active", b.dataset.sw.toLowerCase() === chosenColor.toLowerCase()));
     };
     colorInp.addEventListener("input", e => { chosenColor = e.target.value; syncSwatches(); });
@@ -2275,16 +2336,35 @@ class TigerTagCard extends HTMLElement {
       syncSwatches();
     });
 
+    // Empêcher Alerte <= Attention en temps réel
+    const bindThresholdPair = (warnId, critId, maxVal) => {
+      const wEl = modal.querySelector(warnId);
+      const cEl = modal.querySelector(critId);
+      const enforce = () => {
+        const w = Number(wEl.value);
+        if (isNaN(w)) return;
+        const minCrit = Math.min(maxVal, w + 1);
+        cEl.min = String(minCrit);
+        if (Number(cEl.value) <= w) cEl.value = String(minCrit);
+      };
+      wEl.addEventListener("change", enforce);
+      cEl.addEventListener("change", enforce);
+    };
+    bindThresholdPair("#env-hw", "#env-hc", 100);
+    bindThresholdPair("#env-tw", "#env-tc", 120);
+
     modal.querySelector("#env-close").onclick = () => this._domEnvOverlay.classList.remove("open");
     modal.querySelector("#env-cancel").onclick = () => this._domEnvOverlay.classList.remove("open");
     modal.querySelector("#env-save").onclick = () => {
+      const hWarn = Number(modal.querySelector("#env-hw").value || 45);
+      const hCrit = Math.max(hWarn + 1, Number(modal.querySelector("#env-hc").value || 55));
+      const tWarn = Number(modal.querySelector("#env-tw").value || 30);
+      const tCrit = Math.max(tWarn + 1, Number(modal.querySelector("#env-tc").value || 40));
       const next = {
         temp: modal.querySelector("#env-g-temp").value,
         hum:  modal.querySelector("#env-g-hum").value,
-        hWarn: Number(modal.querySelector("#env-hw").value || 45),
-        hCrit: Number(modal.querySelector("#env-hc").value || 55),
-        tWarn: Number(modal.querySelector("#env-tw").value || 30),
-        tCrit: Number(modal.querySelector("#env-tc").value || 40),
+        hWarn, hCrit, tWarn, tCrit,
+        effect: modal.querySelector("#env-effect").value || "pulse",
         sub: {},
       };
       subGroups.forEach(grp => grp.items.forEach(({ key }) => {
@@ -2645,7 +2725,7 @@ class TigerTagCard extends HTMLElement {
       const rEnvCfg = envAll[boxKey] || {};
       const rEnv = this._evalEnv(rEnvCfg);
       const box = document.createElement("div");
-      box.className = "tt-rack-box" + (rEnv.level === "crit" ? " tt-alert-crit" : rEnv.level === "warn" ? " tt-alert-warn" : "");
+      box.className = "tt-rack-box" + (rEnv.cls || "");
       const rackLockedCount = locked.reduce((acc, k) => acc + (k.length === 2 ? depthCount : 1), 0);
       const total = Math.max(0, levels * positions * depthCount - rackLockedCount);
       box.innerHTML = `<div class="tt-rack-head">
@@ -2743,7 +2823,7 @@ class TigerTagCard extends HTMLElement {
           const subCfg = (rEnvCfg.sub || {})[`lvl_${l}`];
           const subEnv = subCfg ? this._evalEnv({ ...rEnvCfg, ...subCfg }) : { level: "ok", html: "" };
           const shelf = document.createElement("div");
-          shelf.className = "tt-depth-shelf" + (subEnv.level === "crit" ? " tt-alert-crit" : subEnv.level === "warn" ? " tt-alert-warn" : "");
+          shelf.className = "tt-depth-shelf" + (subEnv.cls || "");
           if (levels > 1 || subEnv.html) {
             const lblWrap = document.createElement("div");
             lblWrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px";
@@ -2764,8 +2844,7 @@ class TigerTagCard extends HTMLElement {
             const dSub = (rEnvCfg.sub || {})[`lvl_${l}_dep_${d}`] || (rEnvCfg.sub || {})[`dep_${d}`];
             const dEnv = dSub ? this._evalEnv({ ...rEnvCfg, ...dSub }) : { level: "ok", html: "" };
             const layer = document.createElement("div");
-            layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back")
-              + (dEnv.level === "crit" ? " tt-alert-crit" : dEnv.level === "warn" ? " tt-alert-warn" : "");
+            layer.className = "tt-depth-layer " + (d === 0 ? "is-front" : "is-back") + (dEnv.cls || "");
             layer.style.zIndex = String(depthCount - d);
             if (d > 0) {
               layer.style.top = ((depthCount - 1 - d) * stepY) + "px";
@@ -2786,7 +2865,7 @@ class TigerTagCard extends HTMLElement {
           const subCfg = (rEnvCfg.sub || {})[`lvl_${l}`];
           const subEnv = subCfg ? this._evalEnv({ ...rEnvCfg, ...subCfg }) : { level: "ok", html: "" };
           const row = document.createElement("div");
-          row.className = "tt-rack-row" + (subEnv.level === "crit" ? " tt-alert-crit" : subEnv.level === "warn" ? " tt-alert-warn" : "");
+          row.className = "tt-rack-row" + (subEnv.cls || "");
           const lbl = document.createElement("span");
           lbl.className = "tt-rack-lvl"; lbl.textContent = this._levelName(rack, l);
           row.appendChild(lbl);
@@ -2824,7 +2903,7 @@ class TigerTagCard extends HTMLElement {
       const pEnvCfg = envAll[pKey] || {};
       const pEnv = this._evalEnv(pEnvCfg);
       const box = document.createElement("div");
-      box.className = "tt-rack-box" + (pEnv.level === "crit" ? " tt-alert-crit" : pEnv.level === "warn" ? " tt-alert-warn" : "");
+      box.className = "tt-rack-box" + (pEnv.cls || "");
       box.style.minWidth = "232px";
       box.innerHTML = `<div class="tt-rack-head">
         <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(pName)}${pEnv.html}</div>
@@ -2882,7 +2961,7 @@ class TigerTagCard extends HTMLElement {
         const aCfg = (pEnvCfg.sub || {})[amsName];
         const aEnv = aCfg ? this._evalEnv({ ...pEnvCfg, ...aCfg }) : { level: "ok", html: "" };
         const unit = document.createElement("div");
-        unit.className = "tt-ams-unit" + (aEnv.level === "crit" ? " tt-alert-crit" : aEnv.level === "warn" ? " tt-alert-warn" : "");
+        unit.className = "tt-ams-unit" + (aEnv.cls || "");
         const lbl = document.createElement("div");
         lbl.className = "tt-ams-grp-lbl";
         lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px";
