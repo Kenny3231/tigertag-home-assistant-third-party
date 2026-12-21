@@ -858,7 +858,8 @@ class TigerTagCard extends HTMLElement {
     let h = "";
     for (const [id, s] of Object.entries(states)) {
       if (id.startsWith("sensor.tigertag_")) {
-        h += id + ":" + s.last_changed + ":" + s.state + "|";
+        // last_updated change même quand seuls les attributs (rack_id, level, position, ams) changent
+        h += id + ":" + (s.last_updated || s.last_changed) + ":" + s.state + "|";
       }
     }
     // Inclure les racks dans le hash — ils viennent du StatsSensor
@@ -1770,6 +1771,8 @@ class TigerTagCard extends HTMLElement {
       } else {
         this._toast(`${moved.name} rangée`, "ok");
       }
+      this._dataHash = null;
+      this._renderGrid();
     } catch (err) {
       this._fail("Déplacement impossible", err);
     }
@@ -1781,6 +1784,8 @@ class TigerTagCard extends HTMLElement {
         uid, tray_entity_id: trayEntityId,
       });
       this._toast("Bobine assignée à l'AMS", "ok");
+      this._dataHash = null;
+      this._renderGrid();
     } catch (err) {
       this._fail("Assignation AMS impossible", err);
     }
@@ -1790,6 +1795,8 @@ class TigerTagCard extends HTMLElement {
     try {
       await this._hass.callService("tigertag", "set_spool_rack", { uid, rack_id: null });
       this._toast("Bobine retirée du rack", "ok");
+      this._dataHash = null;
+      this._renderGrid();
     } catch (err) {
       this._fail("Retrait impossible", err);
     }
