@@ -7,6 +7,18 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.6.2] — 2026-12-21
+
+### Vue Racks / AMS
+- Déposer une bobine sur un AMS ou EXT. ouvre le choix du profil filament Bambu.
+- Les emplacements AMS / EXT. ont la taille des emplacements de rack, répartis régulièrement, avec la photo et la jauge de la bobine TigerTag.
+- Infobulle et emplacements occupés aux couleurs du thème Home Assistant ; suppression de l'infobulle native en double.
+
+### Corrigé
+- Erreurs JavaScript dans l'affichage des emplacements AMS et à l'ouverture de la fenêtre de profil.
+
+---
+
 ## [3.6.1] — 2026-12-21
 
 ### Corrigé
