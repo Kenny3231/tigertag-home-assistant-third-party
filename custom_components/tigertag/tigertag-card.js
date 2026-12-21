@@ -280,20 +280,27 @@ const CSS = `
 .tt-ams-code { font-size: 9px; font-weight: 700; background: rgba(0,0,0,.55); color: #fff; padding: 1px 4px; border-radius: 4px; z-index: 2; }
 .tt-ams-mat { font-size: 9px; font-weight: 800; background: rgba(0,0,0,.62); color: #fff; padding: 1px 4px; border-radius: 4px; z-index: 2; }
 
+.tt-ams-slot.dimmed { opacity: .2; filter: grayscale(.6); }
+.tt-ams-slot.highlighted { border-color: #fff; box-shadow: 0 0 0 2px var(--tt-green), 0 0 14px rgba(16,185,129,.6); transform: translateY(-2px); }
+
 /* Zone Non rangées */
 .tt-unplaced {
   background: var(--secondary-background-color); border: 1.5px dashed var(--divider-color);
   border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 54px;
   transition: all .15s;
 }
+.tt-unplaced.focus-unplaced { border-color: var(--tt-green); border-style: solid; box-shadow: 0 0 0 2px rgba(16,185,129,.22); }
 .tt-unplaced.drag-over { border-color: #f59e0b; background: rgba(245,158,11,.1); }
 .tt-unplaced-lbl { font-size: 11px; font-weight: 700; color: var(--secondary-text-color); margin-right: 4px; }
 .tt-unplaced-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
   background: var(--card-background-color); border: 1px solid var(--divider-color);
   cursor: grab; font-size: 11px; font-weight: 600; color: var(--primary-text-color);
+  transition: opacity .15s, border-color .15s, box-shadow .15s, transform .15s;
 }
 .tt-unplaced-chip:hover { border-color: var(--tt-green); }
+.tt-unplaced-chip.dimmed { opacity: .22; filter: grayscale(.6); }
+.tt-unplaced-chip.highlighted { border-color: var(--tt-green); box-shadow: 0 0 0 2px rgba(16,185,129,.45); transform: translateY(-1px); }
 .tt-unplaced-sw { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--divider-color); flex: none; }
 
 /* Tooltip flottant Racks */
@@ -2031,11 +2038,17 @@ class TigerTagCard extends HTMLElement {
 
   _renderRacksView(filteredSpools) {
     const racks = Object.values(this._getRacks()).sort((a, b) => (a.order || 0) - (b.order || 0));
-    this._domRacks.innerHTML = "";
     if (!racks.length) {
       this._domRacks.innerHTML = `<div class="tt-empty">Aucun rack configuré dans Tiger Studio</div>`;
       return;
     }
+
+    // Préserver hauteur et position de scroll pour éviter tout saut de page au rafraîchissement
+    const prevCanvas = this._domRacks.querySelector(".tt-rack-canvas");
+    const prevScroll = prevCanvas ? { left: prevCanvas.scrollLeft, top: prevCanvas.scrollTop } : null;
+    const prevH = this._domRacks.offsetHeight;
+    if (prevH > 0) this._domRacks.style.minHeight = prevH + "px";
+    const frag = document.createDocumentFragment();
 
     const filtering = Boolean(this._search || this._colorFilter || this._filter !== "Toutes");
     const visibleUids = new Set(filteredSpools.map(s => s.uid));
@@ -2112,7 +2125,7 @@ class TigerTagCard extends HTMLElement {
       actions.appendChild(resetBtn);
     }
     kpis.appendChild(actions);
-    this._domRacks.appendChild(kpis);
+    frag.appendChild(kpis);
 
     // 2. Canvas libre pour les Racks et les Imprimantes Bambu Lab
     const canvas = document.createElement("div");
@@ -2326,6 +2339,7 @@ class TigerTagCard extends HTMLElement {
         el.title = tray.attributes.friendly_name || tray.entity_id;
         if (occ) {
           el.draggable = true;
+          if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
           el.style.background = this._colorBackground(occ);
           el.innerHTML = `<span class="tt-ams-code">${this._esc(label)}</span><span class="tt-ams-mat">${this._esc((occ.material || "").slice(0, 5))}</span>`;
           this._bindRackTip(el, occ);
@@ -2373,15 +2387,16 @@ class TigerTagCard extends HTMLElement {
     });
 
     canvas.style.minHeight = maxBottom + "px";
-    this._domRacks.appendChild(canvas);
+    frag.appendChild(canvas);
 
     // 3. Zone "Non rangées" (dépôt pour retirer d'un rack)
     const unp = document.createElement("div");
-    unp.className = "tt-unplaced";
+    unp.className = "tt-unplaced" + (this._filter === "Non placées" ? " focus-unplaced" : "");
     unp.innerHTML = `<span class="tt-unplaced-lbl">📦 Non rangées (déposer ici pour sortir d'un rack) :</span>`;
     unplaced.forEach(s => {
       const ch = document.createElement("div");
       ch.className = "tt-unplaced-chip";
+      if (filtering) ch.classList.add(visibleUids.has(s.uid) ? "highlighted" : "dimmed");
       ch.draggable = true;
       ch.innerHTML = `<span class="tt-unplaced-sw" style="background:${this._colorBackground(s)}"></span><span>${this._esc(s.name)} (${Math.round(s.weight)} g)</span>`;
       this._bindRackTip(ch, s);
@@ -2400,7 +2415,15 @@ class TigerTagCard extends HTMLElement {
       const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
       if (uid) this._dropSpoolUnplaced(uid);
     });
-    this._domRacks.appendChild(unp);
+    frag.appendChild(unp);
+
+    // Remplacement atomique sans effondrement de hauteur → zéro saut de scroll
+    this._domRacks.replaceChildren(frag);
+    if (prevScroll) {
+      canvas.scrollLeft = prevScroll.left;
+      canvas.scrollTop  = prevScroll.top;
+    }
+    requestAnimationFrame(() => { this._domRacks.style.minHeight = ""; });
   }
 
   /* ── Vue Tableau (style Tiger Studio Manager + infos HA) ────────────── */
