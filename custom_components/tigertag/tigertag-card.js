@@ -347,7 +347,7 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
   display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
   transition: transform .13s, border-color .13s, box-shadow .13s, opacity .16s;
 }
-.tt-rslot.occupied { border-style: solid; border-color: rgba(255,255,255,.22); cursor: grab; background: #1c2333; }
+.tt-rslot.occupied { border-style: solid; border-color: var(--divider-color); cursor: grab; background: var(--card-background-color); }
 .tt-rslot.occupied:hover { transform: translateY(-3px) scale(1.06); z-index: 20; border-color: #fff; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 .tt-rslot.drag-over { border-color: var(--tt-green) !important; border-style: solid !important; box-shadow: 0 0 0 3px rgba(16,185,129,.35); transform: scale(1.08); }
 .tt-rslot.dimmed { opacity: .2; filter: grayscale(.6); }
@@ -381,24 +381,24 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-rslot-mini-bar { height: 4px; width: 100%; border-radius: 99px; background: rgba(0,0,0,.45); overflow: hidden; flex: none; }
 .tt-rslot-mini-bar > i { display: block; height: 100%; border-radius: 99px; }
 
-/* Tooltip enrichi façon Studio (photo + marque + slot + barre de poids) */
+/* Tooltip enrichi façon Studio (respecte le thème Home Assistant) */
 .tt-tip {
   position: fixed; pointer-events: none; z-index: 999; display: none;
-  background: #111622; color: #f8fafc; border: 1px solid rgba(255,255,255,.16);
-  border-radius: 12px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(0,0,0,.68); min-width: 225px;
+  background: var(--card-background-color); color: var(--primary-text-color); border: 1px solid var(--divider-color);
+  border-radius: 12px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(0,0,0,.45); min-width: 225px;
 }
 .tt-tip.show { display: block; }
 .tt-tip-row { display: flex; align-items: center; gap: 10px; }
 .tt-tip-thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex: none; background: #fff; border: 2px solid var(--tip-col, #888); }
 .tt-tip-info { flex: 1; min-width: 0; }
 .tt-tip-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tt-tip-sw { width: 14px; height: 24px; border-radius: 4px; flex: none; border: 1px solid rgba(255,255,255,.25); }
-.tt-tip-brand { font-size: 13px; font-weight: 800; color: #fff; }
-.tt-tip-sub { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-tip-sw { width: 14px; height: 24px; border-radius: 4px; flex: none; border: 1px solid var(--divider-color); }
+.tt-tip-brand { font-size: 13px; font-weight: 800; color: var(--primary-text-color); }
+.tt-tip-sub { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tt-tip-slot { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: rgba(245,158,11,.15); color: #f59e0b; border: 1px solid rgba(245,158,11,.45); white-space: nowrap; }
 .tt-tip-meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; margin-top: 8px; }
 .tt-tip-pct { font-weight: 800; color: #f59e0b; }
-.tt-tip-bar { height: 4px; border-radius: 99px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; }
+.tt-tip-bar { height: 4px; border-radius: 99px; background: var(--divider-color); margin-top: 5px; overflow: hidden; }
 .tt-tip-bar > i { display: block; height: 100%; border-radius: 99px; }
 .tt-rslot-fill {
   width: 100%; border-radius: 4px; display: flex; align-items: center; justify-content: center;
@@ -2896,7 +2896,7 @@ class TigerTagCard extends HTMLElement {
           return el;
         }
         el.className = "tt-rslot" + (occ ? " occupied" : "") + (!occ && this._rackBlockMode ? " can-block" : "");
-        el.title = occ ? code : `[${code}] Libre — clic droit pour bloquer`;
+        if (!occ) el.title = `[${code}] Libre — clic droit pour bloquer`;
         if (occ) {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
@@ -3039,7 +3039,7 @@ class TigerTagCard extends HTMLElement {
           || allSpools.find(s => matchLoadedIn(s, amsLabel, label));
         const el = document.createElement("div");
         el.className = "tt-ams-slot" + (occ ? " occupied" : "");
-        el.title = tray.attributes.friendly_name || tray.entity_id;
+        if (!occ) el.title = tray.attributes.friendly_name || tray.entity_id;
         if (occ) {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
@@ -3047,14 +3047,14 @@ class TigerTagCard extends HTMLElement {
           const bc  = this._barColor(occ.weight, occ.capacity);
           el.style.borderColor = occ.color_hex || "var(--tt-green)";
           if (isPhoto) {
-            el.style.background = "#151a24";
+            el.style.background = "var(--card-background-color)";
             el.innerHTML = `<span class="tt-ams-code-badge">${this._esc(label)}</span>`
               + (occ.img_url
                 ? `<img class="tt-rslot-photo" src="${this._esc(occ.img_url)}" alt="" loading="lazy">`
                 : `<div class="tt-rslot-solid" style="background:${this._colorBackground(occ)}"></div>`)
               + `<div class="tt-rslot-mini-bar"><i style="width:${pct}%;background:${bc}"></i></div>`;
           } else {
-            el.style.background = "#151a24";
+            el.style.background = "var(--card-background-color)";
             el.innerHTML = `<span class="tt-ams-code-badge">${this._esc(label)}</span>`
               + `<div style="flex:1;display:flex;align-items:flex-end;width:100%"><div class="tt-rslot-fill" style="height:${Math.max(22, pct)}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 5))}</span></div></div>`;
           }
