@@ -163,8 +163,27 @@ const CSS = `
   padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.22);
   user-select: none;
 }
+.tt-rack-box.tinted {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--box-col) 22%, var(--card-background-color)),
+    color-mix(in srgb, var(--box-col) 6%, var(--card-background-color)));
+  border-color: color-mix(in srgb, var(--box-col) 50%, var(--divider-color));
+}
 .tt-rack-box.dragging-box { z-index: 50; box-shadow: 0 14px 36px rgba(0,0,0,.45); border-color: var(--tt-green); }
 .tt-rack-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tt-rack-tools { display: inline-flex; align-items: center; gap: 4px; }
+.tt-box-color {
+  width: 20px; height: 20px; border: 1px solid var(--divider-color); border-radius: 50%;
+  padding: 0; background: transparent; cursor: pointer; overflow: hidden;
+}
+.tt-box-color::-webkit-color-swatch-wrapper { padding: 0; }
+.tt-box-color::-webkit-color-swatch { border: none; border-radius: 50%; }
+.tt-box-color-clear {
+  border: none; background: transparent; color: var(--secondary-text-color);
+  font-size: 11px; cursor: pointer; padding: 0 3px; line-height: 1;
+}
+.tt-box-color-clear:hover { color: var(--tt-red); }
+.tt-rack-canvas:not(.unlocked) .tt-rack-tools { display: none; }
 .tt-rack-title { font-size: 13px; font-weight: 700; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; }
 .tt-rack-title small { color: var(--secondary-text-color); font-weight: 500; }
 .tt-drag-handle {
@@ -208,12 +227,14 @@ const CSS = `
 .tt-rslot.can-block { cursor: pointer; }
 .tt-rslot.can-block:hover { border-color: var(--tt-red) !important; background: rgba(239,68,68,.12); }
 
-/* Mode Photos dans la vue Racks (façon Tiger Studio Manager) */
-.tt-racks-photo .tt-col-nums span { width: 46px; }
-.tt-racks-photo .tt-rslot { width: 46px; height: 46px; border-radius: 9px; align-items: center; }
-.tt-racks-photo .tt-rslot.occupied { padding: 2px; border-width: 2px; }
-.tt-rslot-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; display: block; background: #fff; }
-.tt-rslot-solid { width: 100%; height: 100%; border-radius: 6px; }
+/* Mode Photos dans la vue Racks — MÊME gabarit exact (34×58) que Jauge : zéro décalage ! */
+.tt-racks-photo .tt-rslot.occupied {
+  padding: 2px; border-width: 2px; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 2px;
+}
+.tt-rslot-photo { width: 100%; flex: 1; min-height: 0; object-fit: cover; border-radius: 4px; display: block; background: #fff; }
+.tt-rslot-solid { width: 100%; flex: 1; min-height: 0; border-radius: 4px; }
+.tt-rslot-mini-bar { height: 4px; width: 100%; border-radius: 99px; background: rgba(0,0,0,.45); overflow: hidden; flex: none; }
+.tt-rslot-mini-bar > i { display: block; height: 100%; border-radius: 99px; }
 
 /* Tooltip enrichi façon Studio (photo + marque + slot + barre de poids) */
 .tt-tip {
@@ -923,10 +944,12 @@ class TigerTagCard extends HTMLElement {
         h += id + ":" + (s.last_updated || s.last_changed) + ":" + s.state + "|";
       }
     }
-    // Inclure les racks dans le hash — ils viennent du StatsSensor
-    // et peuvent charger après les sensors bobines
+    // Inclure les racks ET leurs locked_slots dans le hash
     const racks = this._getRacks();
-    h += "racks:" + Object.keys(racks).sort().join(",");
+    h += "racks:" + Object.values(racks)
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map(r => r.id + ":" + JSON.stringify(r.locked_slots || []))
+      .join(",");
     return h;
   }
 
@@ -1839,6 +1862,25 @@ class TigerTagCard extends HTMLElement {
       await this._hass.callService("tigertag", "toggle_rack_slot_lock", {
         rack_id: rackId, level, position, depth,
       });
+      // Mise à jour optimiste immédiate avant même le push websocket HA
+      const rack = this._getRacks()[rackId];
+      if (rack) {
+        const dc = Math.max(1, rack.depth_count || 1);
+        let locked = (rack.locked_slots || []).map(x => [...x]);
+        const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+        const k3 = [level, position, depth], k2 = [level, position];
+        if (currentlyLocked) {
+          if (locked.some(x => same(x, k2))) {
+            locked = locked.filter(x => !same(x, k2));
+            if (dc > 1) for (let d = 0; d < dc; d++) if (d !== depth) locked.push([level, position, d]);
+          } else {
+            locked = locked.filter(x => !same(x, k3));
+          }
+        } else {
+          locked.push(dc > 1 ? k3 : k2);
+        }
+        rack.locked_slots = locked;
+      }
       this._toast(currentlyLocked ? `Slot ${code} débloqué` : `Slot ${code} bloqué`, "ok");
       this._dataHash = null;
       this._renderGrid();
@@ -1924,11 +1966,40 @@ class TigerTagCard extends HTMLElement {
       if (!dragging) return;
       dragging = false;
       box.classList.remove("dragging-box");
-      layout[boxKey] = { x: parseFloat(box.style.left) || 0, y: parseFloat(box.style.top) || 0 };
+      layout[boxKey] = {
+        ...(layout[boxKey] || {}),
+        x: parseFloat(box.style.left) || 0,
+        y: parseFloat(box.style.top) || 0,
+      };
       this._saveRackLayout(layout);
     };
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
+
+    // Couleur personnalisée du rack / imprimante (en mode édition)
+    const colorInp = box.querySelector(".tt-box-color");
+    const colorClear = box.querySelector(".tt-box-color-clear");
+    if (colorInp) {
+      colorInp.addEventListener("input", e => {
+        const col = e.target.value;
+        box.style.setProperty("--box-col", col);
+        box.classList.add("tinted");
+        layout[boxKey] = { ...(layout[boxKey] || {}), color: col };
+        this._saveRackLayout(layout);
+        if (colorClear) colorClear.style.display = "";
+      });
+    }
+    if (colorClear) {
+      colorClear.addEventListener("click", () => {
+        box.style.removeProperty("--box-col");
+        box.classList.remove("tinted");
+        if (layout[boxKey]) {
+          delete layout[boxKey].color;
+          this._saveRackLayout(layout);
+        }
+        colorClear.style.display = "none";
+      });
+    }
   }
 
   _renderRacksView(filteredSpools) {
@@ -2038,11 +2109,24 @@ class TigerTagCard extends HTMLElement {
         autoX += estW + 16;
         rowMaxH = Math.max(rowMaxH, estH);
       }
+      if (saved && saved.color) {
+        box.style.setProperty("--box-col", saved.color);
+        box.classList.add("tinted");
+      }
       box.style.left = x + "px";
       box.style.top  = y + "px";
       canvas.appendChild(box);
       this._makeMovableBox(box, key, layout, canvas);
       return y + estH + 36;
+    };
+
+    const toolsHtml = (key, title) => {
+      const col = layout[key]?.color || "";
+      return `<span class="tt-rack-tools">
+        <input type="color" class="tt-box-color" value="${this._esc(col || "#10b981")}" title="Couleur de fond">
+        <button type="button" class="tt-box-color-clear" title="Retirer la couleur" style="${col ? "" : "display:none"}">✕</button>
+        <span class="tt-drag-handle" title="${this._esc(title)}">✥</span>
+      </span>`;
     };
 
     let maxBottom = 380;
@@ -2067,7 +2151,7 @@ class TigerTagCard extends HTMLElement {
       const total = Math.max(0, levels * positions * depthCount - rackLockedCount);
       box.innerHTML = `<div class="tt-rack-head">
         <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small></div>
-        <span class="tt-drag-handle" title="Déplacer ce rack">✥</span>
+        ${toolsHtml("rack_" + rack.id, "Déplacer ce rack")}
       </div>`;
 
       const isPhoto = this._rackViewStyle === "photo";
@@ -2093,10 +2177,13 @@ class TigerTagCard extends HTMLElement {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
           if (isPhoto) {
+            const pct = Math.max(8, this._pct(occ.weight, occ.capacity));
+            const bc  = this._barColor(occ.weight, occ.capacity);
             el.style.borderColor = occ.color_hex || "rgba(255,255,255,.3)";
-            el.innerHTML = occ.img_url
+            el.innerHTML = (occ.img_url
               ? `<img class="tt-rslot-photo" src="${this._esc(occ.img_url)}" alt="" loading="lazy">`
-              : `<div class="tt-rslot-solid" style="background:${this._colorBackground(occ)}"></div>`;
+              : `<div class="tt-rslot-solid" style="background:${this._colorBackground(occ)}"></div>`)
+              + `<div class="tt-rslot-mini-bar"><i style="width:${pct}%;background:${bc}"></i></div>`;
           } else {
             const pct = Math.max(16, this._pct(occ.weight, occ.capacity));
             el.innerHTML = `<div class="tt-rslot-fill" style="height:${pct}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 4))}</span></div>`;
@@ -2202,7 +2289,7 @@ class TigerTagCard extends HTMLElement {
       box.style.minWidth = "232px";
       box.innerHTML = `<div class="tt-rack-head">
         <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(pName)}</div>
-        <span class="tt-drag-handle" title="Déplacer cette imprimante">✥</span>
+        ${toolsHtml("printer_" + pName, "Déplacer cette imprimante")}
       </div>`;
 
       const renderTraySlot = (tray, label) => {
