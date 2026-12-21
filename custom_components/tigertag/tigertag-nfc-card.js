@@ -940,10 +940,9 @@ class TigerTagNfcCard extends HTMLElement {
       diameter:     a.diameter || null,
       // Profil filament Bambu sauvegardé
       bambu_profile_idx: a.bambu_profile_idx || null,
-      // updated_at = epoch seconds, last_update = epoch ms (selon l'API TigerTag)
-      // On normalise tout en epoch seconds pour _relTime
-      last_update:  a.updated_at
-                    || (a.last_update ? Math.round(a.last_update / 1000) : null),
+      // updated_at = date ISO (écritures HA), last_update = epoch ms (apps TigerTag).
+      // La plus récente des deux, en secondes.
+      last_update:  Math.round(Math.max(Date.parse(a.updated_at) || 0, a.last_update || 0) / 1000) || null,
     };
   }
 

@@ -7,6 +7,13 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.6.1] — 2026-12-21
+
+### Corrigé
+- Vue Tableau : la colonne « MÀJ » affichait « NaNj » au lieu de l'ancienneté.
+
+---
+
 ## [3.6.0] — 2026-12-21
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
