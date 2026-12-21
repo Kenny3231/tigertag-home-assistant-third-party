@@ -153,10 +153,13 @@ const CSS = `
 }
 .tt-rack-canvas:not(.unlocked) .tt-drag-handle { display: none; }
 .tt-depth-shelf {
-  display: flex; align-items: flex-end; gap: 6px; padding-bottom: 10px; margin-bottom: 10px;
+  display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; margin-bottom: 10px;
   border-bottom: 1px solid var(--divider-color);
 }
 .tt-depth-shelf:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 2px; }
+.tt-shelf-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px;
+}
 .tt-rack-box {
   position: absolute; background: var(--card-background-color);
   border: 1px solid var(--divider-color); border-radius: 14px;
@@ -201,48 +204,50 @@ const CSS = `
 .tt-env-pill.warn { background: rgba(245,158,11,.18); border-color: #f59e0b; color: #fbbf24; }
 .tt-env-pill.crit { background: rgba(239,68,68,.2); border-color: #ef4444; color: #f87171; }
 
-@keyframes tt-bg-warn {
-  0%, 100% {
-    background: linear-gradient(145deg, rgba(245,158,11,.10), rgba(245,158,11,.02));
-    box-shadow: 0 0 0 1px rgba(245,158,11,.55), 0 0 12px rgba(245,158,11,.2);
-    border-color: #f59e0b;
-  }
-  50% {
-    background: linear-gradient(145deg, rgba(245,158,11,.32), rgba(245,158,11,.12));
-    box-shadow: 0 0 0 3px rgba(245,158,11,.95), 0 0 26px rgba(245,158,11,.55);
-    border-color: #fbbf24;
-  }
+@keyframes tt-overlay-pulse {
+  0%, 100% { opacity: 0.15; }
+  50%      { opacity: 1; }
 }
-@keyframes tt-bg-crit {
-  0%, 100% {
-    background: linear-gradient(145deg, rgba(239,68,68,.12), rgba(239,68,68,.03));
-    box-shadow: 0 0 0 1.5px rgba(239,68,68,.65), 0 0 14px rgba(239,68,68,.25);
-    border-color: #ef4444;
-  }
-  50% {
-    background: linear-gradient(145deg, rgba(239,68,68,.38), rgba(239,68,68,.16));
-    box-shadow: 0 0 0 3.5px rgba(239,68,68,1), 0 0 30px rgba(239,68,68,.75);
-    border-color: #f87171;
-  }
+@keyframes tt-overlay-blink {
+  0%, 49%   { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
-@keyframes tt-blink-warn {
-  0%, 49%  { background: rgba(245,158,11,.28); border-color: #fbbf24; box-shadow: 0 0 20px rgba(245,158,11,.55); }
-  50%, 100% { background: var(--card-background-color); border-color: rgba(245,158,11,.45); box-shadow: none; }
+@keyframes tt-halo-warn {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(245,158,11,.55), 0 0 10px rgba(245,158,11,.20); }
+  50%      { box-shadow: 0 0 0 3px rgba(251,191,36,.95), 0 0 26px rgba(245,158,11,.65); }
 }
-@keyframes tt-blink-crit {
-  0%, 49%  { background: rgba(239,68,68,.34); border-color: #f87171; box-shadow: 0 0 24px rgba(239,68,68,.7); }
-  50%, 100% { background: var(--card-background-color); border-color: rgba(239,68,68,.45); box-shadow: none; }
+@keyframes tt-halo-crit {
+  0%, 100% { box-shadow: 0 0 0 1.5px rgba(239,68,68,.65), 0 0 12px rgba(239,68,68,.28); }
+  50%      { box-shadow: 0 0 0 3.5px rgba(248,113,113,1), 0 0 32px rgba(239,68,68,.80); }
 }
 @keyframes tt-pill-bounce {
   0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.1); }
+  50%      { transform: scale(1.12); }
 }
-.tt-alert-warn { animation: tt-bg-warn 1.9s ease-in-out infinite; border-color: #f59e0b !important; }
-.tt-alert-crit { animation: tt-bg-crit 1.15s ease-in-out infinite; border-color: #ef4444 !important; }
-.tt-alert-warn.fx-blink { animation: tt-blink-warn 1.2s step-end infinite; }
-.tt-alert-crit.fx-blink { animation: tt-blink-crit 0.8s step-end infinite; }
-.tt-alert-warn.fx-subtle { animation: none; box-shadow: 0 0 0 2px rgba(245,158,11,.75), 0 0 16px rgba(245,158,11,.3); }
-.tt-alert-crit.fx-subtle { animation: none; box-shadow: 0 0 0 2.5px rgba(239,68,68,.9), 0 0 20px rgba(239,68,68,.45); }
+.tt-alert-warn, .tt-alert-crit { position: relative; }
+.tt-rack-box.tt-alert-warn, .tt-rack-box.tt-alert-crit { position: absolute; }
+.tt-alert-warn::before, .tt-alert-crit::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+}
+.tt-alert-warn > *, .tt-alert-crit > * { position: relative; z-index: 1; }
+.tt-alert-warn::before {
+  background: linear-gradient(145deg, rgba(245,158,11,.36), rgba(245,158,11,.14));
+  animation: tt-overlay-pulse 1.8s ease-in-out infinite;
+}
+.tt-alert-crit::before {
+  background: linear-gradient(145deg, rgba(239,68,68,.42), rgba(239,68,68,.16));
+  animation: tt-overlay-pulse 1.1s ease-in-out infinite;
+}
+.tt-alert-warn { animation: tt-halo-warn 1.8s ease-in-out infinite; border-color: #f59e0b !important; }
+.tt-alert-crit { animation: tt-halo-crit 1.1s ease-in-out infinite; border-color: #ef4444 !important; }
+.tt-alert-warn.fx-blink::before { animation: tt-overlay-blink 1.1s step-end infinite; }
+.tt-alert-crit.fx-blink::before { animation: tt-overlay-blink 0.75s step-end infinite; }
+.tt-alert-warn.fx-blink { animation: tt-halo-warn 1.1s step-end infinite; }
+.tt-alert-crit.fx-blink { animation: tt-halo-crit 0.75s step-end infinite; }
+.tt-alert-warn.fx-subtle::before { animation: none; opacity: 0.22; }
+.tt-alert-crit.fx-subtle::before { animation: none; opacity: 0.26; }
+.tt-alert-warn.fx-subtle { animation: none; box-shadow: 0 0 0 2px rgba(245,158,11,.75), 0 0 16px rgba(245,158,11,.35); }
+.tt-alert-crit.fx-subtle { animation: none; box-shadow: 0 0 0 2.5px rgba(239,68,68,.9), 0 0 22px rgba(239,68,68,.5); }
 .tt-alert-warn .tt-env-pill.warn, .tt-alert-crit .tt-env-pill.crit { animation: tt-pill-bounce 1.2s ease-in-out infinite; }
 .tt-color-picker-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
@@ -2825,16 +2830,17 @@ class TigerTagCard extends HTMLElement {
           const shelf = document.createElement("div");
           shelf.className = "tt-depth-shelf" + (subEnv.cls || "");
           if (levels > 1 || subEnv.html) {
-            const lblWrap = document.createElement("div");
-            lblWrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:4px";
+            const head = document.createElement("div");
+            head.className = "tt-shelf-head";
             if (levels > 1) {
               const lbl = document.createElement("span");
               lbl.className = "tt-rack-lvl";
-              lbl.textContent = this._levelName(rack, l);
-              lblWrap.appendChild(lbl);
+              lbl.textContent = "Étage " + this._levelName(rack, l);
+              lbl.style.width = "auto";
+              head.appendChild(lbl);
             }
-            if (subEnv.html) lblWrap.insertAdjacentHTML("beforeend", subEnv.html);
-            shelf.appendChild(lblWrap);
+            if (subEnv.html) head.insertAdjacentHTML("beforeend", subEnv.html);
+            shelf.appendChild(head);
           }
           const stack = document.createElement("div");
           stack.className = "tt-depth-stack";
