@@ -7,6 +7,21 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.5.0] — 2026-12-21
+
+### Optimisé
+- **Deux appareils Home Assistant distincts** : **TigerTag Studio** (bobines, stock, rack, balances) et **TigerTag Social** (rattaché via `via_device`, créé uniquement si l'option sociale est activée et nettoyé automatiquement si désactivée).
+- **Catégorie Diagnostic** (`EntityCategory.DIAGNOSTIC`) sur les compteurs techniques (`balances`, `puces`, `puces_certifiees`, `soutien`) pour alléger la liste des capteurs principaux.
+- **Noms de bobines distinctifs** : les puces RFID hex utilisent désormais les 6 premiers caractères de l'UID (au lieu des 5 derniers souvent identiques comme `D1080`), permettant de distinguer visuellement chaque tag jumeau sans casser les `entity_id` ni l'app mobile TigerHome NFC.
+
+### Corrigé & Sécurité Firebase
+- **Compatibilité schéma Firebase** : prise en charge du champ `twin_uid` (en plus de `twin_tag_uid`) et `capacity` (en plus de `measure_gr`/`measure`), conformément à la doc officielle TigerTag Firebase.
+- **Réalignement twin sur le poids** : si un tag jumeau a un `last_update` plus récent (ex. balance externe), son poids est propagé à son jumeau.
+- **API mobile** : `set_spool_container` autorisé dans `MOBILE_SERVICES` et `sensor.tigertag_quetes` exclu de l'exposition mobile.
+- **`tools/tigertag-token/index.html`** : suppression de la clé Firebase en dur — configuration chargée dynamiquement depuis `https://tigertag-cdn.web.app/__/firebase/init.json`.
+
+---
+
 ## [3.4.0] — 2026-12-21
 
 ### Ajouté

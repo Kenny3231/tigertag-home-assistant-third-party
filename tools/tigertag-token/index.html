@@ -211,10 +211,20 @@
 <div class="toast" id="toast"></div>
 
 <script>
-  const APIKEY    = "AIzaSyCkxPTs_Cv0KVLqsZj-UKWWqIY0OtfVpnw";
-  const LOGIN_URL = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${APIKEY}`;
+  const FIREBASE_INIT_URL = "https://tigertag-cdn.web.app/__/firebase/init.json";
+  let fbConfig = null;
   let fbApp = null;
   const $ = id => document.getElementById(id);
+
+  async function getFirebaseConfig() {
+    if (fbConfig) return fbConfig;
+    const r = await fetch(FIREBASE_INIT_URL);
+    if (!r.ok) throw new Error(`HTTP ${r.status} sur init.json`);
+    const cfg = await r.json();
+    if (!cfg?.apiKey || !cfg?.projectId) throw new Error("Configuration Firebase incomplète");
+    fbConfig = cfg;
+    return cfg;
+  }
 
   function switchTab(t) {
     ['Pwd','Google'].forEach(k => {
@@ -229,7 +239,9 @@
     if (!email||!pwd){ showErr(err,'Remplis les deux champs.'); return; }
     $('btnLogin').disabled=true; $('sp').classList.add('on'); $('btnLabel').textContent='Connexion…';
     try {
-      const r = await fetch(LOGIN_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password:pwd,returnSecureToken:true}) });
+      const cfg = await getFirebaseConfig();
+      const loginUrl = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(cfg.apiKey)}`;
+      const r = await fetch(loginUrl, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email,password:pwd,returnSecureToken:true}) });
       const d = await r.json();
       if (!r.ok) {
         const msgs={'EMAIL_NOT_FOUND':'Email introuvable.','INVALID_PASSWORD':'Mot de passe incorrect.','INVALID_LOGIN_CREDENTIALS':'Email ou mot de passe incorrect.','USER_DISABLED':'Compte désactivé.'};
@@ -244,9 +256,10 @@
     const err=$('errGoogle'); err.classList.remove('on');
     if (!fbApp) {
       try {
+        const cfg = await getFirebaseConfig();
         await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js');
         await loadScript('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js');
-        fbApp = firebase.initializeApp({ apiKey:APIKEY, authDomain:'tigertag-connect.firebaseapp.com', projectId:'tigertag-connect' });
+        fbApp = firebase.initializeApp(cfg);
       } catch(e){ showErr(err,'Impossible de charger le SDK : '+e.message); return; }
     }
     try {

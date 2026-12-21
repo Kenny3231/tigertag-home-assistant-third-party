@@ -136,7 +136,7 @@ def spool_weight(spool: dict[str, Any]) -> float | None:
     `weight_available` est la source de vérité, y compris quand il vaut 0
     (bobine vide). On ne retombe sur la capacité que si le champ est absent.
     """
-    for key in ("weight_available", "weight", "measure_gr", "measure"):
+    for key in ("weight_available", "weight", "measure_gr", "measure", "capacity"):
         raw = spool.get(key)
         if raw is None or raw == "":
             continue
@@ -194,13 +194,18 @@ def safe_http_url(val: Any) -> str | None:
 def spool_display_name(spool_data: dict[str, Any], brand: str, uid: str) -> str:
     """
     Construit le nom d'affichage d'une bobine pour l'interface HA.
-    Format : [Marque] [Série] [Nom/Couleur] [5 derniers chars UID]
+    Format : [Marque] [Série] [Nom/Couleur] [tag court distinctif]
+    Les puces RFID partagent souvent les mêmes derniers octets (ex. 0D1080) :
+    on prend donc le début de l'UID pour les puces hex, et la fin pour les IDs cloud.
     """
-    series    = spool_data.get("series", "")
-    color     = spool_data.get("color_name") or spool_data.get("name") or ""
-    uid_tail  = uid[-5:] if len(uid) >= 5 else uid
+    series = spool_data.get("series", "")
+    color  = spool_data.get("color_name") or spool_data.get("name") or ""
+    if uid.upper().startswith(("CLOUD_", "TIGERDATA_")):
+        uid_short = uid[-5:] if len(uid) >= 5 else uid
+    else:
+        uid_short = uid[:6] if len(uid) >= 6 else uid
 
-    parts = [str(p).strip() for p in (brand, series, color, uid_tail) if p]
+    parts = [str(p).strip() for p in (brand, series, color, uid_short) if p]
     return " ".join(parts) or f"Spool {uid}"
 
 

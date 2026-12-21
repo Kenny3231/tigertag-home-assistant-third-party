@@ -139,7 +139,7 @@ def parse_inventory_doc(doc: dict) -> dict[str, Any] | None:
     fields["uid"]     = uid
     fields["_doc_id"] = doc_id
 
-    twin_raw = str(fields.get("twin_tag_uid") or "").upper()
+    twin_raw = str(fields.get("twin_tag_uid") or fields.get("twin_uid") or "").upper()
     fields["twin_tag_uid"] = twin_raw if twin_raw and twin_raw != uid else None
 
     rack_obj = fields.get("rack")

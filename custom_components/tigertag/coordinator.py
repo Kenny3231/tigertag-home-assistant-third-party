@@ -57,7 +57,8 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.storage = TigerTagStorage(hass)
         self._failed_optional: set[str] = set()
         self._account_at = 0.0
-        self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore
+        self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore (rack)
+        self._twins_weight_fixed: set[str] = set()   # twins déjà réalignés (poids)
 
         interval = max(MIN_SCAN_INTERVAL, int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)))
         super().__init__(
@@ -222,34 +223,61 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _align_twins(self, inventory: dict[str, dict[str, Any]]) -> None:
         """
-        Un twin sans rack alors que sa jumelle est rangée : on aligne en mémoire
-        et on corrige Firestore une seule fois par twin (tâche suivie par HA).
+        Réaligne les paires twin désynchronisées (ex. mise à jour partielle par une
+        balance ou ancienne app) :
+        - rack : un twin sans rack alors que sa jumelle est rangée ;
+        - poids : un twin plus ancien (`last_update` strictement inférieur) dont
+          `weight_available` diffère de sa jumelle plus récente.
+        Chaque correction Firestore n'est tentée qu'une fois par twin (tâche suivie par HA).
         """
-        fixes: list[tuple[str, str, int | None, int | None, int | None]] = []
+        rack_fixes: list[tuple[str, str, int | None, int | None, int | None]] = []
+        weight_fixes: list[tuple[str, int]] = []
+
         for spool in inventory.values():
             twin_uid = spool.get("twin_tag_uid")
             twin = inventory.get(twin_uid) if twin_uid else None
-            if not twin or not spool.get("rack_id") or twin.get("rack_id"):
+            if not twin:
                 continue
-            twin["rack_id"]        = spool["rack_id"]
-            twin["spool_level"]    = spool.get("spool_level")
-            twin["spool_position"] = spool.get("spool_position")
-            twin["spool_depth"]    = spool.get("spool_depth")
-            if twin_uid not in self._twins_fixed:
-                self._twins_fixed.add(twin_uid)
-                fixes.append((twin["_doc_id"], spool["rack_id"],
-                              spool.get("spool_level"), spool.get("spool_position"), spool.get("spool_depth")))
 
-        if not fixes:
+            if spool.get("rack_id") and not twin.get("rack_id"):
+                twin["rack_id"]        = spool["rack_id"]
+                twin["spool_level"]    = spool.get("spool_level")
+                twin["spool_position"] = spool.get("spool_position")
+                twin["spool_depth"]    = spool.get("spool_depth")
+                if twin_uid not in self._twins_fixed:
+                    self._twins_fixed.add(twin_uid)
+                    rack_fixes.append((twin["_doc_id"], spool["rack_id"],
+                                       spool.get("spool_level"), spool.get("spool_position"), spool.get("spool_depth")))
+
+            s_ts, t_ts = spool.get("last_update"), twin.get("last_update")
+            s_w, t_w = spool.get("weight_available"), twin.get("weight_available")
+            if (
+                isinstance(s_ts, (int, float)) and isinstance(t_ts, (int, float))
+                and s_ts > t_ts > 0
+                and isinstance(s_w, (int, float)) and s_w != t_w
+            ):
+                twin["weight_available"] = s_w
+                twin["last_update"] = s_ts
+                if twin_uid not in self._twins_weight_fixed:
+                    self._twins_weight_fixed.add(twin_uid)
+                    weight_fixes.append((twin["_doc_id"], int(s_w)))
+
+        if not rack_fixes and not weight_fixes:
             return
 
         async def _apply() -> None:
-            for doc_id, rack_id, *place in fixes:
+            for doc_id, rack_id, *place in rack_fixes:
                 try:
                     await self.client.set_racks([doc_id], rack_id, *place)
                     _LOGGER.info("Twin %s réaligné sur le rack %s", doc_id, rack_id)
                 except (TigerTagApiClientError, ValueError) as err:
                     _LOGGER.warning("Réalignement du twin %s échoué : %s", doc_id, err)
+            for doc_id, weight in weight_fixes:
+                try:
+                    await self.client.set_weight([doc_id], weight)
+                    _LOGGER.info("Poids du twin %s réaligné à %d g", doc_id, weight)
+                except (TigerTagApiClientError, ValueError) as err:
+                    _LOGGER.warning("Réalignement poids du twin %s échoué : %s", doc_id, err)
 
         self.config_entry.async_create_background_task(
             self.hass, _apply(), f"{DOMAIN}_align_twins",

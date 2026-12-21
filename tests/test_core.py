@@ -18,6 +18,7 @@ from custom_components.tigertag.helpers import (
     slot_locked,
     normalize_uid,
     safe_http_url,
+    spool_display_name,
     spool_tier,
     spool_weight,
 )
@@ -43,7 +44,21 @@ def test_normalize_uid() -> None:
 def test_empty_spool_weight_is_zero_not_capacity() -> None:
     assert spool_weight({"weight_available": 0, "measure_gr": 1000}) == 0
     assert spool_weight({"measure_gr": 1000}) == 1000
+    assert spool_weight({"capacity": 750}) == 750
     assert spool_weight({}) is None
+
+
+def test_spool_display_name_distinguishes_twins() -> None:
+    a = spool_display_name({"name": "Gold"}, "Rosa3D", "1D01FDF60D1080")
+    b = spool_display_name({"name": "Gold"}, "Rosa3D", "1DFCFBF60D1080")
+    assert a != b and a.endswith("1D01FD") and b.endswith("1DFCFB")
+    c = spool_display_name({"name": "White"}, "Bambu", "CLOUD_12345678")
+    assert c.endswith("45678")
+
+
+def test_parse_inventory_supports_twin_uid_alias() -> None:
+    doc = {"name": "x/inventory/1D01AA", "fields": {"twin_uid": {"stringValue": "1d01bb"}}}
+    assert parse_inventory_doc(doc)["twin_tag_uid"] == "1D01BB"
 
 
 def test_tier() -> None:

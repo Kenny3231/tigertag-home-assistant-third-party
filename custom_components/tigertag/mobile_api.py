@@ -211,7 +211,7 @@ def spool_payload(coord: TigerTagDataUpdateCoordinator, spool: dict[str, Any], *
     rack    = racks.get(spool.get("rack_id") or "")
     uid     = spool["uid"]
     weight  = spool_weight(spool)
-    capacity = spool.get("measure_gr") or spool.get("measure")
+    capacity = spool.get("measure_gr") or spool.get("measure") or spool.get("capacity")
 
     payload: dict[str, Any] = {
         "uid":        uid,
@@ -507,7 +507,7 @@ class MobileWeightView(_MobileView):
 # Bambu Lab et les services TigerTag.
 
 MOBILE_SERVICES = frozenset({
-    "update_spool_weight", "set_spool_tare", "set_spool_rack",
+    "update_spool_weight", "set_spool_tare", "set_spool_rack", "set_spool_container",
     "set_bambu_ams_filament", "nfc_scan", "refresh",
 })
 
@@ -523,8 +523,9 @@ def _is_bambu_tray(state: Any) -> bool:
 
 
 def _is_exposed(state: Any) -> bool:
-    """Capteurs TigerTag (hors données de compte : amis, listes…) + slots AMS Bambu."""
-    if state.entity_id.removeprefix("sensor.tigertag_") in ACCOUNT_SENSORS:
+    """Capteurs TigerTag (hors données de compte / social) + slots AMS Bambu."""
+    suffix = state.entity_id.removeprefix("sensor.tigertag_")
+    if suffix in ACCOUNT_SENSORS or suffix == "quetes":
         return False
     return state.entity_id.startswith("sensor.tigertag_") or _is_bambu_tray(state)
 

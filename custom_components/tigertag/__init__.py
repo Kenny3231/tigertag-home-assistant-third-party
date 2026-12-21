@@ -10,6 +10,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
@@ -172,6 +173,10 @@ def _cleanup_orphan_entities(
             if ent.unique_id.startswith(prefix) and ent.unique_id[len(prefix):] not in current:
                 _LOGGER.info("Suppression de l'entité orpheline %s", ent.entity_id)
                 registry.async_remove(ent.entity_id)
+    if not coordinator.social_enabled:
+        dev_reg = dr.async_get(hass)
+        if dev := dev_reg.async_get_device(identifiers={(DOMAIN, f"{entry.entry_id}_social")}):
+            dev_reg.async_remove_device(dev.id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> bool:

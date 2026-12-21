@@ -7,7 +7,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfMass
+from homeassistant.const import EntityCategory, UnitOfMass
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -42,16 +42,31 @@ from .helpers import (
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.4.0"
+INTEGRATION_VERSION = "3.5.0"
+
+_DIAGNOSTIC_ACCOUNT_SENSORS = frozenset({"balances", "puces", "puces_certifiees", "soutien"})
 
 
 def device_info(entry: ConfigEntry) -> DeviceInfo:
-    """Appareil unique auquel toutes les entités TigerTag sont rattachées."""
+    """Appareil principal TigerTag (inventaire, bobines, stock)."""
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         name="TigerTag Studio",
         manufacturer="TigerTag Project",
         model="Inventory Manager",
+        sw_version=INTEGRATION_VERSION,
+        configuration_url="https://tigersystem.io",
+    )
+
+
+def social_device_info(entry: ConfigEntry) -> DeviceInfo:
+    """Sous-appareil TigerTag dédié à la partie sociale et gamification."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, f"{entry.entry_id}_social")},
+        via_device=(DOMAIN, entry.entry_id),
+        name="TigerTag Social",
+        manufacturer="TigerTag Project",
+        model="TigerSquad & Social",
         sw_version=INTEGRATION_VERSION,
         configuration_url="https://tigersystem.io",
     )
@@ -190,7 +205,7 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             "message":      clean_value(d.get("message")),
             # Spécifications
             "diameter":         ref("diameter", "data1"),
-            "capacity_gr":      d.get("measure_gr") or d.get("measure"),
+            "capacity_gr":      d.get("measure_gr") or d.get("measure") or d.get("capacity"),
             "container_weight": d.get("container_weight"),
             "container_id":     clean_value(d.get("container_id")),
             "low_stock":        weight is not None and 0 <= weight < threshold,
@@ -402,7 +417,7 @@ class TigerTagQuestsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sen
     def __init__(self, coordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator)
         self._attr_unique_id   = f"tigertag_quests_{entry.entry_id}"
-        self._attr_device_info = device_info(entry)
+        self._attr_device_info = social_device_info(entry)
         self.entity_id         = "sensor.tigertag_quetes"
         self._compute()
 
@@ -447,8 +462,10 @@ class TigerTagAccountSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Se
         self._attr_name, self._attr_icon = ACCOUNT_SENSORS[key]
         if key in NUMERIC_ACCOUNT_SENSORS:
             self._attr_state_class = SensorStateClass.MEASUREMENT
+        if key in _DIAGNOSTIC_ACCOUNT_SENSORS:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_unique_id   = f"tigertag_{key}_{entry.entry_id}"
-        self._attr_device_info = device_info(entry)
+        self._attr_device_info = social_device_info(entry) if key in SOCIAL_ACCOUNT_SENSORS else device_info(entry)
         self.entity_id         = f"sensor.tigertag_{key}"
         self._compute()
 
