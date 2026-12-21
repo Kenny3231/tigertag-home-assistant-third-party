@@ -151,7 +151,7 @@ class TigerTagSquadCard extends HTMLElement {
 
     const css = `<style>
       :host{display:block;height:100%}
-      ha-card{display:flex;align-items:center;justify-content:center;height:100%;width:100%;box-sizing:border-box;overflow:hidden;position:relative;color:var(--primary-text-color);container-type:size;${cardBg}}
+      ha-card{display:flex;align-items:center;justify-content:center;height:100%;width:100%;box-sizing:border-box;overflow:hidden;position:relative;border-radius:14px;color:var(--primary-text-color);container-type:size;${cardBg}}
       .wrap{width:100%;height:100%;box-sizing:border-box;padding:10px 14px;display:flex;align-items:center;justify-content:center;gap:12px}
       .wrap.card{justify-content:flex-start}
       .wrap.compact{padding:6px 12px;gap:10px;justify-content:flex-start}

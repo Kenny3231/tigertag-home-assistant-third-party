@@ -39,7 +39,7 @@ class TigerTagQuestsCard extends HTMLElement {
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const css = `<style>
       :host{display:block;height:100%}
-      ha-card{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:16px;color:var(--primary-text-color);overflow:auto}
+      ha-card{display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:16px;border-radius:14px;color:var(--primary-text-color);overflow:auto}
       .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
       .who{display:flex;align-items:center;gap:8px}
       .av{width:28px;height:28px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex:none;background:var(--primary-color)}

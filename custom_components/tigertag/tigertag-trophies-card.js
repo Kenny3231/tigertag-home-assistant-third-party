@@ -50,7 +50,7 @@ class TigerTagTrophiesCard extends HTMLElement {
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const css = `<style>
       :host{display:block;height:100%}
-      ha-card{display:block;height:100%;box-sizing:border-box;padding:16px;color:var(--primary-text-color);overflow:auto}
+      ha-card{display:block;height:100%;box-sizing:border-box;padding:16px;border-radius:14px;color:var(--primary-text-color);overflow:auto}
       .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
       h2{margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
       .count{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--secondary-background-color);border:1px solid var(--divider-color)}

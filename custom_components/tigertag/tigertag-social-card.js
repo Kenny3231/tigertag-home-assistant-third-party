@@ -64,7 +64,7 @@ class TigerTagSocialCard extends HTMLElement {
 
     const css = `<style>
       :host{display:block;height:100%}
-      ha-card{display:block;height:100%;box-sizing:border-box;padding:16px;color:var(--primary-text-color);overflow:auto}
+      ha-card{display:block;height:100%;box-sizing:border-box;padding:16px;border-radius:14px;color:var(--primary-text-color);overflow:auto}
       .profile{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--divider-color)}
       .p-info{min-width:0;flex:1}
       .p-name{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
