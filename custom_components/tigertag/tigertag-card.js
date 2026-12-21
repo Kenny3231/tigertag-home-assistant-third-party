@@ -399,6 +399,88 @@ const CSS = `
 .tt-panel.open { transform: translateX(0); }
 @media (max-width: 700px) { .tt-panel { width: 100%; border-left: none; } }
 
+/* Panneau — Hero compact horizontal + badges sombres + boutons rapides + Empl. 3 choix */
+.tt-hero {
+  padding: 12px 14px; display: flex; gap: 12px; align-items: center; flex-shrink: 0;
+  border-bottom: 1px solid var(--divider-color);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--hero-col, #888) 18%, transparent), transparent 68%);
+}
+.tt-hero-thumb {
+  width: 78px; height: 78px; border-radius: 12px; flex: none; overflow: hidden;
+  border: 2px solid var(--hero-col, var(--divider-color)); background: #fff;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;
+}
+.tt-hero-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tt-hero-info { flex: 1; min-width: 0; }
+.tt-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.tt-hero-name { font-size: 15px; font-weight: 700; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tt-hero-name span.lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-hero-sw { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.35); }
+.tt-hero-sub { font-size: 10.5px; color: var(--secondary-text-color); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-hero-gauge { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tt-hero-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--divider-color); overflow: hidden; }
+.tt-hero-bar > i { display: block; height: 100%; border-radius: 99px; transition: width .2s; }
+.tt-hero-w { font-size: 11.5px; font-weight: 700; color: var(--primary-text-color); white-space: nowrap; }
+.tt-panel-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding: 0 !important; border: none !important; }
+.tt-b-dark { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 3px; }
+.tt-b-loc  { background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.35); }
+.tt-b-ams  { background: rgba(16,185,129,.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4); }
+.tt-b-ref  { background: rgba(16,185,129,.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+.tt-b-plus { background: linear-gradient(135deg,#f59e0b,#d97706); color: #111827; }
+.tt-b-base { background: #e2e8f0; color: #0f172a; }
+.tt-b-twin { background: rgba(99,102,241,.22); color: #c7d2fe; border: 1px solid rgba(99,102,241,.4); }
+
+.tt-tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.tt-tab svg { width: 14px; height: 14px; flex: none; }
+
+.tt-quick-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 4px 0 8px; }
+.tt-qbtn {
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--primary-text-color); border-radius: 7px; padding: 6px 2px;
+  font-size: 10.5px; font-weight: 700; cursor: pointer; transition: all .12s;
+}
+.tt-qbtn:hover { border-color: var(--tt-green); color: var(--tt-green); }
+
+details.tt-tare-details {
+  margin-top: 10px; background: var(--secondary-background-color);
+  border: 1px solid var(--divider-color); border-radius: 10px; padding: 8px 10px;
+}
+details.tt-tare-details summary {
+  cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--secondary-text-color);
+  display: flex; justify-content: space-between; align-items: center; list-style: none;
+}
+details.tt-tare-details[open] summary { color: var(--primary-text-color); margin-bottom: 8px; }
+
+.tt-kv-list { display: flex; flex-direction: column; gap: 5px; }
+.tt-kv-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 9px; border-radius: 7px; background: var(--secondary-background-color); font-size: 11.5px;
+}
+.tt-kv-lbl { color: var(--secondary-text-color); white-space: nowrap; }
+.tt-kv-val { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-text-color); font-weight: 600; min-width: 0; }
+.tt-kv-val span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-copy-btn {
+  border: 1px solid var(--divider-color); background: var(--card-background-color);
+  color: var(--secondary-text-color); border-radius: 5px; padding: 1px 6px; font-size: 10px; cursor: pointer; flex: none;
+}
+.tt-copy-btn:hover { border-color: var(--tt-green); color: var(--tt-green); }
+
+.tt-loc-seg3 {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  background: var(--secondary-background-color); padding: 4px;
+  border-radius: 10px; border: 1px solid var(--divider-color);
+}
+.tt-loc-seg3 button {
+  border: none; background: transparent; color: var(--secondary-text-color);
+  padding: 7px 6px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all .15s;
+}
+.tt-loc-seg3 button.active { background: var(--tt-green); color: #fff; }
+.tt-loc-none-box {
+  background: var(--secondary-background-color); border: 1px solid var(--divider-color);
+  border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;
+  font-size: 12px; color: var(--secondary-text-color);
+}
+
 .tt-panel-head {
   display: flex; align-items: center; padding: 10px 12px;
   border-bottom: 1px solid var(--divider-color); gap: 8px; flex-shrink: 0;
@@ -566,6 +648,88 @@ input[type=range].tt-range { width: 100%; margin: 0 0 8px; cursor: pointer; acce
 
 /* ── Panneau — structure principale ── */
 .tt-panel { display:flex; flex-direction:column; overflow:hidden; }
+/* Panneau — Hero compact horizontal + badges sombres + boutons rapides + Empl. 3 choix */
+.tt-hero {
+  padding: 12px 14px; display: flex; gap: 12px; align-items: center; flex-shrink: 0;
+  border-bottom: 1px solid var(--divider-color);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--hero-col, #888) 18%, transparent), transparent 68%);
+}
+.tt-hero-thumb {
+  width: 78px; height: 78px; border-radius: 12px; flex: none; overflow: hidden;
+  border: 2px solid var(--hero-col, var(--divider-color)); background: #fff;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center;
+}
+.tt-hero-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tt-hero-info { flex: 1; min-width: 0; }
+.tt-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.tt-hero-name { font-size: 15px; font-weight: 700; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tt-hero-name span.lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-hero-sw { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.35); }
+.tt-hero-sub { font-size: 10.5px; color: var(--secondary-text-color); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-hero-gauge { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tt-hero-bar { flex: 1; height: 5px; border-radius: 99px; background: var(--divider-color); overflow: hidden; }
+.tt-hero-bar > i { display: block; height: 100%; border-radius: 99px; transition: width .2s; }
+.tt-hero-w { font-size: 11.5px; font-weight: 700; color: var(--primary-text-color); white-space: nowrap; }
+.tt-panel-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding: 0 !important; border: none !important; }
+.tt-b-dark { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; display: inline-flex; align-items: center; gap: 3px; }
+.tt-b-loc  { background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.35); }
+.tt-b-ams  { background: rgba(16,185,129,.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,.4); }
+.tt-b-ref  { background: rgba(16,185,129,.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,.35); }
+.tt-b-plus { background: linear-gradient(135deg,#f59e0b,#d97706); color: #111827; }
+.tt-b-base { background: #e2e8f0; color: #0f172a; }
+.tt-b-twin { background: rgba(99,102,241,.22); color: #c7d2fe; border: 1px solid rgba(99,102,241,.4); }
+
+.tt-tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.tt-tab svg { width: 14px; height: 14px; flex: none; }
+
+.tt-quick-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin: 4px 0 8px; }
+.tt-qbtn {
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--primary-text-color); border-radius: 7px; padding: 6px 2px;
+  font-size: 10.5px; font-weight: 700; cursor: pointer; transition: all .12s;
+}
+.tt-qbtn:hover { border-color: var(--tt-green); color: var(--tt-green); }
+
+details.tt-tare-details {
+  margin-top: 10px; background: var(--secondary-background-color);
+  border: 1px solid var(--divider-color); border-radius: 10px; padding: 8px 10px;
+}
+details.tt-tare-details summary {
+  cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--secondary-text-color);
+  display: flex; justify-content: space-between; align-items: center; list-style: none;
+}
+details.tt-tare-details[open] summary { color: var(--primary-text-color); margin-bottom: 8px; }
+
+.tt-kv-list { display: flex; flex-direction: column; gap: 5px; }
+.tt-kv-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 9px; border-radius: 7px; background: var(--secondary-background-color); font-size: 11.5px;
+}
+.tt-kv-lbl { color: var(--secondary-text-color); white-space: nowrap; }
+.tt-kv-val { display: inline-flex; align-items: center; gap: 6px; color: var(--primary-text-color); font-weight: 600; min-width: 0; }
+.tt-kv-val span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-copy-btn {
+  border: 1px solid var(--divider-color); background: var(--card-background-color);
+  color: var(--secondary-text-color); border-radius: 5px; padding: 1px 6px; font-size: 10px; cursor: pointer; flex: none;
+}
+.tt-copy-btn:hover { border-color: var(--tt-green); color: var(--tt-green); }
+
+.tt-loc-seg3 {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  background: var(--secondary-background-color); padding: 4px;
+  border-radius: 10px; border: 1px solid var(--divider-color);
+}
+.tt-loc-seg3 button {
+  border: none; background: transparent; color: var(--secondary-text-color);
+  padding: 7px 6px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all .15s;
+}
+.tt-loc-seg3 button.active { background: var(--tt-green); color: #fff; }
+.tt-loc-none-box {
+  background: var(--secondary-background-color); border: 1px solid var(--divider-color);
+  border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px;
+  font-size: 12px; color: var(--secondary-text-color);
+}
+
 .tt-panel-head { flex-shrink:0; }
 .tt-panel-scroll {
   flex:1; overflow-y:auto; overflow-x:hidden;
@@ -2854,102 +3018,104 @@ class TigerTagCard extends HTMLElement {
   _buildPanel(s) {
     const frag = document.createDocumentFragment();
     const w    = s.weight;
+    const pct  = this._pct(w, s.capacity);
+    const bc   = this._barColor(w, s.capacity);
+    const col  = s.color_hex || "#888888";
 
-    // ── Header (fermeture) ──────────────────────────────────────────────────
-    const head = document.createElement("div");
-    head.className = "tt-panel-head";
+    // ── 1. Hero compact horizontal (photo 78×78 + infos + jauge + badges sombres) ──
+    const hero = document.createElement("div");
+    hero.className = "tt-hero";
+    hero.style.setProperty("--hero-col", col);
+
+    const thumb = document.createElement("div");
+    thumb.className = "tt-hero-thumb";
+    if (s.img_url) {
+      const img = document.createElement("img");
+      img.src = s.img_url;
+      img.onerror = () => { thumb.innerHTML = ""; thumb.style.background = this._colorBackground(s); };
+      thumb.appendChild(img);
+    } else {
+      thumb.style.background = this._colorBackground(s);
+    }
+    hero.appendChild(thumb);
+
+    const heroInfo = document.createElement("div");
+    heroInfo.className = "tt-hero-info";
+
+    const heroTop = document.createElement("div");
+    heroTop.className = "tt-hero-top";
+    const titleWrap = document.createElement("div");
+    titleWrap.style.minWidth = "0";
+    const nameParts = [s.material, s.series, s.brand, s.diameter ? s.diameter + " mm" : null].filter(Boolean).join(" · ");
+    titleWrap.innerHTML = `
+      <div class="tt-hero-name"><span class="tt-hero-sw" style="background:${this._colorBackground(s)}"></span><span class="lbl">${this._esc(s.name || "Bobine")}</span></div>
+      <div class="tt-hero-sub">${this._esc(nameParts)}</div>`;
+
     const closeBtn = document.createElement("button");
     closeBtn.className = "tt-panel-close";
     closeBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="2" y1="2" x2="12" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="12" y1="2" x2="2" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
     closeBtn.addEventListener("click", () => this._closePanel());
-    const titleWrap = document.createElement("div");
-    titleWrap.style.flex = "1";
-    const titleEl = document.createElement("div");
-    titleEl.className = "tt-panel-title";
-    titleEl.textContent = s.name || "Bobine";
-    const metaEl = document.createElement("div");
-    metaEl.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-top:1px";
-    const nameParts = [s.material, s.series, s.brand, s.diameter ? s.diameter+" mm" : null].filter(Boolean).join(" · ");
-    metaEl.textContent = nameParts;
-    titleWrap.appendChild(titleEl);
-    titleWrap.appendChild(metaEl);
-    head.appendChild(titleWrap);
-    head.appendChild(closeBtn);
-    frag.appendChild(head);
+    heroTop.append(titleWrap, closeBtn);
+    heroInfo.appendChild(heroTop);
 
-    // ── 1. Image / SVG ─────────────────────────────────────────────────────
-    if (s.img_url) {
-      const imgWrap = document.createElement("div");
-      imgWrap.className = "tt-panel-img-wrap";
-      imgWrap.style.cssText = "width:100%;max-height:180px;overflow:hidden";
-      const img = document.createElement("img");
-      img.src = s.img_url;
-      img.style.cssText = "width:100%;max-height:180px;object-fit:contain;display:block";
-      img.onerror = () => imgWrap.style.display = "none";
-      imgWrap.appendChild(img);
-      frag.appendChild(imgWrap);
-    }
+    const heroGauge = document.createElement("div");
+    heroGauge.className = "tt-hero-gauge";
+    heroGauge.innerHTML = `<div class="tt-hero-bar"><i id="tt-hero-bar" style="width:${pct}%;background:${bc}"></i></div><span class="tt-hero-w" id="tt-hero-w">${Math.round(w)} g</span>`;
+    heroInfo.appendChild(heroGauge);
 
-
-
-    // ── ZONE FIXE : image + tags ────────────────────────────────────────
-    // ── 3. Tags (lieu, badges) ──────────────────────────────────────────────
     const tagBar = document.createElement("div");
     tagBar.className = "tt-panel-tags";
-    // Lieu de stockage — affiché seulement si pas dans un AMS
-    // (quand dans AMS, room = nom imprimante = redondant avec le tag AMS)
-    if (s.rack_name && !s.ams_entity) {
-      const roomTag = document.createElement("span");
-      roomTag.className = "tt-tag tt-tag-room";
-      roomTag.textContent = this._roomText(s);
-      tagBar.appendChild(roomTag);
-    }
-    if (s.loaded_in && !s.ams_entity) tagBar.appendChild(this._loadedTag(s));
-    // Emplacement AMS
-    if (s.ams_entity && this._hass?.states[s.ams_entity]) {
-      const amsTag = document.createElement("span");
-      amsTag.className = "tt-tag tt-tag-ams";
-      amsTag.textContent = this._shortAmsName(s.ams_entity);
-      tagBar.appendChild(amsTag);
-    }
-    // Badges propriétés
-    const badgeDefs = [
-      [s.is_refill,   "Recharge",   "tt-tag-refill"],
-      [s.is_recycled, "Recyclé",    "tt-tag-recycled"],
-      [s.is_filled,   "Pré-chargé", "tt-tag-filled"],
-      [s.is_plus,     this._esc(s.tag_type||"TigerTag+"), "tt-tag-plus"],
-      [!s.is_plus,    this._esc(s.tag_type||"TigerTag"),  "tt-tag-base"],
-    ];
-    badgeDefs.forEach(([cond, label, cls]) => {
-      if (!cond) return;
-      const b = document.createElement("span");
-      b.className = `tt-tag ${cls}`;
-      b.innerHTML = label;
-      tagBar.appendChild(b);
-    });
-    // Twin Tag = badge séparé avec icône lien (toujours en dernier)
-    if (s.has_twin) {
-      const twinB = document.createElement("span");
-      twinB.className = "tt-tag tt-tag-plus";
-      twinB.style.cssText = "display:flex;align-items:center;gap:3px;background:var(--tt-blue);color:#fff;border-color:var(--tt-blue)";
-      twinB.innerHTML = `<span style="width:11px;height:11px;display:inline-flex">${LINK_SVG}</span>2×RFID`;
-      tagBar.appendChild(twinB);
-    }
-    frag.appendChild(tagBar);
+    heroInfo.appendChild(tagBar);
+    hero.appendChild(heroInfo);
+    frag.appendChild(hero);
+    // Remplissage initial des badges (partagé avec _refreshPanelTags)
+    const _fillTags = (bar) => {
+      bar.innerHTML = "";
+      if (s.rack_name && !s.ams_entity) {
+        const roomTag = document.createElement("span");
+        roomTag.className = "tt-b-dark tt-b-loc";
+        roomTag.textContent = this._roomText(s);
+        bar.appendChild(roomTag);
+      }
+      if (s.loaded_in && !s.ams_entity) bar.appendChild(this._loadedTag(s));
+      if (s.ams_entity && this._hass?.states[s.ams_entity]) {
+        const amsTag = document.createElement("span");
+        amsTag.className = "tt-b-dark tt-b-ams";
+        amsTag.textContent = this._shortAmsName(s.ams_entity);
+        bar.appendChild(amsTag);
+      }
+      if (s.is_refill)   { const b = document.createElement("span"); b.className = "tt-b-dark tt-b-ref"; b.textContent = "Refill"; bar.appendChild(b); }
+      if (s.is_recycled) { const b = document.createElement("span"); b.className = "tt-b-dark tt-b-ref"; b.textContent = "♻ Recyclé"; bar.appendChild(b); }
+      const tb = document.createElement("span");
+      tb.className = `tt-b-dark ${s.is_plus ? "tt-b-plus" : "tt-b-base"}`;
+      tb.textContent = s.is_plus ? (s.tag_type || "TigerTag+") : (s.tag_type || "TigerTag");
+      bar.appendChild(tb);
+      if (s.has_twin) {
+        const twinB = document.createElement("span");
+        twinB.className = "tt-b-dark tt-b-twin";
+        twinB.innerHTML = `<span style="width:10px;height:10px;display:inline-flex">${LINK_SVG}</span>2×RFID`;
+        bar.appendChild(twinB);
+      }
+    };
+    _fillTags(tagBar);
 
-    // ── ZONE SCROLLABLE (split + températures + détails) ───────────────────
+    // ── ZONE SCROLLABLE (onglets + contenu) ─────────────────────────────────
     const scrollZone = document.createElement("div");
     scrollZone.className = "tt-panel-scroll";
 
-    // ── 4. Tabs dynamiques selon config (Infos / Poids / Emplacement) ────────
+    // ── 2. Tabs SVG propres (Infos / Poids / Emplacement) ───────────────────
     const splitWrap = document.createElement("div");
     splitWrap.className = "tt-panel-split";
     splitWrap.style.cssText = "overflow:hidden";
 
+    const SVG_INFO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`;
+    const SVG_WEIGHT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 8l7-5 7 5M3 16h6l-3-6-3 6zm12 0h6l-3-6-3 6z"/></svg>`;
+    const SVG_LOC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`;
+
     const ALL_TABS = [
-      { key: "info",     label: "ℹ Infos",  show: this._config.showInfo     !== false },
-      { key: "weight",   label: "⚖ Poids",  show: this._config.showWeight   !== false },
-      { key: "location", label: "📍 Empl.", show: this._config.showLocation !== false },
+      { key: "info",     html: `${SVG_INFO}Infos`,  show: this._config.showInfo     !== false },
+      { key: "weight",   html: `${SVG_WEIGHT}Poids`, show: this._config.showWeight   !== false },
+      { key: "location", html: `${SVG_LOC}Empl.`,   show: this._config.showLocation !== false },
     ];
     const visibleTabs = ALL_TABS.filter(t => t.show).length ? ALL_TABS.filter(t => t.show) : ALL_TABS;
     const defaultTabKey = this._config.defaultTab || "info";
@@ -2958,19 +3124,9 @@ class TigerTagCard extends HTMLElement {
     const toggleRow = document.createElement("div");
     toggleRow.className = "tt-tabs";
 
-    // Onglet Infos
-    const bodyInfo = document.createElement("div");
-    bodyInfo.className = "tt-tab-content";
-    bodyInfo.style.cssText = "padding:12px;overflow:hidden;gap:12px";
-
-    // Onglet Poids
-    const bodyPoids = document.createElement("div");
-    bodyPoids.className = "tt-tab-content";
-    bodyPoids.style.cssText = "padding:12px;overflow:hidden";
-
-    // Onglet Emplacement
-    const bodyEmpl = document.createElement("div");
-    bodyEmpl.className = "tt-tab-content";
+    const bodyInfo  = document.createElement("div"); bodyInfo.className  = "tt-tab-content"; bodyInfo.style.cssText  = "padding:12px;overflow:hidden;gap:12px";
+    const bodyPoids = document.createElement("div"); bodyPoids.className = "tt-tab-content"; bodyPoids.style.cssText = "padding:12px;overflow:hidden";
+    const bodyEmpl  = document.createElement("div"); bodyEmpl.className  = "tt-tab-content";
 
     const bodyByKey = { info: bodyInfo, weight: bodyPoids, location: bodyEmpl };
     const tabEls = [], bodyEls = [];
@@ -2983,7 +3139,7 @@ class TigerTagCard extends HTMLElement {
     visibleTabs.forEach((t, i) => {
       const btn = document.createElement("div");
       btn.className = "tt-tab" + (i === defaultIdx ? " active" : "");
-      btn.textContent = t.label;
+      btn.innerHTML = t.html;
       btn.addEventListener("click", () => switchTab(i));
       toggleRow.appendChild(btn);
       tabEls.push(btn);
@@ -2994,9 +3150,7 @@ class TigerTagCard extends HTMLElement {
     });
     splitWrap.appendChild(toggleRow);
 
-    // Contenu onglet Poids
-    const pct = this._pct(w, s.capacity);
-    const bc  = this._barColor(w, s.capacity);
+    // ── Contenu onglet Poids (boutons rapides + tare repliable) ─────────────
     const maxBrut = s.capacity + s.tare;
     const wBrut   = Math.round(w) + s.tare;
 
@@ -3008,29 +3162,36 @@ class TigerTagCard extends HTMLElement {
       </div>
       <div class="tt-w-bar"><div class="tt-w-bar-fill" id="tt-wbar" style="width:${pct}%;background:${bc}"></div></div>
       <input type="range" class="tt-range" id="tt-range" min="${s.tare}" max="${maxBrut}" step="1" value="${wBrut}" />
-      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--secondary-text-color);margin-bottom:8px">
-        <span id="tt-lbl-min">${s.tare} g (tare)</span><span id="tt-lbl-max">${maxBrut} g (max balance)</span>
+      <div class="tt-quick-row">
+        <button type="button" class="tt-qbtn" data-d="-50">-50</button>
+        <button type="button" class="tt-qbtn" data-d="-10">-10</button>
+        <button type="button" class="tt-qbtn" data-d="10">+10</button>
+        <button type="button" class="tt-qbtn" data-d="50">+50</button>
+        <button type="button" class="tt-qbtn" data-set="full">Pleine</button>
+        <button type="button" class="tt-qbtn" data-set="empty">Vide</button>
       </div>
       <div class="tt-weight-row2">
         <input type="number" class="tt-w-input" id="tt-winput" min="${s.tare}" max="${maxBrut}" step="1" value="${wBrut}" />
         <button class="tt-btn-save" id="tt-save">Enregistrer</button>
       </div>
-      <div class="tt-w-note" style="color:var(--tt-green);background:color-mix(in srgb,var(--tt-green) 8%,transparent);padding:5px 8px;border-radius:5px">
-        <span id="tt-w-brut-val">${wBrut}</span> g − tare <span id="tt-w-tare-val">${s.tare}</span> g = <strong id="tt-w-net-val">${Math.round(w)}</strong> g net
+      <div class="tt-w-note" style="color:var(--tt-green);background:color-mix(in srgb,var(--tt-green) 8%,transparent);padding:6px 8px;border-radius:6px">
+        <span id="tt-w-brut-val">${wBrut}</span> g − tare <span id="tt-w-tare-val">${s.tare}</span> g = <strong id="tt-w-net-val">${Math.round(w)}</strong> g net${s.has_twin ? " · 🔗 2 puces synchronisées" : ""}
       </div>
-      ${s.has_twin?`<div class="tt-w-note" style="color:var(--tt-blue);display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;display:inline-flex">${LINK_SVG}</span>Twin Tag — les deux puces seront mises à jour</div>`:""}
-      <div class="tt-tare-row">
-        <span class="tt-tare-label">Support :</span>
-        <select class="tt-loc-sel" id="tt-container" style="flex:1;min-width:0">${this._containerOptions(s)}</select>
-      </div>
-      <div class="tt-tare-row">
-        <span class="tt-tare-label">Tare (g) :</span>
-        <input type="number" class="tt-tare-input" id="tt-tare" min="0" max="2000" step="1"
-          value="${s.tare_custom !== null ? s.tare_custom : s.tare_official}"
-          placeholder="${s.tare_official || 0}" />
-        <button class="tt-btn-tare" id="tt-tare-save">Appliquer</button>
-      </div>
-      <div class="tt-w-note">Tare officielle TigerTag : ${s.tare_official || 0} g — tu peux l'ajuster (masterspool différent)</div>`;
+      <details class="tt-tare-details">
+        <summary><span>⚙️ Support & Tare (Masterspool)</span><span id="tt-tare-sum">${s.tare} g ▾</span></summary>
+        <div class="tt-tare-row">
+          <span class="tt-tare-label">Support :</span>
+          <select class="tt-loc-sel" id="tt-container" style="flex:1;min-width:0">${this._containerOptions(s)}</select>
+        </div>
+        <div class="tt-tare-row">
+          <span class="tt-tare-label">Tare (g) :</span>
+          <input type="number" class="tt-tare-input" id="tt-tare" min="0" max="2000" step="1"
+            value="${s.tare_custom !== null ? s.tare_custom : s.tare_official}"
+            placeholder="${s.tare_official || 0}" />
+          <button class="tt-btn-tare" id="tt-tare-save">Appliquer</button>
+        </div>
+        <div class="tt-w-note">Tare officielle TigerTag : ${s.tare_official || 0} g</div>
+      </details>`;
 
     bodyPoids.appendChild(wBox);
 
@@ -3042,25 +3203,29 @@ class TigerTagCard extends HTMLElement {
     const tSave_ = wBox.querySelector("#tt-tare-save");
     const wval_  = wBox.querySelector("#tt-wval");
     const wbar_  = wBox.querySelector("#tt-wbar");
+    const hW_    = hero.querySelector("#tt-hero-w");
+    const hBar_  = hero.querySelector("#tt-hero-bar");
+    const tSum_  = wBox.querySelector("#tt-tare-sum");
 
     const updateDisplay = (brut, forceInput = false) => {
       const currentTare = s.tare;
       const currentMax  = s.capacity + currentTare;
       const b   = Math.round(Math.max(currentTare, Math.min(currentMax, Number(brut))));
       const net = Math.max(0, b - currentTare);
+      const p   = this._pct(net, s.capacity);
+      const c   = this._barColor(net, s.capacity);
       this._editWeight = net;
       if (wval_) wval_.textContent = net + " g";
-      if (wbar_) { wbar_.style.width = this._pct(net,s.capacity)+"%"; wbar_.style.background = this._barColor(net,s.capacity); }
+      if (hW_)   hW_.textContent   = net + " g";
+      if (wbar_) { wbar_.style.width = p + "%"; wbar_.style.background = c; }
+      if (hBar_) { hBar_.style.width = p + "%"; hBar_.style.background = c; }
       if (rng_ && rng_ !== document.activeElement) {
         rng_.min = currentTare; rng_.max = currentMax; rng_.value = b;
       }
       if (forceInput && winp_) {
         winp_.min = currentTare; winp_.max = currentMax; winp_.value = b;
       }
-      const labMin = wBox.querySelector("#tt-lbl-min");
-      const labMax = wBox.querySelector("#tt-lbl-max");
-      if (labMin) labMin.textContent = currentTare + " g (tare)";
-      if (labMax) labMax.textContent = currentMax + " g (max balance)";
+      if (tSum_) tSum_.textContent = currentTare + " g ▾";
       const brutVal = wBox.querySelector("#tt-w-brut-val");
       const netVal  = wBox.querySelector("#tt-w-net-val");
       const tareVal = wBox.querySelector("#tt-w-tare-val");
@@ -3071,6 +3236,18 @@ class TigerTagCard extends HTMLElement {
     };
 
     if (rng_) { rng_.min = s.tare; rng_.max = s.capacity + s.tare; rng_.value = wBrut; }
+
+    wBox.querySelectorAll(".tt-qbtn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cur = Number(winp_?.value) || (s.weight + s.tare);
+        const target = btn.dataset.set === "full"
+          ? s.capacity + s.tare
+          : btn.dataset.set === "empty"
+            ? s.tare
+            : cur + Number(btn.dataset.d || 0);
+        updateDisplay(target, true);
+      });
+    });
 
     if (rng_) rng_.addEventListener("input", e => {
       const b = Number(e.target.value);
@@ -3114,6 +3291,7 @@ class TigerTagCard extends HTMLElement {
           uid: s.uid, weight: net, container_weight: 0,
         });
         s.weight = net;
+        this._toast(`Poids enregistré : ${net} g`, "ok");
       } catch(e) { this._fail("saveWeight", e); }
       finally { saveB_.disabled = false; saveB_.textContent = "Enregistrer"; }
     });
@@ -3150,44 +3328,50 @@ class TigerTagCard extends HTMLElement {
       finally { contSel_.disabled = false; }
     });
 
-    // ── Contenu onglet Infos : températures + détails + liens ───────────────
-    // Paramètres d'impression
-    if (s.nozzle_min || s.nozzle_max || s.bed_min || s.bed_max || s.dry_temp) {
+    // ── Contenu onglet Infos : températures + TD + détails copiables + liens ──
+    if (s.nozzle_min || s.nozzle_max || s.bed_min || s.bed_max || s.dry_temp || s.td != null) {
+      const dryTxt = s.dry_temp ? `${this._esc(s.dry_temp)} °C${s.dry_time ? " · " + this._esc(s.dry_time) + " h" : ""}` : (s.dry_time ? `${this._esc(s.dry_time)} h` : "");
       const tSec = document.createElement("div");
       tSec.innerHTML = `<div class="tt-section-label">Paramètres d'impression</div>
         <div class="tt-temp-grid">
           ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${this._esc(s.nozzle_min||"?")}–${this._esc(s.nozzle_max||"?")} °C</div></div>`:""}
           ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${this._esc(s.bed_min||"?")}–${this._esc(s.bed_max||"?")} °C</div></div>`:""}
-          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${this._esc(s.dry_temp)} °C</div></div>`:""}
-          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${this._esc(s.dry_time)} h</div></div>`:""}
+          ${dryTxt?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${dryTxt}</div></div>`:""}
+          ${s.td != null && s.td !== ""?`<div class="tt-temp-chip"><div class="tt-temp-lbl">TD (opacité)</div><div class="tt-temp-val">${this._esc(s.td)}</div></div>`:""}
         </div>`;
       bodyInfo.appendChild(tSec);
     }
 
-    // Détails
+    // Détails avec bouton Copier
     const detItems = [
-      ["UID",      s.uid],
-      ["SKU",      s.sku],
-      ["Barcode",  s.barcode],
-      ["Diamètre", s.diameter ? s.diameter+" mm" : null],
-      ["Série",    s.series],
-    ].filter(([,v]) => v);
+      ["UID",      s.uid, true],
+      ["SKU",      s.sku, true],
+      ["Barcode",  s.barcode, true],
+      ["Diamètre", s.diameter ? s.diameter + " mm" : null, false],
+      ["Série",    s.series, false],
+    ].filter(([, v]) => v);
 
     if (detItems.length) {
       const detSec = document.createElement("div");
       detSec.innerHTML = `<div class="tt-section-label">Détails</div>`;
-      const dl = document.createElement("dl");
-      dl.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:11px;margin:0";
-      detItems.forEach(([label, val]) => {
-        const dt = document.createElement("dt");
-        dt.style.cssText = "color:var(--secondary-text-color);white-space:nowrap";
-        dt.textContent = label;
-        const dd = document.createElement("dd");
-        dd.style.cssText = "margin:0;color:var(--primary-text-color);word-break:break-all";
-        dd.textContent = val;
-        dl.appendChild(dt); dl.appendChild(dd);
+      const list = document.createElement("div");
+      list.className = "tt-kv-list";
+      detItems.forEach(([label, val, copyable]) => {
+        const row = document.createElement("div");
+        row.className = "tt-kv-row";
+        row.innerHTML = `<span class="tt-kv-lbl">${this._esc(label)}</span><span class="tt-kv-val"><span>${this._esc(val)}</span></span>`;
+        if (copyable) {
+          const cb = document.createElement("button");
+          cb.type = "button"; cb.className = "tt-copy-btn"; cb.textContent = "Copier";
+          cb.addEventListener("click", () => {
+            navigator.clipboard?.writeText(String(val)).catch(() => {});
+            this._toast(`${label} copié`, "ok");
+          });
+          row.querySelector(".tt-kv-val").appendChild(cb);
+        }
+        list.appendChild(row);
       });
-      detSec.appendChild(dl);
+      detSec.appendChild(list);
       bodyInfo.appendChild(detSec);
     }
 
@@ -3205,11 +3389,11 @@ class TigerTagCard extends HTMLElement {
       const linkSec = document.createElement("div");
       linkSec.innerHTML = `<div class="tt-section-label">Liens</div>`;
       const linkRow = document.createElement("div");
-      linkRow.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:4px";
+      linkRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:4px";
       links.forEach(([label, url]) => {
         const a = document.createElement("a");
-        a.href = url; a.target = "_blank";
-        a.style.cssText = "font-size:10px;padding:2px 7px;border-radius:4px;border:0.5px solid var(--divider-color);color:var(--tt-green);text-decoration:none";
+        a.href = url; a.target = "_blank"; a.rel = "noopener";
+        a.style.cssText = "font-size:11px;font-weight:600;padding:4px 10px;border-radius:7px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--tt-green);text-decoration:none";
         a.textContent = label;
         linkRow.appendChild(a);
       });
@@ -3555,25 +3739,26 @@ class TigerTagCard extends HTMLElement {
     tagBar.innerHTML = "";
     if (s.rack_name && !s.ams_entity) {
       const r = document.createElement("span");
-      r.className = "tt-tag tt-tag-room"; r.textContent = this._roomText(s);
+      r.className = "tt-b-dark tt-b-loc"; r.textContent = this._roomText(s);
       tagBar.appendChild(r);
     }
     if (s.loaded_in && !s.ams_entity) tagBar.appendChild(this._loadedTag(s));
     if (s.ams_entity && this._hass?.states[s.ams_entity]) {
       const a = document.createElement("span");
-      a.className = "tt-tag tt-tag-ams";
+      a.className = "tt-b-dark tt-b-ams";
       a.textContent = this._shortAmsName(s.ams_entity);
       tagBar.appendChild(a);
     }
+    if (s.is_refill)   { const b = document.createElement("span"); b.className = "tt-b-dark tt-b-ref"; b.textContent = "Refill"; tagBar.appendChild(b); }
+    if (s.is_recycled) { const b = document.createElement("span"); b.className = "tt-b-dark tt-b-ref"; b.textContent = "♻ Recyclé"; tagBar.appendChild(b); }
     const t = document.createElement("span");
-    t.className = `tt-tag ${s.is_plus ? "tt-tag-plus" : "tt-tag-base"}`;
+    t.className = `tt-b-dark ${s.is_plus ? "tt-b-plus" : "tt-b-base"}`;
     t.textContent = s.is_plus ? (s.tag_type || "TigerTag+") : (s.tag_type || "TigerTag");
     tagBar.appendChild(t);
     if (s.has_twin) {
       const tw = document.createElement("span");
-      tw.className = "tt-tag tt-tag-plus";
-      tw.style.cssText = "display:flex;align-items:center;gap:3px;background:var(--tt-blue);color:#fff;border-color:var(--tt-blue)";
-      tw.innerHTML = `<span style="width:11px;height:11px;display:inline-flex">${LINK_SVG}</span>2×RFID`;
+      tw.className = "tt-b-dark tt-b-twin";
+      tw.innerHTML = `<span style="width:10px;height:10px;display:inline-flex">${LINK_SVG}</span>2×RFID`;
       tagBar.appendChild(tw);
     }
   }
@@ -3597,6 +3782,40 @@ class TigerTagCard extends HTMLElement {
     // État interne de l'onglet — reset à chaque ouverture
     this._amsState = { tray: null, profile: null, uid: s.uid, spool: s };
     this._rackState = { rack_id: s.rack_id || null, level: s.rack_level ?? null, position: s.rack_position ?? null, depth: s.rack_depth || 0 };
+
+    // ── Sélecteur direct 3 choix : [ 📦 Rack | 🖨️ AMS | 🚫 Retirer ] ──
+    const locSeg = document.createElement("div");
+    locSeg.className = "tt-loc-seg3";
+    const initMode = s.ams_entity ? "ams" : s.rack_id ? "rack" : "rack";
+    const modeBtns = {};
+    for (const [mKey, mLbl] of [["rack", "📦 Rack"], ["ams", "🖨️ AMS"], ["none", "🚫 Retirer"]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = mKey === initMode ? "active" : "";
+      b.textContent = mLbl;
+      locSeg.appendChild(b);
+      modeBtns[mKey] = b;
+    }
+    container.appendChild(locSeg);
+
+    const noneSec = document.createElement("div");
+    noneSec.className = "tt-loc-none-box";
+    noneSec.style.display = "none";
+    const whereTxt = s.ams_entity ? this._shortAmsName(s.ams_entity) : (s.rack_name ? this._roomText(s) : "aucun emplacement");
+    noneSec.innerHTML = `<div>Emplacement actuel : <b>${this._esc(whereTxt)}</b>.<br>Retirer la bobine la placera dans « Non rangées ».</div>`;
+    const btnClearLoc = document.createElement("button");
+    btnClearLoc.type = "button";
+    btnClearLoc.className = "tt-btn-save";
+    btnClearLoc.style.cssText = "width:100%;background:#f59e0b;color:#111827";
+    btnClearLoc.textContent = "Retirer de l'emplacement";
+    btnClearLoc.addEventListener("click", async () => {
+      btnClearLoc.disabled = true;
+      await this._setRack(s, null, null, null);
+      if (s.ams_entity) await this._setAms(s, "—");
+      this._toast("Bobine retirée", "ok");
+      btnClearLoc.disabled = false;
+    });
+    noneSec.appendChild(btnClearLoc);
 
     // ══════════════════════════════════════════════════════
     // SECTION RACK
@@ -4044,7 +4263,21 @@ class TigerTagCard extends HTMLElement {
         amsSec.appendChild(removeBtn);
       }
     }
-    container.appendChild(amsSec);
+      container.appendChild(amsSec);
+      container.appendChild(noneSec);
+
+      const applyLocMode = (mode) => {
+        Object.entries(modeBtns).forEach(([k, b]) => b.classList.toggle("active", k === mode));
+        rackSec.style.display = mode === "rack" ? "" : "none";
+        amsSec.style.display  = mode === "ams"  ? "" : "none";
+        noneSec.style.display = mode === "none" ? "" : "none";
+        if (mode === "rack" && !rackSel.value && racksSorted.length) {
+          rackSel.value = racksSorted[0].id;
+          rackSel.dispatchEvent(new Event("change"));
+        }
+      };
+      Object.entries(modeBtns).forEach(([k, b]) => b.addEventListener("click", () => applyLocMode(k)));
+      applyLocMode(initMode);
 
     // ══════════════════════════════════════════════════════
     // SECTION PROFIL FILAMENT
