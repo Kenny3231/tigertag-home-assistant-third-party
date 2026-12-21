@@ -2087,10 +2087,12 @@ class TigerTagCard extends HTMLElement {
       ch.className = "tt-unplaced-chip";
       ch.draggable = true;
       ch.innerHTML = `<span class="tt-unplaced-sw" style="background:${this._colorBackground(s)}"></span><span>${this._esc(s.name)} (${Math.round(s.weight)} g)</span>`;
+      this._bindRackTip(ch, s);
       ch.addEventListener("click", () => this._openPanel(s));
       ch.addEventListener("dragstart", e => {
         this._dragSpoolUid = s.uid;
         e.dataTransfer.setData("text/plain", s.uid);
+        this._domTip?.classList.remove("show");
       });
       unp.appendChild(ch);
     });
