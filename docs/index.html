@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TigerTag pour Home Assistant — Gestion de stock filament, Racks 3D, Bambu Lab AMS & NFC</title>
+  <meta name="description" content="Intégration communautaire Home Assistant pour TigerTag : inventaire synchronisé, vue Racks 3D interactive avec sondes température/humidité, assignation Bambu Lab AMS avec profils filament, outil TigerTag-Token et scan NFC.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+  <!-- Navigation -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 3v6M12 15v6"/>
+          </svg>
+        </span>
+        <span>TigerTag for HA</span>
+        <span class="version-pill">v3.5</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigation principale">
+        <a href="#architecture">Architecture</a>
+        <a href="#racks">Racks &amp; Sondes</a>
+        <a href="#bambu">Bambu Lab AMS</a>
+        <a href="#outils">Token &amp; NFC</a>
+        <a href="#installation">Installation</a>
+        <a href="#cartes">Cartes</a>
+      </nav>
+
+      <a class="btn btn-secondary btn-sm" href="https://github.com/Kenny3231/tigertag-home-assistant-third-party" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.95c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.42.36.79 1.07.79 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        Intégration communautaire non officielle · HACS &amp; Home Assistant 2024.1+
+      </div>
+      <h1>Pilotez tout votre stock <span>TigerTag</span> dans Home Assistant.</h1>
+      <p class="hero-sub">
+        Synchronisation Firestore temps réel, vue Racks 3D interactive avec glisser-déposer,
+        surveillance température &amp; humidité, assignation exclusive Bambu Lab AMS avec profils filament
+        et scan NFC mobile avec gestion complète des Twin Tags.
+      </p>
+      <div class="hero-actions">
+        <a href="#installation" class="btn btn-primary">
+          Installer via HACS
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </a>
+        <a href="#racks" class="btn btn-secondary">Découvrir l'interface</a>
+      </div>
+
+      <div class="window-frame">
+        <div class="window-bar">
+          <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <span class="window-title">custom:tigertag-card — Vue Racks 3D, Imprimante AMS &amp; Alertes Sondes</span>
+          <span style="width:44px"></span>
+        </div>
+        <div class="window-body">
+          <img src="./assets/racks-view.jpg" alt="Vue Racks interactive dans Home Assistant affichant les racks multi-étages, une imprimante Bambu Lab avec AMS et les alertes visuelles des sondes d'humidité">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture Pillars -->
+  <section class="section" id="architecture">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Architecture</div>
+        <h2>Conçue pour la fiabilité et la sobriété dans Home Assistant.</h2>
+        <p>
+          Chaque bobine devient une entité native Home Assistant, complétée par des capteurs agrégés
+          et une interface Lovelace sans dépendance externe.
+        </p>
+      </div>
+
+      <div class="pillars">
+        <article class="pillar-card">
+          <div class="icon-box">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          </div>
+          <h3>Twin Tag &amp; déduplication</h3>
+          <p>
+            Les bobines équipées de deux puces RFID (2×RFID) sont comptées une seule fois dans le stock
+            et le poids total. Toute modification de poids ou de rack se propage automatiquement aux deux puces.
+          </p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="icon-box">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3>Sécurité v3 sans mot de passe</h3>
+          <p>
+            Aucun mot de passe n'est stocké dans Home Assistant : seul le Refresh Token Firebase est conservé,
+            et les téléphones NFC utilisent des jetons dédiés, limités et révocables à tout moment.
+          </p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="icon-box">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+          </div>
+          <h3>Deux appareils distincts</h3>
+          <p>
+            <strong>TigerTag Studio</strong> regroupe vos bobines, statistiques et balances.
+            <strong>TigerTag Social</strong> (quêtes, TigerSquad, trophées, amis) est optionnel et activable
+            d'une case dans les options.
+          </p>
+        </article>
+
+        <article class="pillar-card">
+          <div class="icon-box">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </div>
+          <h3>6 cartes avec éditeur visuel</h3>
+          <p>
+            Toutes les cartes sont alignées sur la grille <em>Sections</em> de Home Assistant et entièrement
+            configurables depuis l'éditeur graphique, sans avoir à écrire de YAML.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Racks, Sondes & Fiche Bobine -->
+  <section class="section" id="racks">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Interface Lovelace</div>
+        <h2>Trois vues complémentaires et un atelier interactif complet.</h2>
+        <p>
+          Passez en un clic de la <strong>Grille</strong> (avec spectre couleur HSL à sélection de zone)
+          au <strong>Tableau</strong> façon Tiger Studio Manager ou à la vue <strong>Racks 3D</strong>.
+        </p>
+      </div>
+
+      <!-- Feature 1: Racks & Sondes -->
+      <div class="split">
+        <div class="split-content">
+          <h3>Racks 3D Escalier, glisser-déposer et sondes d'environnement</h3>
+          <p>
+            Visualisez vos meubles multi-étages et multi-profondeurs exactement comme dans votre atelier,
+            déplacez vos bobines à la souris et surveillez l'humidité en temps réel.
+          </p>
+          <ul class="check-list">
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Mode Jauge ou Photos</strong> : basculez instantanément entre jauges colorées et vignettes photo haute lisibilité, y compris dans la zone <em>Non rangées</em>.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Glisser-déposer intégral</strong> : déplacez une bobine entre deux racks (avec échange automatique), vers un slot AMS ou vers la zone de retrait.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Blocage de slots synchronisé</strong> : verrouillez des emplacements vides (clic droit ou mode dédié), répercuté dans Firestore et TigerTag Studio.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Disposition personnalisable</strong> : réorganisez librement vos racks et imprimantes sur le canvas, verrouillez la mise en page, choisissez une couleur de fond et masquez sélectivement certains racks ou imprimantes.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Sondes Température &amp; Humidité</strong> : associez vos capteurs HA au rack entier, à un étage, un rang, une imprimante ou un AMS. Seuils <em>Attention</em> / <em>Alerte</em> sécurisés et 3 effets visuels animés (respiration, clignotement, halo).</span>
+            </li>
+          </ul>
+        </div>
+        <div class="split-media">
+          <div class="window-frame">
+            <div class="window-bar">
+              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span class="window-title">Configurer — Rack, Couleur &amp; Sondes par étage / rang</span>
+              <span style="width:44px"></span>
+            </div>
+            <div class="window-body centered">
+              <img src="./assets/rack-config.png" alt="Fenêtre de configuration d'un rack avec choix de couleur de fond, sondes température et humidité globales et par étage ou rang">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="split-divider"></div>
+
+      <!-- Feature 2: Fiche bobine -->
+      <div class="split reverse">
+        <div class="split-content">
+          <h3>Fiche bobine rapide : poids, tare et emplacement en un clic</h3>
+          <p>
+            Cliquez sur n'importe quelle bobine (en Grille, Tableau ou Racks) pour ouvrir sa fiche détaillée —
+            au choix en <strong>panneau latéral</strong> ou en <strong>fenêtre centrée</strong> dans les réglages de la carte.
+          </p>
+          <ul class="check-list">
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Informations d'impression complètes</strong> : températures buse/plateau, séchage, Distance de Transmission (TD HueForge), badges <em>Refill</em>, <em>Recyclé</em>, <em>TigerTag+</em> et <em>2×RFID</em>.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Ajustement rapide du poids</strong> : boutons directs <code>-50 g</code>, <code>-10 g</code>, <code>+10 g</code>, <code>+50 g</code>, <code>Pleine</code>, <code>Vide</code>, saisie balance brute et sélection du support / Masterspool pour la tare.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Sélecteur 3 choix direct</strong> : basculez instantanément entre <code>Rack</code>, <code>AMS/IMP</code> ou <code>Retirer</code> sans quitter la fiche.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="split-media">
+          <div class="window-frame">
+            <div class="window-bar">
+              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span class="window-title">Fiche bobine — En-tête compact &amp; Onglet Emplacement</span>
+              <span style="width:44px"></span>
+            </div>
+            <div class="window-body centered">
+              <img src="./assets/spool-detail.png" alt="Panneau détail d'une bobine affichant la vignette photo, les badges Refill et 2xRFID, la jauge de poids et le sélecteur Rack / AMS / Retirer">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bambu Lab AMS Exclusive -->
+  <section class="section" id="bambu">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Exclusivité Home Assistant</div>
+        <h2>Intégration Bambu Lab, AMS &amp; profils filament.</h2>
+        <p>
+          Reliez directement votre inventaire TigerTag aux emplacements réels de vos imprimantes Bambu Lab
+          et poussez les paramètres filament sans saisie manuelle sur l'imprimante.
+        </p>
+      </div>
+
+      <div class="callout" role="note">
+        <div class="icon-box amber" style="margin:0;flex:none">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </div>
+        <div>
+          <div class="callout-title">Fonctionnalité spécifique à cette intégration (non présente dans TigerTag Studio)</div>
+          <p>
+            Le placement d'une bobine dans une <strong>imprimante</strong> ou un <strong>AMS</strong>, ainsi que la sélection
+            du <strong>profil filament Bambu Lab</strong>, sont gérés exclusivement côté Home Assistant via cette intégration
+            (en s'appuyant sur <code>ha-bambulab</code>). Ces informations ne proviennent pas et ne sont pas synchronisées dans
+            l'outil officiel TigerTag Studio pour le moment.
+          </p>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="split-content">
+          <h3>Chargez un slot AMS et appliquez le bon profil en un clic</h3>
+          <p>
+            Dès qu'une bobine est assignée à un emplacement AMS ou bobine externe (depuis la fiche bobine
+            ou par simple glisser-déposer dans la vue Racks), l'intégration configure automatiquement le plateau cible.
+          </p>
+          <ul class="check-list">
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Sélection visuelle du slot</strong> : choisissez l'imprimante, l'unité AMS (AMS 1, AMS 2…) ou la bobine externe (<code>EXT</code>), puis le plateau <code>T1</code> à <code>T4</code>.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Profil filament Bambu recommandé (★)</strong> : l'intégration propose automatiquement le profil Bambu le plus adapté à la matière et à la série de la bobine (ex. <code>Generic PLA (GFL99)</code>) et mémorise votre choix pour chaque bobine.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Envoi complet vers l'AMS</strong> : couleur, type de filament, plage de température buse et profil sont transmis directement à l'imprimante.</span>
+            </li>
+            <li>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Exclusivité Rack / AMS</strong> : placer une bobine dans un AMS libère proprement son suivi de rack dans Home Assistant, et la remettre dans un rack la libère de l'AMS.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="split-media">
+          <div class="window-frame">
+            <div class="window-bar">
+              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span class="window-title">Assignation AMS / Imprimante &amp; Profil Filament Bambu</span>
+              <span style="width:44px"></span>
+            </div>
+            <div class="window-body centered">
+              <img src="./assets/ams-profile.png" alt="Sélecteur d'emplacement AMS et choix du profil filament Bambu recommandé dans la fiche bobine">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Outils Compagnons: TigerTag-Token & NFC -->
+  <section class="section" id="outils">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Écosystème &amp; Outils</div>
+        <h2>Authentification propre et scan NFC sur le terrain.</h2>
+        <p>
+          Deux outils pensés pour simplifier la connexion initiale à Firebase et la manipulation quotidienne
+          de vos bobines physiques devant vos étagères ou votre imprimante.
+        </p>
+      </div>
+
+      <div class="two-col">
+        <article class="tool-card">
+          <div class="tool-head">
+            <div class="icon-box" style="margin:0">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            </div>
+            <span class="tool-tag">tools/tigertag-token</span>
+          </div>
+          <h3>Application TigerTag-Token</h3>
+          <p>
+            Si vous préférez ne jamais saisir votre mot de passe TigerTag dans Home Assistant, l'utilitaire
+            bureau <strong>TigerTag-Token</strong> (disponible sur GitHub) se charge d'ouvrir une session
+            Firebase locale et d'extraire votre <strong>Refresh Token</strong> prêt à coller.
+          </p>
+          <ul class="check-list">
+            <li>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Zéro clé en dur</strong> : la configuration Firebase est récupérée dynamiquement par le relais local intégré.</span>
+            </li>
+            <li>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Renouvellement automatique</strong> : une fois le token enregistré dans HA, la rotation de session est gérée en arrière-plan.</span>
+            </li>
+          </ul>
+        </article>
+
+        <article class="tool-card">
+          <div class="tool-head">
+            <div class="icon-box" style="margin:0">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36"/><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58"/><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8"/><path d="M16.37 2a20.16 20.16 0 0 1 0 20"/></svg>
+            </div>
+            <span class="tool-tag">NFC &amp; Twin Tag</span>
+          </div>
+          <h3>Scan &amp; Tagging NFC (Mobile + HA)</h3>
+          <p>
+            Approchez votre smartphone d'une bobine (puce principale <strong>ou</strong> puce Twin Tag) :
+            l'appairage QR code à usage unique connecte votre téléphone à Home Assistant via un jeton dédié et révocable.
+          </p>
+          <ul class="check-list">
+            <li>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Action immédiate</strong> : consultez la fiche, modifiez le poids, changez de rack ou chargez dans l'AMS directement après le scan.</span>
+            </li>
+            <li>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <span><strong>Ouverture instantanée dans HA</strong> : la carte <code>tigertag-nfc-card</code> réagit à l'événement <code>tigertag_nfc_scan</code> et peut même déclencher automatiquement un pop-up (ex. <code>#nfc</code>).</span>
+            </li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Installation -->
+  <section class="section" id="installation">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Démarrage rapide</div>
+        <h2>Opérationnel en quatre étapes via HACS.</h2>
+        <p>
+          Compatible Home Assistant 2024.1+ avec traductions intégrées (FR, EN, ES, DE, NL).
+        </p>
+      </div>
+
+      <div class="steps">
+        <div class="step-card">
+          <div class="step-num">ÉTAPE 01</div>
+          <h3>Installer depuis HACS</h3>
+          <p>
+            Dans HACS → menu <strong>⋮ → Dépôts personnalisés</strong>, ajoutez le dépôt ci-dessous en catégorie
+            <em>Intégration</em>, téléchargez <strong>TigerTag</strong> puis redémarrez Home Assistant.
+          </p>
+          <div class="code-block">
+            <button class="copy-btn" type="button" data-copy="https://github.com/Kenny3231/tigertag-home-assistant-third-party">Copier</button>
+            <pre>https://github.com/Kenny3231/tigertag-home-assistant-third-party</pre>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">ÉTAPE 02</div>
+          <h3>Récupérer votre session</h3>
+          <p>
+            Ajoutez l'intégration via <em>Paramètres → Appareils et services → TigerTag</em>.
+            Utilisez soit le <strong>Mode Token</strong> (avec l'outil <em>TigerTag-Token</em>), soit le mode
+            e-mail/mot de passe (échange unique vers un token, le mot de passe n'est jamais sauvegardé).
+          </p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">ÉTAPE 03</div>
+          <h3>Régler les options</h3>
+          <p>
+            Depuis <em>Configurer</em>, ajustez l'intervalle de rafraîchissement (minimum 5 min),
+            le seuil de stock faible (250 g par défaut) et activez si vous le souhaitez la
+            <strong>partie sociale &amp; gamification</strong> (quêtes, TigerSquad, trophées, amis).
+          </p>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">ÉTAPE 04</div>
+          <h3>Ajouter la carte au dashboard</h3>
+          <p>
+            Les ressources Lovelace sont enregistrées automatiquement en mode UI. Ajoutez simplement
+            <code>custom:tigertag-card</code> à une section pleine largeur :
+          </p>
+          <div class="code-block">
+            <button class="copy-btn" type="button" data-copy="type: custom:tigertag-card&#10;default_view: racks&#10;panel_mode: drawer&#10;grid_options:&#10;  columns: 48&#10;  rows: auto">Copier</button>
+            <pre>type: custom:tigertag-card
+default_view: racks
+panel_mode: drawer
+grid_options:
+  columns: 48
+  rows: auto</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cartes & Services Reference -->
+  <section class="section" id="cartes">
+    <div class="container">
+      <div class="section-head">
+        <div class="section-kicker">Référence</div>
+        <h2>Cartes Lovelace et services Home Assistant.</h2>
+        <p>
+          Toutes les cartes disposent d'un éditeur visuel intégré et s'adaptent aux thèmes sombres et clairs.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Carte Lovelace</th>
+              <th>Module</th>
+              <th>Rôle principal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>custom:tigertag-card</code></td>
+              <td><span class="badge-core">Principal</span></td>
+              <td>Inventaire complet : vues Grille, Tableau et Racks 3D, spectre couleur HSL, drag &amp; drop, blocage slots, sondes T°/H% et assignation AMS/IMP.</td>
+            </tr>
+            <tr>
+              <td><code>custom:tigertag-nfc-card</code></td>
+              <td><span class="badge-core">Principal</span></td>
+              <td>Affiche instantanément la dernière bobine scannée par NFC (compatible ouverture automatique de pop-up via <code>auto_open_hash</code>).</td>
+            </tr>
+            <tr>
+              <td><code>custom:tigertag-squad-card</code></td>
+              <td><span class="badge-opt">Option sociale</span></td>
+              <td>Widget niveau TigerSquad (Bronze / Argent / Or / Platine) 100 % personnalisable (icône seule, avatar, pseudo, XP, soutien, fond).</td>
+            </tr>
+            <tr>
+              <td><code>custom:tigertag-quests-card</code></td>
+              <td><span class="badge-opt">Option sociale</span></td>
+              <td>Suivi des quêtes quotidiennes, série en cours et progression.</td>
+            </tr>
+            <tr>
+              <td><code>custom:tigertag-trophies-card</code></td>
+              <td><span class="badge-opt">Option sociale</span></td>
+              <td>Album complet des trophées avec filtres (obtenus / manquants) et barre de progression.</td>
+            </tr>
+            <tr>
+              <td><code>custom:tigertag-social-card</code></td>
+              <td><span class="badge-opt">Option sociale</span></td>
+              <td>Profil utilisateur, liste d'amis, demandes en attente et notifications récentes.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="brand" style="font-size:14px">
+          <span class="brand-mark" style="width:24px;height:24px;border-radius:6px" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+          </span>
+          <span>tigertag-home-assistant-third-party</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/Kenny3231/tigertag-home-assistant-third-party" target="_blank" rel="noopener">Dépôt GitHub</a>
+          <a href="https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/Kenny3231/tigertag-home-assistant-third-party/issues" target="_blank" rel="noopener">Signaler un bug</a>
+          <a href="https://github.com/TigerTag-Project/TigerTag-Studio-Manager" target="_blank" rel="noopener">TigerTag Studio Manager</a>
+        </div>
+      </div>
+      <p class="disclaimer">
+        Avertissement : cette intégration est un projet communautaire indépendant, non officiel et non affilié à TigerTag Project.
+        Les captures présentées sur cette page sont anonymisées et ne contiennent aucune donnée personnelle ni identifiant d'accès.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const text = btn.getAttribute("data-copy") || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          const prev = btn.textContent;
+          btn.textContent = "Copié";
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        } catch {}
+      });
+    });
+  </script>
+</body>
+</html>
