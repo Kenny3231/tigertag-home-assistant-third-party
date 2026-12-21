@@ -4294,7 +4294,7 @@ class TigerTagCard extends HTMLElement {
     locSeg.className = "tt-loc-seg3";
     const initMode = s.ams_entity ? "ams" : s.rack_id ? "rack" : "rack";
     const modeBtns = {};
-    for (const [mKey, mLbl] of [["rack", "📦 Rack"], ["ams", "🖨️ AMS"], ["none", "🚫 Retirer"]]) {
+    for (const [mKey, mLbl] of [["rack", "📦 Rack"], ["ams", "🖨️ AMS/IMP"], ["none", "🚫 Retirer"]]) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = mKey === initMode ? "active" : "";
