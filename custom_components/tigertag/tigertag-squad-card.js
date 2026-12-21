@@ -55,27 +55,34 @@ class TigerTagSquadCard extends HTMLElement {
       ha-card{display:block;overflow:hidden;position:relative;color:var(--primary-text-color);background:${pal.bg};border:1px solid color-mix(in srgb,${pal.accent} 35%,var(--divider-color))}
       .wrap{padding:16px;display:flex;align-items:center;gap:14px}
       .wrap.badge{flex-direction:column;text-align:center;padding:18px 14px;gap:10px}
-      .wrap.compact{padding:10px 14px;gap:12px}
+      .wrap.compact{padding:8px 14px;gap:10px;min-height:56px;box-sizing:border-box}
       .emblem{position:relative;flex:none;display:flex;align-items:center;justify-content:center;border-radius:18px;background:radial-gradient(circle,${pal.glow} 0%,transparent 72%)}
       .wrap.card .emblem{width:76px;height:76px}
       .wrap.badge .emblem{width:92px;height:92px}
-      .wrap.compact .emblem{width:46px;height:46px}
+      .wrap.compact .emblem{width:40px;height:40px;border-radius:12px}
       .emblem img{width:92%;height:92%;object-fit:contain;filter:drop-shadow(0 4px 10px ${pal.glow})}
       .emblem .fallback{font-size:36px;opacity:.65}
-      .wrap.compact .emblem .fallback{font-size:24px}
+      .wrap.compact .emblem .fallback{font-size:22px}
       .body{min-width:0;flex:1}
+      .wrap.compact .body{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+      .wrap.compact .id-col{min-width:0;display:flex;flex-direction:column;gap:1px}
       .wrap.badge .body{display:flex;flex-direction:column;align-items:center}
       .kicker{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--secondary-text-color);font-weight:700}
+      .wrap.compact .kicker{display:none}
       .tier{font-size:20px;font-weight:800;line-height:1.15;margin-top:2px;color:${pal.accent}}
-      .wrap.compact .tier{font-size:16px}
+      .wrap.compact .tier{font-size:14px;margin-top:0;white-space:nowrap}
       .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
       .wrap.badge .meta{justify-content:center}
-      .wrap.compact .meta{margin-top:4px}
-      .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--secondary-background-color);border:1px solid var(--divider-color)}
+      .wrap.compact .meta{margin-top:0;flex-wrap:nowrap;flex:none}
+      .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--secondary-background-color);border:1px solid var(--divider-color);white-space:nowrap}
+      .wrap.compact .pill{font-size:11px;padding:2px 8px}
       .pill.xp{border-color:color-mix(in srgb,${pal.accent} 50%,var(--divider-color))}
       .pill img{width:16px;height:16px;object-fit:contain}
+      .wrap.compact .pill img{width:14px;height:14px}
       .who{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--secondary-text-color);margin-top:6px}
+      .wrap.compact .who{margin-top:0;font-size:12px;font-weight:600;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .av{width:22px;height:22px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;flex:none}
+      .wrap.compact .av{width:18px;height:18px;font-size:9px}
       .av img{width:100%;height:100%;object-fit:cover}
       .since{font-size:11px;color:var(--secondary-text-color);margin-top:4px}
       .empty{padding:16px;font-size:13px;color:var(--secondary-text-color)}
@@ -117,16 +124,19 @@ class TigerTagSquadCard extends HTMLElement {
     const kicker = c.title || "TigerSquad";
     const pills = [xpHtml, supHtml].filter(Boolean).join("");
 
+    const bodyInner = layout === "compact"
+      ? `<div class="id-col">${whoHtml}<div class="tier">TigerSquad · ${esc(sq.state)}</div></div>
+         ${pills ? `<div class="meta">${pills}</div>` : ""}`
+      : `<div class="kicker">${esc(kicker)}</div>
+         <div class="tier">${esc(sq.state)}</div>
+         ${whoHtml}
+         ${pills ? `<div class="meta">${pills}</div>` : ""}
+         ${sinceHtml}`;
+
     return `${css}<ha-card>
       <div class="wrap ${layout}">
         <div class="emblem">${emblem}</div>
-        <div class="body">
-          <div class="kicker">${esc(kicker)}</div>
-          <div class="tier">${esc(sq.state)}</div>
-          ${whoHtml}
-          ${pills ? `<div class="meta">${pills}</div>` : ""}
-          ${sinceHtml}
-        </div>
+        <div class="body">${bodyInner}</div>
       </div>
     </ha-card>`;
   }
