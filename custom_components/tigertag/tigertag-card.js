@@ -2583,7 +2583,7 @@ class TigerTagCard extends HTMLElement {
   }
 
   async _dropSpoolToAms(uid, trayEntityId, slotText = "") {
-    const spool = this._getSpools().find(x => x.uid === uid);
+    const spool = this._allSpools().find(x => x.uid === uid);
     if (!spool) return;
     const pName = this._printerName(trayEntityId);
     this._amsState = { tray: trayEntityId, profile: null };
