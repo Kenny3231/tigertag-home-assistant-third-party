@@ -596,31 +596,58 @@ input[type=range].tt-range { width: 100%; margin: 0 0 8px; cursor: pointer; acce
 .tt-view-btn svg    { width:14px; height:14px; }
 
 /* ── Table ── */
-.tt-table-wrap { padding:0 16px 16px; overflow-x:auto; }
+.tt-table-wrap { padding:8px 16px 16px; overflow-x:auto; }
 table.tt-table {
-  width:100%; border-collapse:collapse; font-size:12px;
+  width:100%; border-collapse:collapse; font-size:13.5px;
+  border-radius:12px; overflow:hidden;
 }
 table.tt-table th {
-  text-align:left; padding:8px 10px; font-size:10px; font-weight:500;
-  color:var(--secondary-text-color); text-transform:uppercase; letter-spacing:.05em;
+  text-align:left; padding:11px 12px; font-size:11px; font-weight:700;
+  color:var(--secondary-text-color); text-transform:uppercase; letter-spacing:.07em;
   border-bottom:1px solid var(--divider-color); cursor:pointer; white-space:nowrap;
-  user-select:none;
+  user-select:none; background:var(--secondary-background-color);
 }
-table.tt-table th:hover { color:var(--tt-green); }
-table.tt-table th .tt-sort-icon { display:inline-block; margin-left:3px; opacity:.4; }
-table.tt-table th.sorted .tt-sort-icon { opacity:1; color:var(--tt-green); }
+table.tt-table th:hover { color:#f59e0b; }
+table.tt-table th .tt-sort-icon { display:inline-block; margin-left:4px; opacity:.45; font-size:10px; }
+table.tt-table th.sorted { color:var(--primary-text-color); }
+table.tt-table th.sorted .tt-sort-icon { opacity:1; color:#f59e0b; }
 table.tt-table td {
-  padding:8px 10px; border-bottom:1px solid var(--divider-color);
-  color:var(--primary-text-color); vertical-align:middle;
+  padding:11px 12px; border-bottom:1px solid var(--divider-color);
+  color:var(--primary-text-color); vertical-align:middle; white-space:nowrap;
 }
 table.tt-table tr:last-child td { border-bottom:none; }
-table.tt-table tr:hover td { background:var(--secondary-background-color); cursor:pointer; }
-table.tt-table tr.selected td { background:color-mix(in srgb,var(--tt-green) 8%,transparent); }
-table.tt-table tr.low-stock td { color:var(--tt-red); }
-.tt-table-img { width:32px; height:32px; border-radius:6px; object-fit:cover; }
-.tt-table-color { width:32px; height:32px; border-radius:6px; }
-.tt-table-bar { height:3px; border-radius:2px; background:var(--divider-color); margin-top:3px; min-width:60px; }
-.tt-table-bar-fill { height:100%; border-radius:2px; }
+table.tt-table tbody tr:hover td { background:color-mix(in srgb,var(--secondary-background-color) 85%,transparent); cursor:pointer; }
+table.tt-table tr.selected td { background:color-mix(in srgb,var(--tt-green) 10%,transparent); }
+table.tt-table tr.low-stock .tt-tw-val { color:var(--tt-red); font-weight:700; }
+.tt-thumb-box {
+  position:relative; width:50px; height:50px; border-radius:10px; overflow:hidden;
+  background:var(--secondary-background-color); border:1px solid var(--divider-color); flex:none;
+}
+.tt-table-img { width:100%; height:100%; object-fit:cover; display:block; }
+.tt-table-color { width:100%; height:100%; display:block; }
+.tt-thumb-dot {
+  position:absolute; width:16px; height:16px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; color:#fff;
+  box-shadow:0 1px 4px rgba(0,0,0,.45);
+}
+.tt-thumb-dot.tl { top:3px; left:3px; background:#10b981; }
+.tt-thumb-dot.bl { bottom:3px; left:3px; background:#3b82f6; }
+.tt-thumb-dot.br { bottom:3px; right:3px; background:#f59e0b; color:#111827; }
+.tt-thumb-td {
+  position:absolute; bottom:3px; left:3px; font-size:8.5px; font-weight:800;
+  padding:1px 5px; border-radius:5px; background:rgba(15,23,42,.88); color:#f8fafc;
+}
+.tt-pill-plus {
+  display:inline-block; padding:4px 12px; border-radius:999px; font-size:11.5px; font-weight:700;
+  background:linear-gradient(135deg,#f59e0b,#eab308); color:#111827;
+}
+.tt-pill-base {
+  display:inline-block; padding:4px 12px; border-radius:999px; font-size:11.5px; font-weight:700;
+  background:#e2e8f0; color:#0f172a;
+}
+.tt-tw-val { font-weight:600; font-size:13.5px; }
+.tt-table-bar { height:5px; border-radius:999px; background:rgba(255,255,255,.12); margin-top:5px; width:74px; }
+.tt-table-bar-fill { height:100%; border-radius:999px; }
 
 /* ══ v5 — Motion & polish ═══════════════════════════════════════════════
    Couche finale : surcharge les règles précédentes (même spécificité,
@@ -2376,20 +2403,22 @@ class TigerTagCard extends HTMLElement {
     this._domRacks.appendChild(unp);
   }
 
-  /* ── Vue Tableau ─────────────────────────────────────────────────────── */
+  /* ── Vue Tableau (style Tiger Studio Manager + infos HA) ────────────── */
   _renderTable(spools, thr) {
     const cols = [
-      { key:"img",      label:"",           sortable:false },
-      { key:"type",     label:"Type",       sortable:true  },
-      { key:"material", label:"Matériau",   sortable:true  },
-      { key:"brand",    label:"Marque",     sortable:true  },
-      { key:"color",    label:"Couleur",    sortable:false },
-      { key:"name",     label:"Nom",        sortable:true  },
-      { key:"weight",   label:"Poids dispo.",sortable:true  },
-      { key:"capacity", label:"Capacité",   sortable:true  },
-      { key:"room",     label:"Lieu",       sortable:true  },
-      { key:"updated",  label:"Màj",        sortable:true  },
+      { key:"img",      label:"",          sortable:false },
+      { key:"type",     label:"Type",      sortable:true  },
+      { key:"material", label:"Matière",   sortable:true  },
+      { key:"brand",    label:"Marque",    sortable:true  },
+      { key:"name",     label:"Nom",       sortable:true  },
+      { key:"color",    label:"Couleur",   sortable:false },
+      { key:"weight",   label:"Poids",     sortable:true  },
+      { key:"capacity", label:"Capacité",  sortable:true  },
+      { key:"room",     label:"Lieu",      sortable:true  },
+      { key:"updated",  label:"Màj",       sortable:true  },
     ];
+
+    const favSet = this._favoriteProducts();
 
     // Tri
     const sorted = [...spools].sort((a,b) => {
@@ -2418,7 +2447,7 @@ class TigerTagCard extends HTMLElement {
       if (col.sortable) {
         const isSorted = this._sortCol === col.key;
         th.className = isSorted ? "sorted" : "";
-        th.innerHTML = `${col.label}<span class="tt-sort-icon">${isSorted ? (this._sortDir===1?"↑":"↓") : "↕"}</span>`;
+        th.innerHTML = `${col.label}<span class="tt-sort-icon">${isSorted ? (this._sortDir===1?"▲":"▼") : "⌄"}</span>`;
         th.addEventListener("click", () => {
           if (this._sortCol === col.key) this._sortDir *= -1;
           else { this._sortCol = col.key; this._sortDir = 1; }
@@ -2439,29 +2468,59 @@ class TigerTagCard extends HTMLElement {
       if (s.entity_id === this._selected) tr.classList.add("selected");
       if (s.weight < thr && s.weight >= 0) tr.classList.add("low-stock");
 
-      // Image — photo officielle ou SVG bobine coloré (data URL)
+      // Vignette 50×50 avec badges Studio (recyclé/refill, twin/TD, favori)
       const tdImg = document.createElement("td");
+      const thumb = document.createElement("div");
+      thumb.className = "tt-thumb-box";
       if (s.img_url) {
         const img = document.createElement("img");
         img.className = "tt-table-img"; img.src = s.img_url; img.loading = "lazy";
-        img.onerror = () => { tdImg.innerHTML=""; tdImg.appendChild(this._tableColorDiv(s)); };
-        tdImg.appendChild(img);
+        img.onerror = () => { img.remove(); thumb.prepend(this._tableColorDiv(s)); };
+        thumb.appendChild(img);
       } else {
-        tdImg.appendChild(this._tableColorDiv(s));
+        thumb.appendChild(this._tableColorDiv(s));
       }
+      if (s.is_recycled || s.is_refill) {
+        const d = document.createElement("span");
+        d.className = "tt-thumb-dot tl";
+        d.textContent = s.is_recycled ? "♻" : "R";
+        d.title = s.is_recycled ? "Recyclé" : "Refill";
+        thumb.appendChild(d);
+      }
+      if (s.td != null && s.td !== "") {
+        const d = document.createElement("span");
+        d.className = "tt-thumb-td";
+        d.textContent = `TD ${s.td}`;
+        thumb.appendChild(d);
+      } else if (s.has_twin) {
+        const d = document.createElement("span");
+        d.className = "tt-thumb-dot bl";
+        d.textContent = "🔗";
+        d.title = "Twin Tag";
+        thumb.appendChild(d);
+      }
+      if (this._isFavorite(s, favSet)) {
+        const d = document.createElement("span");
+        d.className = "tt-thumb-dot br";
+        d.textContent = "★";
+        d.title = "Favori";
+        thumb.appendChild(d);
+      }
+      tdImg.appendChild(thumb);
       tr.appendChild(tdImg);
 
-      // Type (badge TigerTag / TigerTag+)
+      // Type (pillule dorée TigerTag+ / claire TigerTag)
       const tdType = document.createElement("td");
       const badge = document.createElement("span");
-      badge.className = "tt-tag " + (s.is_plus ? "tt-tag-plus" : "tt-tag-base");
+      badge.className = s.is_plus ? "tt-pill-plus" : "tt-pill-base";
       badge.textContent = s.is_plus ? "TigerTag+" : "TigerTag";
       tdType.appendChild(badge);
       tr.appendChild(tdType);
 
-      // Matériau
+      // Matière (+ série façon Studio : "PLA Magic Silk", "R-PETG Impact"…)
       const tdMat = document.createElement("td");
-      tdMat.textContent = s.material || "—";
+      const matTxt = [s.material, s.series].filter(Boolean).join(" ");
+      tdMat.textContent = matTxt || "—";
       tr.appendChild(tdMat);
 
       // Marque
@@ -2469,7 +2528,13 @@ class TigerTagCard extends HTMLElement {
       tdBrand.textContent = s.brand || "—";
       tr.appendChild(tdBrand);
 
-      // Couleur — cercle mono ou dégradé conique si multicolore
+      // Nom
+      const tdName = document.createElement("td");
+      tdName.style.fontWeight = "600";
+      tdName.textContent = s.name || "—";
+      tr.appendChild(tdName);
+
+      // Couleur — pastille ronde mono ou multicolore
       const tdColor = document.createElement("td");
       const colorDot = document.createElement("div");
       colorDot.style.cssText = "width:22px;height:22px;border-radius:50%;border:1px solid var(--divider-color)";
@@ -2477,17 +2542,11 @@ class TigerTagCard extends HTMLElement {
       tdColor.appendChild(colorDot);
       tr.appendChild(tdColor);
 
-      // Nom
-      const tdName = document.createElement("td");
-      tdName.style.fontWeight = "500";
-      tdName.textContent = s.name || "—";
-      tr.appendChild(tdName);
-
-      // Poids avec mini barre
+      // Poids avec barre Studio épaisse
       const tdW = document.createElement("td");
       const pct = this._pct(s.weight, s.capacity);
       const bc  = this._barColor(s.weight, s.capacity);
-      tdW.innerHTML = `${Math.round(s.weight)} g<div class="tt-table-bar"><div class="tt-table-bar-fill" style="width:${pct}%;background:${bc}"></div></div>`;
+      tdW.innerHTML = `<div class="tt-tw-val">${Math.round(s.weight)} g</div><div class="tt-table-bar"><div class="tt-table-bar-fill" style="width:${pct}%;background:${bc}"></div></div>`;
       tr.appendChild(tdW);
 
       // Capacité
@@ -2495,21 +2554,23 @@ class TigerTagCard extends HTMLElement {
       tdCap.textContent = s.capacity + " g";
       tr.appendChild(tdCap);
 
-      // Lieu
+      // Lieu (AMS ou Rack + slot)
       const tdRoom = document.createElement("td");
       if (s.ams_entity && this._hass?.states[s.ams_entity]) {
         const n = this._shortAmsName(s.ams_entity);
         tdRoom.innerHTML = `<span class="tt-tag tt-tag-ams">${this._esc(n)}</span>`;
       } else if (s.rack_name) {
-        tdRoom.innerHTML = `<span class="tt-tag tt-tag-room">${this._esc(s.rack_name)}</span>`;
+        const lbl = s.rack_slot ? `${s.rack_name} · ${s.rack_slot}` : s.rack_name;
+        tdRoom.innerHTML = `<span class="tt-tag tt-tag-room">${this._esc(lbl)}</span>`;
       } else {
         tdRoom.innerHTML = `<span style="color:var(--secondary-text-color);font-size:11px">—</span>`;
       }
       tr.appendChild(tdRoom);
 
-      // Màj (last_update timestamp → durée relative)
+      // Màj
       const tdUpd = document.createElement("td");
       tdUpd.style.color = "var(--secondary-text-color)";
+      tdUpd.style.fontSize = "12px";
       tdUpd.textContent = s.last_update ? this._relTime(s.last_update) : "—";
       tr.appendChild(tdUpd);
 
@@ -2545,7 +2606,6 @@ class TigerTagCard extends HTMLElement {
   _tableColorDiv(s) {
     const d = document.createElement("div");
     d.className = "tt-table-color";
-    d.style.cssText = "width:24px;height:24px;border-radius:50%;border:1px solid var(--divider-color)";
     d.style.background = this._colorBackground(s);
     return d;
   }
