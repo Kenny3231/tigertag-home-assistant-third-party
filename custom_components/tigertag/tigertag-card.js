@@ -1258,6 +1258,9 @@ class TigerTagCard extends HTMLElement {
     this._rackOptsOpen     = false; // menu d'options rapide vue Racks
     this._rackResizeObs    = null;  // ResizeObserver pour reflow responsive du canvas
     this._lastRackCanvasW  = 0;
+    this._uiLocal          = {};    // cache optimiste en attendant l'écho HA
+    this._uiLastHaJson     = null;
+    this._uiMigrated       = false;
     this._rackViewStyle    = (localStorage.getItem("tigertag_rack_style") === "photo") ? "photo" : "gauge";
     this._editWeight  = null;
     this._initialized = false;
@@ -1389,6 +1392,7 @@ class TigerTagCard extends HTMLElement {
     // HA appelle set hass très fréquemment (toutes les secondes) — sans ce
     // garde-fou, chaque update détruit et recrée le DOM, perdant le hover
     // et causant un clignotement permanent.
+    this._syncUiSettingsFromHa();
     const hash = this._computeDataHash();
     if (hash !== this._dataHash) {
       this._dataHash = hash;
@@ -1414,6 +1418,8 @@ class TigerTagCard extends HTMLElement {
       .sort((a, b) => a.id.localeCompare(b.id))
       .map(r => r.id + ":" + JSON.stringify(r.locked_slots || []))
       .join(",");
+    const ui = this._haUiSettings();
+    if (ui) h += "|ui:" + JSON.stringify(ui);
     // Inclure les sondes température/humidité configurées sur les racks & imprimantes
     const envCfg = this._loadEnvConfig();
     const envIds = new Set();
@@ -2306,30 +2312,79 @@ class TigerTagCard extends HTMLElement {
   }
 
   /* ── Vue Racks Studio+ (3D Escalier + Imprimantes + Drag & Drop libre) ── */
+  _haUiSettings() {
+    const ui = this._hass?.states?.["sensor.tigertag_statistiques"]?.attributes?.ui_settings;
+    return (ui && typeof ui === "object") ? ui : null;
+  }
+
+  _syncUiSettingsFromHa() {
+    const ui = this._haUiSettings();
+    if (!ui) return;
+    const json = JSON.stringify(ui);
+    if (json !== this._uiLastHaJson) {
+      this._uiLastHaJson = json;
+      this._uiLocal = {};
+      if (ui.rack_style === "photo" || ui.rack_style === "gauge") this._rackViewStyle = ui.rack_style;
+    }
+    // Migration unique localStorage → HA si le stockage HA n'a pas encore ces clés
+    if (!this._uiMigrated) {
+      this._uiMigrated = true;
+      const patch = {};
+      try {
+        const l = JSON.parse(localStorage.getItem("tigertag_rack_layout_v1") || "{}");
+        if (!ui.rack_layout && l && Object.keys(l).length) patch.rack_layout = l;
+      } catch {}
+      try {
+        const e = JSON.parse(localStorage.getItem("tigertag_env_sensors_v1") || "{}");
+        if (!ui.env_sensors && e && Object.keys(e).length) patch.env_sensors = e;
+      } catch {}
+      try {
+        const p = JSON.parse(localStorage.getItem("tigertag_rack_prefs_v1") || "{}");
+        if (!ui.rack_prefs && p && Object.keys(p).length) patch.rack_prefs = p;
+      } catch {}
+      const st = localStorage.getItem("tigertag_rack_style");
+      if (!ui.rack_style && (st === "photo" || st === "gauge")) patch.rack_style = st;
+      if (Object.keys(patch).length) this._persistUiSettings(patch);
+    }
+  }
+
+  _persistUiSettings(patch) {
+    Object.assign(this._uiLocal, patch);
+    if (this._hass) {
+      this._hass.callService("tigertag", "save_ui_settings", patch).catch(() => {});
+    }
+  }
+
   _loadRackLayout() {
+    const src = this._uiLocal.rack_layout ?? this._haUiSettings()?.rack_layout;
+    if (src && typeof src === "object") return JSON.parse(JSON.stringify(src));
     try { return JSON.parse(localStorage.getItem("tigertag_rack_layout_v1") || "{}"); }
     catch { return {}; }
   }
   _saveRackLayout(layout) {
-    try { localStorage.setItem("tigertag_rack_layout_v1", JSON.stringify(layout)); } catch {}
+    const copy = JSON.parse(JSON.stringify(layout || {}));
+    try { localStorage.setItem("tigertag_rack_layout_v1", JSON.stringify(copy)); } catch {}
+    this._persistUiSettings({ rack_layout: copy });
   }
 
   _loadRackPrefs() {
     const defStats = { racks: true, occupied: true, free: true, locked: true, ams: true, unplaced: true };
-    try {
-      const raw = JSON.parse(localStorage.getItem("tigertag_rack_prefs_v1") || "{}");
-      const pos = ["top", "bottom", "left", "right"].includes(raw.unplacedPos) ? raw.unplacedPos : "bottom";
-      return {
-        unplacedPos: pos,
-        showStats: raw.showStats !== false,
-        stats: { ...defStats, ...(raw.stats && typeof raw.stats === "object" ? raw.stats : {}) },
-      };
-    } catch {
-      return { unplacedPos: "bottom", showStats: true, stats: defStats };
+    let raw = this._uiLocal.rack_prefs ?? this._haUiSettings()?.rack_prefs;
+    if (!raw || typeof raw !== "object") {
+      try { raw = JSON.parse(localStorage.getItem("tigertag_rack_prefs_v1") || "{}"); }
+      catch { raw = {}; }
     }
+    const pos = ["top", "bottom", "left", "right"].includes(raw.unplacedPos) ? raw.unplacedPos : "bottom";
+    return {
+      unplacedPos: pos,
+      showStats: raw.showStats !== false,
+      stats: { ...defStats, ...(raw.stats && typeof raw.stats === "object" ? raw.stats : {}) },
+    };
   }
   _saveRackPrefs(prefs) {
-    try { localStorage.setItem("tigertag_rack_prefs_v1", JSON.stringify(prefs)); } catch {}
+    const copy = JSON.parse(JSON.stringify(prefs || {}));
+    try { localStorage.setItem("tigertag_rack_prefs_v1", JSON.stringify(copy)); } catch {}
+    this._persistUiSettings({ rack_prefs: copy });
   }
   _closeRackOpts() {
     this._rackOptsOpen = false;
@@ -2338,11 +2393,15 @@ class TigerTagCard extends HTMLElement {
   }
 
   _loadEnvConfig() {
+    const src = this._uiLocal.env_sensors ?? this._haUiSettings()?.env_sensors;
+    if (src && typeof src === "object") return JSON.parse(JSON.stringify(src));
     try { return JSON.parse(localStorage.getItem("tigertag_env_sensors_v1") || "{}"); }
     catch { return {}; }
   }
   _saveEnvConfig(cfg) {
-    try { localStorage.setItem("tigertag_env_sensors_v1", JSON.stringify(cfg)); } catch {}
+    const copy = JSON.parse(JSON.stringify(cfg || {}));
+    try { localStorage.setItem("tigertag_env_sensors_v1", JSON.stringify(copy)); } catch {}
+    this._persistUiSettings({ env_sensors: copy });
   }
 
   _haEnvEntities(kind) {
@@ -3084,6 +3143,7 @@ class TigerTagCard extends HTMLElement {
       b.addEventListener("click", () => {
         this._rackViewStyle = val;
         try { localStorage.setItem("tigertag_rack_style", val); } catch {}
+        this._persistUiSettings({ rack_style: val });
         this._renderRacksView(filteredSpools);
       });
       styleSeg.appendChild(b);

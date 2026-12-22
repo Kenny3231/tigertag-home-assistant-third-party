@@ -27,6 +27,7 @@ from .const import (
     SERVICE_FETCH_PROFILES,
     SERVICE_NFC_SCAN,
     SERVICE_REFRESH,
+    SERVICE_SAVE_UI_SETTINGS,
     SERVICE_SET_CONTAINER,
     SERVICE_SET_RACK,
     SERVICE_SET_TARE,
@@ -89,6 +90,12 @@ FETCH_PROFILES_SCHEMA = vol.Schema({
     vol.Required("uid"):       _UID,
 })
 NFC_SCAN_SCHEMA = vol.Schema({vol.Required("uid"): _UID})
+SAVE_UI_SETTINGS_SCHEMA = vol.Schema({
+    vol.Optional("rack_layout"): dict,
+    vol.Optional("env_sensors"): dict,
+    vol.Optional("rack_prefs"):  dict,
+    vol.Optional("rack_style"):  vol.In(("gauge", "photo")),
+})
 
 
 # ── Accès au coordinator ─────────────────────────────────────────────────────
@@ -546,17 +553,30 @@ def score_profile(profile: dict[str, Any], material: str, series: str, brand: st
     return score
 
 
+async def _handle_save_ui_settings(call: ServiceCall) -> None:
+    """Enregistre les préférences UI de la vue Racks côté HA (partagées entre navigateurs)."""
+    coord = get_coordinator(call.hass)
+    patch = {k: call.data[k] for k in ("rack_layout", "env_sensors", "rack_prefs", "rack_style") if k in call.data}
+    if not patch:
+        return
+    if len(json.dumps(patch, ensure_ascii=False)) > 65_536:
+        raise ServiceValidationError("Préférences UI trop volumineuses (limite 64 Ko)")
+    await coord.storage.async_save_ui_settings(patch)
+    coord.async_update_listeners()
+
+
 def async_register_services(hass: HomeAssistant) -> None:
     """Enregistre les services TigerTag (une seule fois, au niveau du domaine)."""
     for name, handler, schema in (
-        (SERVICE_UPDATE_WEIGHT,  _handle_update_weight,  UPDATE_WEIGHT_SCHEMA),
-        (SERVICE_SET_RACK,       _handle_set_rack,       SET_RACK_SCHEMA),
-        (SERVICE_TOGGLE_LOCK,    _handle_toggle_lock,    TOGGLE_LOCK_SCHEMA),
-        (SERVICE_SET_TARE,       _handle_set_tare,       SET_TARE_SCHEMA),
-        (SERVICE_BAMBU_AMS,      _handle_bambu_ams,      BAMBU_AMS_SCHEMA),
-        (SERVICE_FETCH_PROFILES, _handle_fetch_profiles, FETCH_PROFILES_SCHEMA),
-        (SERVICE_REFRESH,        _handle_refresh,        None),
-        (SERVICE_SET_CONTAINER,  _handle_set_container,  SET_CONTAINER_SCHEMA),
-        (SERVICE_NFC_SCAN,       _handle_nfc_scan,       NFC_SCAN_SCHEMA),
+        (SERVICE_UPDATE_WEIGHT,    _handle_update_weight,    UPDATE_WEIGHT_SCHEMA),
+        (SERVICE_SET_RACK,         _handle_set_rack,         SET_RACK_SCHEMA),
+        (SERVICE_TOGGLE_LOCK,      _handle_toggle_lock,      TOGGLE_LOCK_SCHEMA),
+        (SERVICE_SET_TARE,         _handle_set_tare,         SET_TARE_SCHEMA),
+        (SERVICE_BAMBU_AMS,        _handle_bambu_ams,        BAMBU_AMS_SCHEMA),
+        (SERVICE_FETCH_PROFILES,   _handle_fetch_profiles,   FETCH_PROFILES_SCHEMA),
+        (SERVICE_REFRESH,          _handle_refresh,          None),
+        (SERVICE_SET_CONTAINER,    _handle_set_container,    SET_CONTAINER_SCHEMA),
+        (SERVICE_NFC_SCAN,         _handle_nfc_scan,         NFC_SCAN_SCHEMA),
+        (SERVICE_SAVE_UI_SETTINGS, _handle_save_ui_settings, SAVE_UI_SETTINGS_SCHEMA),
     ):
         hass.services.async_register(DOMAIN, name, handler, schema=schema)

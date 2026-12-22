@@ -346,3 +346,33 @@ async def test_account_sensors_and_new_request_event(hass: HomeAssistant, mock_a
     coordinator._merge_account(old, {"requests": [{"id": "r1", "displayName": "Zoe"}]})
     await hass.async_block_till_done()
     assert events[0].data == {"id": "r1", "name": "Zoe"}
+
+
+async def test_save_ui_settings_persists_and_exposes_attribute(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    assert hass.states.get("sensor.tigertag_statistiques").attributes["ui_settings"] == {}
+
+    await hass.services.async_call(DOMAIN, "save_ui_settings", {
+        "rack_layout": {"rack_r1": {"x": 12, "y": 24, "color": "#22c55e"}},
+        "env_sensors": {"rack_r1": {"temp": "sensor.t1", "hWarn": 45}},
+        "rack_prefs":  {"unplacedPos": "left", "showStats": False},
+        "rack_style":  "photo",
+    }, blocking=True)
+    await hass.async_block_till_done()
+
+    ui = hass.states.get("sensor.tigertag_statistiques").attributes["ui_settings"]
+    assert ui["rack_layout"]["rack_r1"]["color"] == "#22c55e"
+    assert ui["env_sensors"]["rack_r1"]["temp"] == "sensor.t1"
+    assert ui["rack_prefs"]["unplacedPos"] == "left"
+    assert ui["rack_style"] == "photo"
+
+    # Patch partiel : les autres clés restent intactes
+    await hass.services.async_call(DOMAIN, "save_ui_settings", {"rack_style": "gauge"}, blocking=True)
+    await hass.async_block_till_done()
+    ui2 = hass.states.get("sensor.tigertag_statistiques").attributes["ui_settings"]
+    assert ui2["rack_style"] == "gauge"
+    assert ui2["rack_layout"]["rack_r1"]["color"] == "#22c55e"
+
+    # Rejet au-delà de 64 Ko
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "save_ui_settings", {"rack_layout": {"big": "x" * 70_000}}, blocking=True)

@@ -197,3 +197,28 @@ nfc_scan:
       required: true
       selector:
         text:
+
+save_ui_settings:
+  name: "Enregistrer les préférences d'affichage"
+  description: "Sauvegarde dans Home Assistant les positions, couleurs, sondes et options de la vue Racks pour les partager entre tous les navigateurs."
+  fields:
+    rack_layout:
+      name: "Disposition et couleurs des racks"
+      required: false
+      selector:
+        object:
+    env_sensors:
+      name: "Configuration des sondes Température / Humidité"
+      required: false
+      selector:
+        object:
+    rack_prefs:
+      name: "Options de la vue Racks (stats, zone Non rangées)"
+      required: false
+      selector:
+        object:
+    rack_style:
+      name: "Style d'affichage (gauge ou photo)"
+      required: false
+      selector:
+        text:

@@ -61,8 +61,9 @@ SERVICE_TOGGLE_LOCK    = "toggle_rack_slot_lock"
 SERVICE_SET_TARE       = "set_spool_tare"
 SERVICE_SET_CONTAINER  = "set_spool_container"
 SERVICE_REFRESH        = "refresh"
-SERVICE_FETCH_PROFILES = "fetch_bambu_profiles"
-SERVICE_NFC_SCAN       = "nfc_scan"
+SERVICE_FETCH_PROFILES   = "fetch_bambu_profiles"
+SERVICE_NFC_SCAN         = "nfc_scan"
+SERVICE_SAVE_UI_SETTINGS = "save_ui_settings"
 
 # Événement émis lors d'un scan NFC (carte Lovelace, automatisations)
 EVENT_NFC_SCAN = "tigertag_nfc_scan"

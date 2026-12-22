@@ -31,10 +31,12 @@ class TigerTagStorage:
         self._ref_store     = Store(hass, _STORE_VERSION, f"{DOMAIN}_references.json")
         self._loc_store     = Store(hass, _STORE_VERSION, f"{DOMAIN}_locations.json")
         self._profile_store = Store(hass, _STORE_VERSION, f"{DOMAIN}_spool_profiles.json")
+        self._ui_store      = Store(hass, _STORE_VERSION, f"{DOMAIN}_ui_settings.json")
 
         self._references:      dict[str, Any] = {}
         self._locations:       dict[str, str] = {}
         self._spool_profiles:  dict[str, str] = {}
+        self._ui_settings:     dict[str, Any] = {}
         self._references_fetched_at: datetime | None = None
 
     async def async_load(self) -> None:
@@ -50,6 +52,8 @@ class TigerTagStorage:
 
         self._locations       = _str_map(await self._loc_store.async_load())
         self._spool_profiles  = _str_map(await self._profile_store.async_load())
+        raw_ui = await self._ui_store.async_load()
+        self._ui_settings = dict(raw_ui) if isinstance(raw_ui, dict) else {}
 
     # ── Références ──────────────────────────────────────────────────────────
     @property
@@ -102,6 +106,22 @@ class TigerTagStorage:
         else:
             self._spool_profiles[uid] = tray_info_idx
         await self._profile_store.async_save(self._spool_profiles)
+
+    # ── Préférences UI partagées (vue Racks : positions, couleurs, sondes, options) ─
+    @property
+    def ui_settings(self) -> dict[str, Any]:
+        return self._ui_settings
+
+    async def async_save_ui_settings(self, patch: dict[str, Any]) -> dict[str, Any]:
+        allowed = ("rack_layout", "env_sensors", "rack_prefs", "rack_style")
+        changed = False
+        for key in allowed:
+            if key in patch:
+                self._ui_settings[key] = patch[key]
+                changed = True
+        if changed:
+            await self._ui_store.async_save(self._ui_settings)
+        return self._ui_settings
 
 
 

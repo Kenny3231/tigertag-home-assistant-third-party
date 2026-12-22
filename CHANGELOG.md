@@ -7,6 +7,16 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.8.0] — 2026-12-22
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Synchronisation multi-navigateurs (Home Assistant)
+- Les préférences de la vue Racks (positions, couleurs, éléments masqués, sondes & seuils, position de « Non rangées », statistiques affichées et mode Jauge / Photos) sont désormais sauvegardées côté Home Assistant (`/config/.storage/tigertag_ui_settings.json` via le service `tigertag.save_ui_settings`) et partagées en temps réel sur tous tes navigateurs et appareils.
+- Migration automatique au premier chargement : tes réglages déjà présents dans le navigateur sont envoyés vers Home Assistant sans rien perdre.
+
+---
+
 ## [3.7.1] — 2026-12-22
 
 ### Vue Racks
