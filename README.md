@@ -54,7 +54,7 @@ Elle inclut :
 
 1. Ouvrez HACS dans Home Assistant
 2. Cliquez sur le menu ⋮ → **Dépôts personnalisés**
-3. Ajoutez l'URL : `https://github.com/Kenny3231/TigerTag`
+3. Ajoutez l'URL : `https://github.com/Kenny3231/tigertag-home-assistant-third-party`
 4. Catégorie : **Intégration**
 5. Cliquez sur **TigerTag** → **Télécharger**
 6. Redémarrez Home Assistant
