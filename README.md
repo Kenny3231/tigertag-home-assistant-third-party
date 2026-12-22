@@ -27,13 +27,13 @@ Elle inclut :
 - 🗄️ **Racks de stockage** — assignez chaque bobine à un rack, un niveau (A, B, C…) et une position (1, 2, 3…)
 - 🏭 **Intégration Bambu Lab** — envoi de la configuration filament vers l'AMS de votre imprimante
 - 🧱 **Vue Racks** — racks et AMS visuels, glisser-déposer, emplacements bloquables, sondes température / humidité avec alertes
+- 🔄 **Réglages partagés** — la disposition de la vue Racks est enregistrée dans Home Assistant et identique sur tous vos appareils
 - 🏆 **Partie sociale (option)** — quêtes, TigerSquad, trophées, amis
 - 📊 **Sensor statistiques** — nombre de bobines, poids total, stock faible, bobines dans l'AMS, grille des racks
 - 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
 - 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
 - 🌍 **Traductions** — Français, English, Español, Deutsch, Nederlands
-- 📱 **App Android TigerHome NFC** (privée) — scanne une bobine, affiche sa fiche, poids, rack/AMS et profil Bambu (appairage sécurisé, voir plus bas)
-- 🔐 **Sécurité v3** — mot de passe jamais stocké, jetons d'appareil limités et révocables, écritures Firestore atomiques et validées
+- 🔐 **Sécurité v3** — mot de passe jamais stocké, écritures Firestore atomiques et validées
 
 ---
 
@@ -89,7 +89,7 @@ Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.1.0.
 | Option | Défaut | Description |
 |--------|--------|-------------|
 | Intervalle de rafraîchissement | 5 min | Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
-| Seuil de stock faible | 250 g | Utilisé par le capteur statistiques, les cartes et l'app mobile |
+| Seuil de stock faible | 250 g | Utilisé par le capteur statistiques et les cartes |
 | Activer la partie sociale et gamification | désactivée | Quêtes, TigerSquad, XP, puces, soutien, trophées, amis, notifications (appareil « TigerTag Social ») |
 
 ### 3. Ajouter les ressources Lovelace (mode YAML uniquement)
@@ -111,15 +111,6 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
-
-# Optionnel : panneau latéral d'appairage des téléphones (réservé aux admins)
-panel_custom:
-  - name: tigertag-qr-panel
-    sidebar_title: TigerTag NFC
-    sidebar_icon: mdi:cellphone-nfc
-    url_path: tigertag-qr
-    module_url: /local/tigertag-qr-panel.js
-    require_admin: true
 ```
 
 En **mode UI**, la ressource est enregistrée automatiquement.
@@ -144,6 +135,7 @@ grid_options:
 
 ---
 
+<!-- Partie mobile masquée pour le moment
 ## Application mobile TigerHome NFC (Android)
 
 L'app Flutter TigerHome NFC (≥ 1.6.0) est maintenue dans un dépôt local privé.
@@ -182,6 +174,8 @@ API exposée (authentification `Authorization: Bearer ttm1.<id>.<secret>`) :
 | POST | `/api/tigertag/mobile/bambu_profiles` | profils filament Bambu pour une bobine + un slot AMS |
 
 ---
+
+-->
 
 ## Entités créées
 
@@ -241,6 +235,7 @@ Pour chaque bobine TigerTag :
 | `low_stock_uids` | Liste des UID en stock faible (pratique pour les automatisations) |
 | `count_digital` | Bobines TigerData (sans puce) |
 | `racks` | Grille complète des racks avec position de chaque bobine |
+| `ui_settings` | Préférences partagées de la vue Racks |
 
 ---
 
@@ -306,6 +301,9 @@ Bloque ou débloque un emplacement. Champs : `rack_id`, `level` (0 = A), `positi
 ### `tigertag.fetch_bambu_profiles`
 Récupère les profils filament proposés par l'imprimante Bambu Lab pour une bobine. Champs : `device_id`, `uid`.
 
+### `tigertag.save_ui_settings`
+Enregistre les préférences de la vue Racks (utilisé par la carte). Champs facultatifs : `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` ou `photo`).
+
 ### `tigertag.refresh`
 Force un rafraîchissement immédiat de l'inventaire.
 
@@ -362,7 +360,9 @@ automation:
 La carte est automatiquement disponible après installation.
 
 ### Fonctionnalités de la carte
-- Grille de bobines avec image produit ou SVG coloré dynamique
+- Trois vues : grille (image produit ou SVG coloré), tableau (lieu, couleur, date de mise à jour) et racks
+- Filtre par couleur, badges Refill / TD / Favoris, ouverture automatique après un scan NFC
+- Détail d'une bobine en panneau latéral ou fenêtre centrée, avec boutons de poids rapides
 - Recherche par marque, matériau, couleur, UID
 - Filtres par rack, AMS, stock faible
 - Panneau latéral avec détail complet, modification du poids, gestion emplacement
@@ -371,10 +371,25 @@ La carte est automatiquement disponible après installation.
 - Déduplication automatique des Twin Tags
 - Mise à jour différentielle de l'affichage (pas de clignotement au survol)
 
+### Vue Racks
+- Modes **🎨 Jauge** ou **🖼️ Photos**, étages en escalier 3D, AMS / EXT. des imprimantes Bambu Lab (déposer une bobine ouvre le choix du profil filament)
+- Menu **⚙️ Options** : style, position de la zone « Non rangées » (haut, bas, gauche, droite), statistiques affichées, racks masqués, blocage d'emplacements
+- **Gestion des racks** : déplacement avec aimantation, replacement automatique sans chevauchement, couleur par rack et imprimante
+- **Sondes & Seuils** : température et humidité par rack, étage, rang, imprimante ou AMS, seuils Attention / Alerte et effets visuels
+- Ces réglages sont enregistrés dans Home Assistant et partagés entre navigateurs ; ceux d'un navigateur sont repris automatiquement si Home Assistant n'en a pas encore
+
 ### Configuration YAML
 ```yaml
 type: custom:tigertag-card
 title: Mon stock de filaments
+default_view: racks     # grid (défaut), table ou racks
+panel_mode: drawer      # drawer (panneau latéral) ou modal (fenêtre centrée)
+nfc_selection: true     # ouvre la fiche après un scan NFC
+default_tab: info       # info, weight ou location
+tabs:
+  info: true
+  weight: true
+  location: true
 ```
 
 ---
@@ -403,7 +418,6 @@ custom_components/tigertag/
 ├── __init__.py          # Setup, migration v3, fichiers front
 ├── api.py               # Client Firebase REST (auth, Firestore paginé, commits atomiques)
 ├── services.py          # Services HA (validation, erreurs explicites)
-├── mobile_api.py        # API mobile : appairage, jetons d'appareil, anti-bruteforce
 ├── diagnostics.py       # Diagnostics (données sensibles masquées)
 ├── bambu.py             # Traduction TigerTag → protocole AMS Bambu Lab
 ├── config_flow.py       # Interface de configuration HA (email/password ou token)
@@ -413,10 +427,8 @@ custom_components/tigertag/
 ├── number.py            # Entités poids modifiables
 ├── sensor.py            # Entités sensors + statistiques
 ├── storage.py           # Persistance locale (emplacements AMS, profils, références)
-├── tigertag-card.js     # Carte Lovelace custom (+ appairage mobile)
+├── tigertag-card.js     # Carte Lovelace custom
 ├── tigertag-nfc-card.js # Carte « scanner NFC »
-├── tigertag-qr-panel.js # Panneau latéral d'appairage
-├── www/qrcode.mjs       # Générateur QR embarqué (MIT)
 ├── services.yaml        # Déclaration des services
 ├── manifest.json        # Manifeste HACS
 └── translations/        # Traductions FR/EN/DE/ES/NL
@@ -431,7 +443,7 @@ custom_components/tigertag/
 
 ```bash
 pip install pytest-homeassistant-custom-component
-pytest            # migration, config flow, services, API mobile, sécurité
+pytest            # migration, config flow, services, sécurité
 ```
 
 ---
