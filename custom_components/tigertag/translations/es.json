@@ -64,7 +64,7 @@
         "data_description": {
           "scan_interval": "Mínimo 5 min (recomendación de TigerTag para limitar la carga de Firestore).",
           "low_stock_threshold": "Una bobina por debajo de este peso neto se marca como stock bajo.",
-          "enable_social": "Activa los sensores de Misiones, TigerSquad, XP, Trofeos, Amigos, Solicitudes y Notificaciones."
+          "enable_social": "Activa los sensores de Misiones, TigerSquad, XP, Trofeos, Amigos, Solicitudes de amistad y Notificaciones (con avatares)."
         }
       }
     }
@@ -74,6 +74,154 @@
       "options": {
         "password": "Correo / contraseña",
         "token": "Token"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "Actualizar el peso de una bobina",
+      "description": "Actualiza el peso restante. Con Twin Tag, se actualizan los dos chips.",
+      "fields": {
+        "uid": {
+          "name": "UID de la bobina",
+          "description": "Identificador único (visible en los atributos de la entidad)."
+        },
+        "weight": {
+          "name": "Peso neto (gramos)",
+          "description": "Peso de filamento restante, sin la tara."
+        },
+        "container_weight": {
+          "name": "Peso del soporte (gramos)",
+          "description": "Se resta del peso introducido (peso bruto). Poner 0 si el peso ya es neto."
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "Asignar una bobina a una ranura del AMS",
+      "description": "Envía la información TigerTag a una ranura del AMS de Bambu Lab.",
+      "fields": {
+        "uid": {
+          "name": "UID de la bobina"
+        },
+        "tray_entity_id": {
+          "name": "Entidad de la ranura del AMS",
+          "description": "p. ej.: sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Perfil de filamento Bambu (opcional)",
+          "description": "p. ej.: GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "Definir la estantería de una bobina",
+      "description": "Asigna una bobina a una estantería de almacenamiento de Firestore, con su nivel y posición. Retira automáticamente la bobina que ocupa el hueco y aplica el cambio a la etiqueta gemela, si existe.",
+      "fields": {
+        "uid": {
+          "name": "UID de la bobina"
+        },
+        "rack_id": {
+          "name": "ID de la estantería",
+          "description": "ID de Firestore de la estantería (dejar vacío para retirar la bobina de la estantería)."
+        },
+        "level": {
+          "name": "Nivel",
+          "description": "Nivel en la estantería (0 = primer nivel). Obligatorio si se indica rack_id."
+        },
+        "position": {
+          "name": "Posición",
+          "description": "Posición dentro del nivel (0 = primera posición, mostrada como 1). Obligatorio si se indica rack_id. Los huecos bloqueados se rechazan."
+        },
+        "depth": {
+          "name": "Profundidad",
+          "description": "Fila en las estanterías profundas (0 = delante, por defecto)."
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "Cambiar el soporte de una bobina",
+      "description": "Elige la Masterspool (u otro soporte): la tara se ajusta.",
+      "fields": {
+        "uid": {
+          "name": "UID de la bobina"
+        },
+        "container_id": {
+          "name": "ID del soporte",
+          "description": "p. ej.: bambu_grey (ver el atributo containers de sensor.tigertag_statistiques)"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "Definir la tara de una bobina",
+      "description": "Peso de la bobina vacía (Masterspool personalizada).",
+      "fields": {
+        "uid": {
+          "name": "UID de la bobina"
+        },
+        "tare": {
+          "name": "Tara (gramos)"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "Obtener los perfiles de filamento Bambu",
+      "description": "Recupera y puntúa los perfiles disponibles en la impresora para una bobina.",
+      "fields": {
+        "device_id": {
+          "name": "ID del dispositivo Bambu Lab"
+        },
+        "uid": {
+          "name": "UID de la bobina"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "Bloquear / desbloquear un hueco de estantería",
+      "description": "Bloquea o desbloquea un hueco de almacenamiento en Firestore (sincronizado con Tiger Studio).",
+      "fields": {
+        "rack_id": {
+          "name": "ID de la estantería"
+        },
+        "level": {
+          "name": "Nivel (0 = A)"
+        },
+        "position": {
+          "name": "Posición (0 = 1)"
+        },
+        "depth": {
+          "name": "Profundidad (0 = delante)"
+        }
+      }
+    },
+    "refresh": {
+      "name": "Actualizar el inventario TigerTag",
+      "description": "Fuerza una actualización inmediata desde Firebase."
+    },
+    "nfc_scan": {
+      "name": "Notificar un escaneo NFC",
+      "description": "Abre la ficha de la bobina en las tarjetas TigerTag (evento tigertag_nfc_scan). Se puede usar desde una etiqueta NFC con la app Companion de HA.",
+      "fields": {
+        "uid": {
+          "name": "UID de la bobina"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "Guardar las preferencias de visualización",
+      "description": "Guarda en Home Assistant las posiciones, colores, sondas y opciones de la vista Estanterías para compartirlas entre todos los navegadores.",
+      "fields": {
+        "rack_layout": {
+          "name": "Disposición y colores de las estanterías"
+        },
+        "env_sensors": {
+          "name": "Configuración de las sondas de temperatura / humedad"
+        },
+        "rack_prefs": {
+          "name": "Opciones de la vista Estanterías (estadísticas, zona Sin ubicar)"
+        },
+        "rack_style": {
+          "name": "Estilo de visualización (gauge o photo)"
+        }
       }
     }
   }

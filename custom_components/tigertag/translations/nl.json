@@ -64,7 +64,7 @@
         "data_description": {
           "scan_interval": "Minimaal 5 min (TigerTag-aanbeveling om de Firestore-belasting te beperken).",
           "low_stock_threshold": "Een spoel onder dit nettogewicht wordt als lage voorraad gemarkeerd.",
-          "enable_social": "Schakelt sensoren in voor Quests, TigerSquad, XP, Trofeeën, Vrienden, Vriendschapsverzoeken en Meldingen."
+          "enable_social": "Schakelt sensoren in voor Quests, TigerSquad, XP, Trofeeën, Vrienden, Vriendschapsverzoeken en Meldingen (met avatars)."
         }
       }
     }
@@ -74,6 +74,154 @@
       "options": {
         "password": "E-mail / wachtwoord",
         "token": "Token"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "Gewicht van een spoel bijwerken",
+      "description": "Werkt het resterende gewicht bij. Bij een Twin Tag worden beide chips bijgewerkt.",
+      "fields": {
+        "uid": {
+          "name": "UID van de spoel",
+          "description": "Unieke identificatie (zichtbaar in de attributen van de entiteit)."
+        },
+        "weight": {
+          "name": "Nettogewicht (gram)",
+          "description": "Resterend filamentgewicht, zonder de tarra."
+        },
+        "container_weight": {
+          "name": "Gewicht van de lege spoel (gram)",
+          "description": "Wordt van het ingevoerde gewicht (brutogewicht) afgetrokken. Stel in op 0 als het gewicht al netto is."
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "Een spoel aan een AMS-slot toewijzen",
+      "description": "Stuurt de TigerTag-gegevens naar een Bambu Lab AMS-slot.",
+      "fields": {
+        "uid": {
+          "name": "UID van de spoel"
+        },
+        "tray_entity_id": {
+          "name": "Entiteit van het AMS-slot",
+          "description": "bijv. sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Bambu-filamentprofiel (optioneel)",
+          "description": "bijv. GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "Het rek van een spoel instellen",
+      "description": "Koppelt een spoel aan een opslagrek in Firestore, met niveau en positie. Verwijdert automatisch de spoel die de plek bezet en past de wijziging ook toe op de tweelingtag, indien aanwezig.",
+      "fields": {
+        "uid": {
+          "name": "UID van de spoel"
+        },
+        "rack_id": {
+          "name": "Rek-ID",
+          "description": "Firestore-ID van het rek (leeg laten om de spoel uit het rek te halen)."
+        },
+        "level": {
+          "name": "Niveau",
+          "description": "Niveau in het rek (0 = eerste niveau). Verplicht als rack_id is opgegeven."
+        },
+        "position": {
+          "name": "Positie",
+          "description": "Positie binnen het niveau (0 = eerste positie, weergegeven als 1). Verplicht als rack_id is opgegeven. Vergrendelde plekken worden geweigerd."
+        },
+        "depth": {
+          "name": "Diepte",
+          "description": "Rij in diepe rekken (0 = vooraan, standaard)."
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "Het type lege spoel wijzigen",
+      "description": "Kiest de Masterspool (of een andere lege spoel): de tarra past zich aan.",
+      "fields": {
+        "uid": {
+          "name": "UID van de spoel"
+        },
+        "container_id": {
+          "name": "ID van de lege spoel",
+          "description": "bijv. bambu_grey (zie het attribuut containers van sensor.tigertag_statistiques)"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "De tarra van een spoel instellen",
+      "description": "Gewicht van de lege spoel (aangepaste Masterspool).",
+      "fields": {
+        "uid": {
+          "name": "UID van de spoel"
+        },
+        "tare": {
+          "name": "Tarra (gram)"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "Bambu-filamentprofielen ophalen",
+      "description": "Haalt de op de printer beschikbare profielen op en beoordeelt ze voor een spoel.",
+      "fields": {
+        "device_id": {
+          "name": "ID van het Bambu Lab-apparaat"
+        },
+        "uid": {
+          "name": "UID van de spoel"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "Een rekplek vergrendelen / ontgrendelen",
+      "description": "Vergrendelt of ontgrendelt een opslagplek in Firestore (gesynchroniseerd met Tiger Studio).",
+      "fields": {
+        "rack_id": {
+          "name": "Rek-ID"
+        },
+        "level": {
+          "name": "Niveau (0 = A)"
+        },
+        "position": {
+          "name": "Positie (0 = 1)"
+        },
+        "depth": {
+          "name": "Diepte (0 = vooraan)"
+        }
+      }
+    },
+    "refresh": {
+      "name": "De TigerTag-voorraad vernieuwen",
+      "description": "Forceert een onmiddellijke update vanuit Firebase."
+    },
+    "nfc_scan": {
+      "name": "Een NFC-scan melden",
+      "description": "Opent de details van de spoel in de TigerTag-kaarten (gebeurtenis tigertag_nfc_scan). Te gebruiken vanaf een NFC-tag met de HA Companion-app.",
+      "fields": {
+        "uid": {
+          "name": "UID van de spoel"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "Weergavevoorkeuren opslaan",
+      "description": "Slaat de posities, kleuren, sensoren en opties van de rekkenweergave op in Home Assistant, zodat ze in alle browsers worden gedeeld.",
+      "fields": {
+        "rack_layout": {
+          "name": "Indeling en kleuren van de rekken"
+        },
+        "env_sensors": {
+          "name": "Configuratie van de temperatuur- / vochtigheidssensoren"
+        },
+        "rack_prefs": {
+          "name": "Opties van de rekkenweergave (statistieken, zone Niet opgeborgen)"
+        },
+        "rack_style": {
+          "name": "Weergavestijl (gauge of photo)"
+        }
       }
     }
   }

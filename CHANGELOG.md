@@ -7,6 +7,23 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.0] — 2026-12-22
+
+### Traductions
+- Écrans de configuration et d'options disponibles en italien, polonais, portugais (Brésil et Portugal), chinois simplifié, russe et turc.
+- Les 7 cartes Lovelace suivent la langue de Home Assistant (12 langues, anglais par défaut).
+- Noms et descriptions des services traduits.
+- README traduit (dossier `readme/`) et site web disponible dans les 12 langues avec un sélecteur.
+- L'application mobile est nommée partout « TigerHome NFC ».
+
+### Corrections
+- Carte NFC : le bouton « Assigner » ne provoque plus d'erreur JavaScript.
+
+### Divers
+- Les noms des capteurs restent en français (leurs identifiants sont utilisés par les cartes).
+
+---
+
 ## [3.8.0] — 2026-12-22
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.

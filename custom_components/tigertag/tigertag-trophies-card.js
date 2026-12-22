@@ -1,9 +1,13 @@
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.0";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.0";
+const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Album des trophées TigerTag (lecture seule) avec filtres obtenus/manquants + éditeur visuel.
+const DEFAULT_TITLE = "Trophées";
+
 class TigerTagTrophiesCard extends HTMLElement {
   setConfig(config) {
     this._config = {
       entity: "sensor.tigertag_trophees",
-      title: "Trophées",
       show_earned: true,
       show_missing: true,
       show_filters: true,
@@ -32,7 +36,7 @@ class TigerTagTrophiesCard extends HTMLElement {
     const e = this._hass?.states[c.entity || "sensor.tigertag_trophees"];
     const album = e?.attributes?.album || [];
     const imgs = album.filter(t => t.img).length;
-    const hash = JSON.stringify([c, this._filter, e?.state, e?.attributes?.last_date || "", album.length, imgs]);
+    const hash = JSON.stringify([c, ttLang(this._hass), this._filter, e?.state, e?.attributes?.last_date || "", album.length, imgs]);
     if (this.shadowRoot && hash === this._hash) return;
     this._hash = hash;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -47,6 +51,7 @@ class TigerTagTrophiesCard extends HTMLElement {
   }
 
   _render(c, e) {
+    const T = (s, v) => tr(this._hass, s, v);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const css = `<style>
       :host{display:block;height:100%}
@@ -72,7 +77,7 @@ class TigerTagTrophiesCard extends HTMLElement {
     </style>`;
 
     if (!e || e.state === "unavailable") {
-      return `${css}<ha-card>Trophées TigerTag indisponibles (activez la partie sociale dans les options TigerTag).</ha-card>`;
+      return `${css}<ha-card>${T("Trophées TigerTag indisponibles (activez la partie sociale dans les options TigerTag).")}</ha-card>`;
     }
 
     const album = e.attributes.album || [];
@@ -104,9 +109,9 @@ class TigerTagTrophiesCard extends HTMLElement {
     </figure>`;
 
     const filtersHtml = c.show_filters !== false ? `<div class="filters">
-      <button class="fbtn ${activeMode === "all" ? "active" : ""}" data-filter="all">Tous (${album.length})</button>
-      <button class="fbtn ${activeMode === "earned" ? "active" : ""}" data-filter="earned">🏆 Obtenus (${earnedCount})</button>
-      <button class="fbtn ${activeMode === "missing" ? "active" : ""}" data-filter="missing">🔒 Manquants (${missingCount})</button>
+      <button class="fbtn ${activeMode === "all" ? "active" : ""}" data-filter="all">${T("Tous ({n})", { n: album.length })}</button>
+      <button class="fbtn ${activeMode === "earned" ? "active" : ""}" data-filter="earned">🏆 ${T("Obtenus ({n})", { n: earnedCount })}</button>
+      <button class="fbtn ${activeMode === "missing" ? "active" : ""}" data-filter="missing">🔒 ${T("Manquants ({n})", { n: missingCount })}</button>
     </div>` : "";
 
     const progressHtml = c.show_progress !== false
@@ -115,14 +120,14 @@ class TigerTagTrophiesCard extends HTMLElement {
 
     const sections = families.size
       ? [...families].map(([name, list]) =>
-          `<h3><span>${esc(name)}</span><span>${list.filter(t => t.earned).length}/${list.length}</span></h3>
+          `<h3><span>${esc(name === "Événements" ? T("Événements") : name)}</span><span>${list.filter(t => t.earned).length}/${list.length}</span></h3>
            <div class="grid">${list.map(figure).join("")}</div>`
         ).join("")
-      : `<div class="empty">Aucun trophée à afficher avec ce filtre.</div>`;
+      : `<div class="empty">${T("Aucun trophée à afficher avec ce filtre.")}</div>`;
 
     return `${css}<ha-card>
       <div class="top">
-        <h2>🏆 ${esc(c.title || "Trophées")}</h2>
+        <h2>🏆 ${esc(!c.title || c.title === DEFAULT_TITLE ? T(DEFAULT_TITLE) : c.title)}</h2>
         <span class="count">${esc(e.state)} / ${esc(e.attributes.total ?? album.length)} · ${pct}%</span>
       </div>
       ${progressHtml}
@@ -137,7 +142,10 @@ class TigerTagTrophiesCardEditor extends HTMLElement {
     this._config = { ...TigerTagTrophiesCard.getStubConfig(), ...(config || {}) };
     this._render();
   }
-  set hass(hass) { this._hass = hass; }
+  set hass(hass) {
+    this._hass = hass;
+    if (this._config && ttLang(hass) !== this._lang) this._render();
+  }
 
   _emit(patch) {
     this._config = { ...this._config, ...patch };
@@ -148,6 +156,8 @@ class TigerTagTrophiesCardEditor extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this._lang = ttLang(this._hass);
+    const T = s => tr(this._hass, s);
     const c = this._config || {};
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     this.shadowRoot.innerHTML = `<style>
@@ -160,13 +170,13 @@ class TigerTagTrophiesCardEditor extends HTMLElement {
     </style>
     <div class="form">
       <div class="field">
-        <label>Titre de la carte</label>
-        <input id="title" type="text" value="${esc(c.title || "Trophées")}">
+        <label>${T("Titre de la carte")}</label>
+        <input id="title" type="text" value="${esc(!c.title || c.title === DEFAULT_TITLE ? T(DEFAULT_TITLE) : c.title)}">
       </div>
-      <div class="row"><label for="show_earned">Afficher les trophées obtenus</label><input id="show_earned" type="checkbox" ${c.show_earned !== false ? "checked" : ""}></div>
-      <div class="row"><label for="show_missing">Afficher les trophées manquants</label><input id="show_missing" type="checkbox" ${c.show_missing !== false ? "checked" : ""}></div>
-      <div class="row"><label for="show_filters">Afficher les boutons de filtre rapide</label><input id="show_filters" type="checkbox" ${c.show_filters !== false ? "checked" : ""}></div>
-      <div class="row"><label for="show_progress">Afficher la barre de progression</label><input id="show_progress" type="checkbox" ${c.show_progress !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_earned">${T("Afficher les trophées obtenus")}</label><input id="show_earned" type="checkbox" ${c.show_earned !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_missing">${T("Afficher les trophées manquants")}</label><input id="show_missing" type="checkbox" ${c.show_missing !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_filters">${T("Afficher les boutons de filtre rapide")}</label><input id="show_filters" type="checkbox" ${c.show_filters !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_progress">${T("Afficher la barre de progression")}</label><input id="show_progress" type="checkbox" ${c.show_progress !== false ? "checked" : ""}></div>
     </div>`;
     const $ = id => this.shadowRoot.getElementById(id);
     $("title").addEventListener("change", e => this._emit({ title: e.target.value }));
@@ -185,6 +195,6 @@ if (!customElements.get("tigertag-trophies-card")) {
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "tigertag-trophies-card",
-  name: "TigerTag Trophées",
-  description: "Album des trophées avec filtres obtenus / manquants",
+  name: tr(undefined, "TigerTag Trophées"),
+  description: tr(undefined, "Album des trophées avec filtres obtenus / manquants"),
 });

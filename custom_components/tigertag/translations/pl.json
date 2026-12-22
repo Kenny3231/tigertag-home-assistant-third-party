@@ -1,0 +1,228 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TigerTag — Logowanie",
+        "description": "Wybierz sposób połączenia konta TigerTag. Hasło służy tylko do uzyskania tokenu sesji i nigdy nie jest zapisywane.",
+        "data": {
+          "auth_mode": "Metoda uwierzytelniania"
+        }
+      },
+      "password": {
+        "title": "TigerTag — E-mail / hasło",
+        "description": "Wpisz swoje dane logowania TigerTag.",
+        "data": {
+          "email": "Adres e-mail",
+          "password": "Hasło"
+        }
+      },
+      "token": {
+        "title": "TigerTag — Token",
+        "description": "Wklej refresh token uzyskany za pomocą narzędzia TigerTag-Token.",
+        "data": {
+          "email": "Adres e-mail (opcjonalnie)",
+          "refresh_token": "Refresh token"
+        },
+        "data_description": {
+          "email": "Służy tylko do nazwania wpisu."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Ponowne połączenie",
+        "description": "Sesja konta {account} wygasła. Wpisz hasło LUB nowy refresh token.",
+        "data": {
+          "email": "Adres e-mail",
+          "password": "Hasło",
+          "refresh_token": "Refresh token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowy e-mail lub hasło.",
+      "invalid_token": "Nieprawidłowy lub wygasły token.",
+      "cannot_connect": "Nie można połączyć się z TigerTag / Firebase.",
+      "unknown": "Nieoczekiwany błąd — sprawdź logi.",
+      "missing_credentials": "Podaj hasło lub refresh token."
+    },
+    "abort": {
+      "already_configured": "To konto TigerTag jest już skonfigurowane.",
+      "reauth_successful": "Ponowne połączenie powiodło się.",
+      "wrong_account": "Te dane logowania należą do innego konta TigerTag.",
+      "unique_id_mismatch": "Te dane logowania należą do innego konta TigerTag."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje TigerTag",
+        "description": "Ustawienia odświeżania i alertów.",
+        "data": {
+          "scan_interval": "Częstotliwość odświeżania",
+          "low_stock_threshold": "Próg niskiego stanu",
+          "enable_social": "Włącz funkcje społecznościowe i grywalizację"
+        },
+        "data_description": {
+          "scan_interval": "Minimum 5 min (zalecenie TigerTag w celu ograniczenia obciążenia Firestore).",
+          "low_stock_threshold": "Szpula poniżej tej wagi netto jest oznaczana jako niski stan.",
+          "enable_social": "Włącza czujniki Zadania, TigerSquad, XP, Trofea, Znajomi, Zaproszenia do znajomych i Powiadomienia (z awatarami)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_mode": {
+      "options": {
+        "password": "E-mail / hasło",
+        "token": "Token"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "Zaktualizuj wagę szpuli",
+      "description": "Aktualizuje pozostałą wagę. W przypadku Twin Tag aktualizowane są oba chipy.",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli",
+          "description": "Unikalny identyfikator (widoczny w atrybutach encji)."
+        },
+        "weight": {
+          "name": "Waga netto (gramy)",
+          "description": "Waga pozostałego filamentu, bez tary."
+        },
+        "container_weight": {
+          "name": "Waga korpusu szpuli (gramy)",
+          "description": "Odejmowana od wpisanej wagi (wagi brutto). Ustaw 0, jeśli waga jest już netto."
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "Przypisz szpulę do slotu AMS",
+      "description": "Wysyła informacje TigerTag do slotu AMS Bambu Lab.",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli"
+        },
+        "tray_entity_id": {
+          "name": "Encja slotu AMS",
+          "description": "np. sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Profil filamentu Bambu (opcjonalnie)",
+          "description": "np. GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "Ustaw regał szpuli",
+      "description": "Przypisuje szpulę do regału magazynowego w Firestore wraz z poziomem i pozycją. Automatycznie usuwa szpulę zajmującą to miejsce i przenosi zmianę na tag bliźniaczy, jeśli istnieje.",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli"
+        },
+        "rack_id": {
+          "name": "ID regału",
+          "description": "ID regału w Firestore (pozostaw puste, aby zdjąć szpulę z regału)."
+        },
+        "level": {
+          "name": "Poziom",
+          "description": "Poziom w regale (0 = pierwszy poziom). Wymagany, jeśli podano rack_id."
+        },
+        "position": {
+          "name": "Pozycja",
+          "description": "Pozycja na poziomie (0 = pierwsza pozycja, wyświetlana jako 1). Wymagana, jeśli podano rack_id. Zablokowane miejsca są odrzucane."
+        },
+        "depth": {
+          "name": "Głębokość",
+          "description": "Rząd w głębokich regałach (0 = przód, domyślnie)."
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "Zmień korpus szpuli",
+      "description": "Wybiera Masterspool (lub inny korpus szpuli): tara zmienia się odpowiednio.",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli"
+        },
+        "container_id": {
+          "name": "ID korpusu szpuli",
+          "description": "np. bambu_grey (zobacz atrybut containers w sensor.tigertag_statistiques)"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "Ustaw tarę szpuli",
+      "description": "Waga pustej szpuli (własny Masterspool).",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli"
+        },
+        "tare": {
+          "name": "Tara (gramy)"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "Pobierz profile filamentu Bambu",
+      "description": "Pobiera i ocenia profile dostępne na drukarce dla danej szpuli.",
+      "fields": {
+        "device_id": {
+          "name": "ID urządzenia Bambu Lab"
+        },
+        "uid": {
+          "name": "UID szpuli"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "Zablokuj / odblokuj miejsce w regale",
+      "description": "Blokuje lub odblokowuje miejsce magazynowe w Firestore (synchronizowane z Tiger Studio).",
+      "fields": {
+        "rack_id": {
+          "name": "ID regału"
+        },
+        "level": {
+          "name": "Poziom (0 = A)"
+        },
+        "position": {
+          "name": "Pozycja (0 = 1)"
+        },
+        "depth": {
+          "name": "Głębokość (0 = przód)"
+        }
+      }
+    },
+    "refresh": {
+      "name": "Odśwież stan magazynu TigerTag",
+      "description": "Wymusza natychmiastową aktualizację z Firebase."
+    },
+    "nfc_scan": {
+      "name": "Zgłoś skan NFC",
+      "description": "Otwiera szczegóły szpuli na kartach TigerTag (zdarzenie tigertag_nfc_scan). Można użyć z tagu NFC za pomocą aplikacji HA Companion.",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "Zapisz preferencje wyświetlania",
+      "description": "Zapisuje w Home Assistant pozycje, kolory, czujniki i opcje widoku Regały, aby były wspólne dla wszystkich przeglądarek.",
+      "fields": {
+        "rack_layout": {
+          "name": "Układ i kolory regałów"
+        },
+        "env_sensors": {
+          "name": "Konfiguracja czujników temperatury / wilgotności"
+        },
+        "rack_prefs": {
+          "name": "Opcje widoku Regały (statystyki, strefa Nieodłożone)"
+        },
+        "rack_style": {
+          "name": "Styl wyświetlania (gauge lub photo)"
+        }
+      }
+    }
+  }
+}

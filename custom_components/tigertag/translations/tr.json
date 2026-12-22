@@ -1,0 +1,228 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TigerTag — Oturum açma",
+        "description": "TigerTag hesabınızı nasıl bağlayacağınızı seçin. Parolanız yalnızca oturum belirteci almak için kullanılır ve asla saklanmaz.",
+        "data": {
+          "auth_mode": "Kimlik doğrulama yöntemi"
+        }
+      },
+      "password": {
+        "title": "TigerTag — E-posta / parola",
+        "description": "TigerTag giriş bilgilerinizi girin.",
+        "data": {
+          "email": "E-posta adresi",
+          "password": "Parola"
+        }
+      },
+      "token": {
+        "title": "TigerTag — Belirteç",
+        "description": "TigerTag-Token aracıyla aldığınız refresh token'ı yapıştırın.",
+        "data": {
+          "email": "E-posta adresi (isteğe bağlı)",
+          "refresh_token": "Refresh token"
+        },
+        "data_description": {
+          "email": "Yalnızca kaydı adlandırmak için kullanılır."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Yeniden bağlanma",
+        "description": "{account} oturumunun süresi doldu. Parolanızı VEYA yeni bir refresh token girin.",
+        "data": {
+          "email": "E-posta adresi",
+          "password": "Parola",
+          "refresh_token": "Refresh token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Geçersiz e-posta veya parola.",
+      "invalid_token": "Geçersiz veya süresi dolmuş belirteç.",
+      "cannot_connect": "TigerTag / Firebase'e ulaşılamıyor.",
+      "unknown": "Beklenmeyen hata — günlükleri kontrol edin.",
+      "missing_credentials": "Parolayı veya bir refresh token girin."
+    },
+    "abort": {
+      "already_configured": "Bu TigerTag hesabı zaten yapılandırılmış.",
+      "reauth_successful": "Yeniden bağlantı başarılı.",
+      "wrong_account": "Bu bilgiler başka bir TigerTag hesabına ait.",
+      "unique_id_mismatch": "Bu bilgiler başka bir TigerTag hesabına ait."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TigerTag seçenekleri",
+        "description": "Yenileme ve uyarı ayarları.",
+        "data": {
+          "scan_interval": "Yenileme aralığı",
+          "low_stock_threshold": "Düşük stok eşiği",
+          "enable_social": "Sosyal ve oyunlaştırma özelliklerini etkinleştir"
+        },
+        "data_description": {
+          "scan_interval": "En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi).",
+          "low_stock_threshold": "Net ağırlığı bu değerin altındaki makara düşük stok olarak işaretlenir.",
+          "enable_social": "Görevler, TigerSquad, XP, Kupalar, Arkadaşlar, Arkadaşlık İstekleri ve Bildirimler sensörlerini (avatarlarla) etkinleştirir."
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_mode": {
+      "options": {
+        "password": "E-posta / parola",
+        "token": "Belirteç"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "Makaranın ağırlığını güncelle",
+      "description": "Kalan ağırlığı günceller. Twin Tag varsa her iki çip de güncellenir.",
+      "fields": {
+        "uid": {
+          "name": "Makara UID'si",
+          "description": "Benzersiz tanımlayıcı (varlık özniteliklerinde görünür)."
+        },
+        "weight": {
+          "name": "Net ağırlık (gram)",
+          "description": "Dara hariç kalan filament ağırlığı."
+        },
+        "container_weight": {
+          "name": "Makara gövdesinin ağırlığı (gram)",
+          "description": "Girilen ağırlıktan (brüt ağırlık) çıkarılır. Ağırlık zaten netse 0 girin."
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "Makarayı bir AMS yuvasına ata",
+      "description": "TigerTag bilgilerini bir Bambu Lab AMS yuvasına gönderir.",
+      "fields": {
+        "uid": {
+          "name": "Makara UID'si"
+        },
+        "tray_entity_id": {
+          "name": "AMS yuvası varlığı",
+          "description": "örn. sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Bambu filament profili (isteğe bağlı)",
+          "description": "örn. GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "Makaranın rafını belirle",
+      "description": "Bir makarayı kat ve konum bilgisiyle bir Firestore depolama rafına atar. Yuvadaki mevcut makarayı otomatik olarak çıkarır ve varsa ikiz etikete de uygular.",
+      "fields": {
+        "uid": {
+          "name": "Makara UID'si"
+        },
+        "rack_id": {
+          "name": "Raf kimliği",
+          "description": "Rafın Firestore kimliği (makarayı raftan çıkarmak için boş bırakın)."
+        },
+        "level": {
+          "name": "Kat",
+          "description": "Raftaki kat (0 = ilk kat). rack_id verilmişse zorunludur."
+        },
+        "position": {
+          "name": "Konum",
+          "description": "Kattaki konum (0 = ilk konum, 1 olarak gösterilir). rack_id verilmişse zorunludur. Kilitli yuvalar reddedilir."
+        },
+        "depth": {
+          "name": "Derinlik",
+          "description": "Derin raflardaki sıra (0 = ön, varsayılan)."
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "Makaranın gövdesini değiştir",
+      "description": "Masterspool'u (veya başka bir makara gövdesini) seçer: dara buna göre değişir.",
+      "fields": {
+        "uid": {
+          "name": "Makara UID'si"
+        },
+        "container_id": {
+          "name": "Makara gövdesi kimliği",
+          "description": "örn. bambu_grey (sensor.tigertag_statistiques varlığının containers özniteliğine bakın)"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "Makaranın darasını belirle",
+      "description": "Boş makaranın ağırlığı (özel Masterspool).",
+      "fields": {
+        "uid": {
+          "name": "Makara UID'si"
+        },
+        "tare": {
+          "name": "Dara (gram)"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "Bambu filament profillerini getir",
+      "description": "Bir makara için yazıcıda bulunan profilleri alır ve puanlar.",
+      "fields": {
+        "device_id": {
+          "name": "Bambu Lab cihaz kimliği"
+        },
+        "uid": {
+          "name": "Makara UID'si"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "Raf yuvasını kilitle / kilidini aç",
+      "description": "Firestore'daki bir depolama yuvasını kilitler veya kilidini açar (Tiger Studio ile eşitlenir).",
+      "fields": {
+        "rack_id": {
+          "name": "Raf kimliği"
+        },
+        "level": {
+          "name": "Kat (0 = A)"
+        },
+        "position": {
+          "name": "Konum (0 = 1)"
+        },
+        "depth": {
+          "name": "Derinlik (0 = ön)"
+        }
+      }
+    },
+    "refresh": {
+      "name": "TigerTag envanterini yenile",
+      "description": "Firebase'den anında güncellemeyi zorlar."
+    },
+    "nfc_scan": {
+      "name": "NFC taramasını bildir",
+      "description": "Makaranın ayrıntılarını TigerTag kartlarında açar (tigertag_nfc_scan olayı). HA Companion uygulamasıyla bir NFC etiketinden kullanılabilir.",
+      "fields": {
+        "uid": {
+          "name": "Makara UID'si"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "Görünüm tercihlerini kaydet",
+      "description": "Raflar görünümünün konumlarını, renklerini, sensörlerini ve seçeneklerini tüm tarayıcılar arasında paylaşmak için Home Assistant'a kaydeder.",
+      "fields": {
+        "rack_layout": {
+          "name": "Raf düzeni ve renkleri"
+        },
+        "env_sensors": {
+          "name": "Sıcaklık / nem sensörü yapılandırması"
+        },
+        "rack_prefs": {
+          "name": "Raflar görünümü seçenekleri (istatistikler, Yerleştirilmemiş alanı)"
+        },
+        "rack_style": {
+          "name": "Görünüm stili (gauge veya photo)"
+        }
+      }
+    }
+  }
+}

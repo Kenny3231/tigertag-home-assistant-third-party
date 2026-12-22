@@ -1,0 +1,228 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TigerTag — 登录",
+        "description": "选择连接 TigerTag 账户的方式。密码仅用于获取会话令牌，不会被保存。",
+        "data": {
+          "auth_mode": "认证方式"
+        }
+      },
+      "password": {
+        "title": "TigerTag — 邮箱 / 密码",
+        "description": "请输入您的 TigerTag 登录信息。",
+        "data": {
+          "email": "邮箱地址",
+          "password": "密码"
+        }
+      },
+      "token": {
+        "title": "TigerTag — 令牌",
+        "description": "粘贴使用 TigerTag-Token 工具获取的刷新令牌。",
+        "data": {
+          "email": "邮箱地址（可选）",
+          "refresh_token": "刷新令牌"
+        },
+        "data_description": {
+          "email": "仅用于命名该条目。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — 重新连接",
+        "description": "{account} 的会话已过期。请输入密码或新的刷新令牌。",
+        "data": {
+          "email": "邮箱地址",
+          "password": "密码",
+          "refresh_token": "刷新令牌"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "邮箱或密码无效。",
+      "invalid_token": "令牌无效或已过期。",
+      "cannot_connect": "无法连接 TigerTag / Firebase。",
+      "unknown": "意外错误 — 请查看日志。",
+      "missing_credentials": "请输入密码或刷新令牌。"
+    },
+    "abort": {
+      "already_configured": "此 TigerTag 账户已配置。",
+      "reauth_successful": "重新连接成功。",
+      "wrong_account": "这些登录信息属于另一个 TigerTag 账户。",
+      "unique_id_mismatch": "这些登录信息属于另一个 TigerTag 账户。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TigerTag 选项",
+        "description": "刷新和提醒设置。",
+        "data": {
+          "scan_interval": "刷新间隔",
+          "low_stock_threshold": "库存不足阈值",
+          "enable_social": "启用社交和游戏化功能"
+        },
+        "data_description": {
+          "scan_interval": "最少 5 分钟（TigerTag 建议，以限制 Firestore 负载）。",
+          "low_stock_threshold": "净重低于此值的料盘会被标记为库存不足。",
+          "enable_social": "启用任务、TigerSquad、XP、奖杯、好友、好友请求和通知传感器（含头像）。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_mode": {
+      "options": {
+        "password": "邮箱 / 密码",
+        "token": "令牌"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "更新料盘重量",
+      "description": "更新剩余重量。如果是 Twin Tag，两个芯片都会更新。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID",
+          "description": "唯一标识符（可在实体属性中查看）。"
+        },
+        "weight": {
+          "name": "净重（克）",
+          "description": "剩余耗材重量，不含皮重。"
+        },
+        "container_weight": {
+          "name": "空盘重量（克）",
+          "description": "从输入的重量（毛重）中扣除。如果重量已是净重，请设为 0。"
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "将料盘分配到 AMS 槽位",
+      "description": "将 TigerTag 信息发送到 Bambu Lab AMS 槽位。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID"
+        },
+        "tray_entity_id": {
+          "name": "AMS 槽位实体",
+          "description": "例如：sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Bambu 耗材配置（可选）",
+          "description": "例如：GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "设置料盘所在货架",
+      "description": "将料盘分配到 Firestore 中的存储货架，并指定层和位置。自动移出该位置上原有的料盘，如有孪生标签也会同步。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID"
+        },
+        "rack_id": {
+          "name": "货架 ID",
+          "description": "货架的 Firestore ID（留空则将料盘从货架上移除）。"
+        },
+        "level": {
+          "name": "层",
+          "description": "货架中的层（0 = 第一层）。提供 rack_id 时必填。"
+        },
+        "position": {
+          "name": "位置",
+          "description": "层内位置（0 = 第一个位置，显示为 1）。提供 rack_id 时必填。锁定的位置会被拒绝。"
+        },
+        "depth": {
+          "name": "深度",
+          "description": "深型货架中的排（0 = 最前排，默认）。"
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "更换料盘的空盘型号",
+      "description": "选择 Masterspool（或其他空盘）：皮重随之更新。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID"
+        },
+        "container_id": {
+          "name": "空盘 ID",
+          "description": "例如：bambu_grey（参见 sensor.tigertag_statistiques 的 containers 属性）"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "设置料盘皮重",
+      "description": "空料盘的重量（自定义 Masterspool）。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID"
+        },
+        "tare": {
+          "name": "皮重（克）"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "获取 Bambu 耗材配置",
+      "description": "为某个料盘获取打印机上可用的配置并评分。",
+      "fields": {
+        "device_id": {
+          "name": "Bambu Lab 设备 ID"
+        },
+        "uid": {
+          "name": "料盘 UID"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "锁定 / 解锁货架位置",
+      "description": "在 Firestore 中锁定或解锁一个存储位置（与 Tiger Studio 同步）。",
+      "fields": {
+        "rack_id": {
+          "name": "货架 ID"
+        },
+        "level": {
+          "name": "层（0 = A）"
+        },
+        "position": {
+          "name": "位置（0 = 1）"
+        },
+        "depth": {
+          "name": "深度（0 = 最前排）"
+        }
+      }
+    },
+    "refresh": {
+      "name": "刷新 TigerTag 库存",
+      "description": "强制立即从 Firebase 更新。"
+    },
+    "nfc_scan": {
+      "name": "上报 NFC 扫描",
+      "description": "在 TigerTag 卡片中打开料盘详情（事件 tigertag_nfc_scan）。可通过 HA Companion 应用从 NFC 标签触发。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "保存显示偏好",
+      "description": "将货架视图的位置、颜色、传感器和选项保存到 Home Assistant，以便在所有浏览器间共享。",
+      "fields": {
+        "rack_layout": {
+          "name": "货架布局和颜色"
+        },
+        "env_sensors": {
+          "name": "温度 / 湿度传感器配置"
+        },
+        "rack_prefs": {
+          "name": "货架视图选项（统计、未归位区域）"
+        },
+        "rack_style": {
+          "name": "显示样式（gauge 或 photo）"
+        }
+      }
+    }
+  }
+}

@@ -7,6 +7,19 @@
  *   type: custom:tigertag-nfc-card
  *   title: Scanner NFC        # optionnel
  */
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.0";
+import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.0";
+
+const tr = (hass, fr, vars) => ttTranslate(NFC_I18N, hass, fr, vars);
+const DEFAULT_TITLE = "Scanner NFC"; // valeur enregistrée dans les configs : traduite à l'affichage seulement
+// Contexte technique de _fail() → libellé affiché dans le toast
+const FAIL_LABELS = {
+  refresh: "Actualisation", saveWeight: "Enregistrement du poids", saveTare: "Enregistrement de la tare",
+  setContainer: "Changement de support", setRack: "Rangement dans le rack", setAms: "Assignation à l'AMS",
+  removeAms: "Retrait de l'AMS", pushToAms: "Envoi à l'AMS", assign: "Assignation",
+  entity_registry: "Registre des entités", fetchProfiles: "Chargement des profils",
+};
+
 const NFC_VERSION = "3.0.0";
 const NFC_EVENT   = "tigertag_nfc_scan";
 
@@ -428,7 +441,7 @@ class TigerTagNfcCard extends HTMLElement {
     const tabs = cfg.tabs || {};
     this._config = {
       ...cfg,
-      title:       cfg.title       || "Scanner NFC",
+      title:       cfg.title       || DEFAULT_TITLE,
       showInfo:    tabs.info       !== false,   // true par défaut
       showWeight:  tabs.weight     !== false,
       showLocation:tabs.location   !== false,
@@ -455,6 +468,8 @@ class TigerTagNfcCard extends HTMLElement {
       this._buildDOM();
       this._initialized = true;
       this._subscribeNfc();
+    } else if (this._lang !== ttLang(hass)) {
+      this._relabel();
     }
     // Mise à jour silencieuse de la bobine affichée
     if (this._scannedUid && this._spool) {
@@ -465,6 +480,20 @@ class TigerTagNfcCard extends HTMLElement {
         this._syncPanelWeight();
       }
     }
+  }
+
+  _t(fr, vars) { return tr(this._hass, fr, vars); }
+
+  _titleText() {
+    return this._config.title === DEFAULT_TITLE ? this._t(DEFAULT_TITLE) : this._config.title;
+  }
+
+  _relabel() {
+    this._lang = ttLang(this._hass);
+    this._headerEl.querySelector(".nfc-card-title").textContent = this._titleText();
+    if (this._spool) this._showSpool(this._spool);
+    else if (this._scannedUid) this._showUnknown(this._scannedUid);
+    else this._showEmpty();
   }
 
   // ── Cycle de vie ───────────────────────────────────────────────────────────
@@ -529,9 +558,10 @@ class TigerTagNfcCard extends HTMLElement {
     // Header fixe (titre + badge statut)
     this._headerEl = document.createElement("div");
     this._headerEl.className = "nfc-card-header";
+    this._lang = ttLang(this._hass);
     this._headerEl.innerHTML = `
-      <span class="nfc-card-title">${this._esc(this._config.title)}</span>
-      <span class="nfc-badge nfc-badge-wait" id="nfc-status">En attente</span>`;
+      <span class="nfc-card-title">${this._esc(this._titleText())}</span>
+      <span class="nfc-badge nfc-badge-wait" id="nfc-status">${this._esc(this._t("En attente"))}</span>`;
     this._root.appendChild(this._headerEl);
 
     // Zone contenu dynamique
@@ -554,7 +584,7 @@ class TigerTagNfcCard extends HTMLElement {
   }
 
   _showEmpty() {
-    this._setStatus("En attente", "wait");
+    this._setStatus(this._t("En attente"), "wait");
     this._spool = null; this._scannedUid = null; this._selected = null;
     this._contentEl.innerHTML = "";
     const empty = document.createElement("div");
@@ -568,25 +598,25 @@ class TigerTagNfcCard extends HTMLElement {
           <path d="M16 10a4 4 0 01-8 0"/>
         </svg>
       </div>
-      <div class="nfc-empty-title">Scanner une bobine</div>
-      <div class="nfc-empty-sub">Approchez le tag NFC<br>avec l'app TigerTag NFC</div>`;
+      <div class="nfc-empty-title">${this._esc(this._t("Scanner une bobine"))}</div>
+      <div class="nfc-empty-sub">${this._esc(this._t("Approchez le tag NFC"))}<br>${this._esc(this._t("avec l'app TigerHome NFC"))}</div>`;
     this._contentEl.appendChild(empty);
   }
 
   _showUnknown(uid) {
-    this._setStatus("Inconnu", "err");
+    this._setStatus(this._t("Inconnu"), "err");
     this._contentEl.innerHTML = "";
     const empty = document.createElement("div");
     empty.className = "nfc-empty";
     empty.innerHTML = `
-      <div class="nfc-empty-title">Tag non trouvé</div>
+      <div class="nfc-empty-title">${this._esc(this._t("Tag non trouvé"))}</div>
       <div class="nfc-empty-sub" style="font-family:monospace;font-size:11px">${this._esc(uid)}</div>
-      <div class="nfc-empty-sub">Ce tag n'est pas dans votre inventaire</div>`;
+      <div class="nfc-empty-sub">${this._esc(this._t("Ce tag n'est pas dans votre inventaire"))}</div>`;
     this._contentEl.appendChild(empty);
   }
 
   _showSpool(s) {
-    this._setStatus("✓ Trouvée", "ok");
+    this._setStatus(this._t("✓ Trouvée"), "ok");
     this._contentEl.innerHTML = "";
 
     // _buildPanel retourne un DocumentFragment avec le header, image, tags, tabs
@@ -603,7 +633,7 @@ class TigerTagNfcCard extends HTMLElement {
     footer.className = "nfc-footer";
     const btn = document.createElement("button");
     btn.className = "nfc-btn-reset";
-    btn.textContent = "↩ Nouveau scan";
+    btn.textContent = this._t("↩ Nouveau scan");
     btn.addEventListener("click", () => this._showEmpty());
     footer.appendChild(btn);
     this._contentEl.appendChild(footer);
@@ -661,7 +691,7 @@ class TigerTagNfcCard extends HTMLElement {
    */
   _getBambuTrayOptions() {
     const trays = this._getBambuTrayEntities();
-    const opts  = [{ value: "—", label: "Pas dans un AMS", group: null }];
+    const opts  = [{ value: "—", label: this._t("Pas dans un AMS"), group: null }];
 
     // Trier par entity_id pour un ordre stable
     trays.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
@@ -673,10 +703,10 @@ class TigerTagNfcCard extends HTMLElement {
       // "P2S AMS 1 Emplacement 1" → "AMS 1 — Emplacement 1"
       const short = fname
         .replace(new RegExp(`^${printer}\s*`, "i"), "")
-        .replace(/emplacement\s+(\d+)/i, "Empl. $1")
-        .replace(/slot\s+(\d+)/i,        "Slot $1")
-        .replace(/tray\s+(\d+)/i,        "Tray $1")
-        .replace(/external.*/i,          "Bobine externe")
+        .replace(/emplacement\s+(\d+)/i, (m, n) => this._t("Empl. {n}", { n }))
+        .replace(/slot\s+(\d+)/i,        (m, n) => this._t("Slot {n}", { n }))
+        .replace(/tray\s+(\d+)/i,        (m, n) => this._t("Tray {n}", { n }))
+        .replace(/external.*/i,          this._t("Bobine externe"))
         .replace(/\s+/g, " ").trim() || fname;
 
       // Indicateur visuel
@@ -744,7 +774,7 @@ class TigerTagNfcCard extends HTMLElement {
 
   _containerOptions(s) {
     const known = this._getContainers().some(c => c.id === s.container_id);
-    return (known ? "" : `<option value="" selected>— Choisir —</option>`) +
+    return (known ? "" : `<option value="" selected>${this._esc(this._t("— Choisir —"))}</option>`) +
       this._getContainers().map(c =>
         `<option value="${this._esc(c.id)}"${c.id === s.container_id ? " selected" : ""}>${c.favorite ? "★ " : ""}${this._esc(c.name)} (${c.weight} g)</option>`
       ).join("");
@@ -772,14 +802,14 @@ class TigerTagNfcCard extends HTMLElement {
     }
     const inp = document.createElement("input");
     inp.className = "tt-search"; inp.type = "text";
-    inp.placeholder = "Rechercher marque, matériau, couleur, UID…";
+    inp.placeholder = this._t("Rechercher marque, matériau, couleur, UID…");
     inp.addEventListener("input", e => { this._search = e.target.value; this._renderGrid(); });
     tb.appendChild(inp);
 
     // Bouton refresh
     const refreshBtn = document.createElement("button");
     refreshBtn.className = "tt-btn-refresh";
-    refreshBtn.title = "Rafraîchir l'inventaire";
+    refreshBtn.title = this._t("Rafraîchir l'inventaire");
     refreshBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`;
     refreshBtn.addEventListener("click", () => this._doRefresh(refreshBtn));
     tb.appendChild(refreshBtn);
@@ -790,14 +820,14 @@ class TigerTagNfcCard extends HTMLElement {
 
     const btnGrid = document.createElement("button");
     btnGrid.className = "tt-view-btn" + (this._viewMode==='grid'?" active":"");
-    btnGrid.title = "Vue grille";
-    btnGrid.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg><span>Grille</span>`;
+    btnGrid.title = this._t("Vue grille");
+    btnGrid.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg><span>${this._esc(this._t("Grille"))}</span>`;
     btnGrid.addEventListener("click", () => { this._viewMode="grid"; btnGrid.classList.add("active"); btnTable.classList.remove("active"); this._renderGrid(); });
 
     const btnTable = document.createElement("button");
     btnTable.className = "tt-view-btn" + (this._viewMode==='table'?" active":"");
-    btnTable.title = "Vue tableau";
-    btnTable.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="12" height="3" rx="1"/><rect x="1" y="6" width="12" height="3" rx="1"/><rect x="1" y="11" width="12" height="3" rx="1"/></svg><span>Tableau</span>`;
+    btnTable.title = this._t("Vue tableau");
+    btnTable.innerHTML = `<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="12" height="3" rx="1"/><rect x="1" y="6" width="12" height="3" rx="1"/><rect x="1" y="11" width="12" height="3" rx="1"/></svg><span>${this._esc(this._t("Tableau"))}</span>`;
     btnTable.addEventListener("click", () => { this._viewMode="table"; btnTable.classList.add("active"); btnGrid.classList.remove("active"); this._renderGrid(); });
 
     this._btnGrid  = btnGrid;
@@ -850,11 +880,12 @@ class TigerTagNfcCard extends HTMLElement {
     filters.forEach(f => {
       const b = document.createElement("button");
       b.className = "tt-filter" + (f === this._filter ? " active" : "");
-      b.textContent = f;
+      b.dataset.filter = f;
+      b.textContent = rackNames.includes(f) ? f : this._t(f);
       b.addEventListener("click", () => {
         this._filter = f;
         this._domFilters.querySelectorAll(".tt-filter").forEach(el =>
-          el.classList.toggle("active", el.textContent === f));
+          el.classList.toggle("active", el.dataset.filter === f));
         this._renderGrid();
       });
       this._domFilters.appendChild(b);
@@ -1021,7 +1052,7 @@ class TigerTagNfcCard extends HTMLElement {
     this._domTable.style.display = "none";
 
     if (!spools.length) {
-      this._domGrid.innerHTML = `<div class="tt-empty">Aucune bobine trouvée</div>`;
+      this._domGrid.innerHTML = `<div class="tt-empty">${this._esc(this._t("Aucune bobine trouvée"))}</div>`;
       return;
     }
 
@@ -1071,15 +1102,15 @@ class TigerTagNfcCard extends HTMLElement {
   _renderTable(spools, thr) {
     const cols = [
       { key:"img",      label:"",           sortable:false },
-      { key:"type",     label:"Type",       sortable:true  },
-      { key:"material", label:"Matériau",   sortable:true  },
-      { key:"brand",    label:"Marque",     sortable:true  },
-      { key:"color",    label:"Couleur",    sortable:false },
-      { key:"name",     label:"Nom",        sortable:true  },
-      { key:"weight",   label:"Poids dispo.",sortable:true  },
-      { key:"capacity", label:"Capacité",   sortable:true  },
-      { key:"room",     label:"Lieu",       sortable:true  },
-      { key:"updated",  label:"Màj",        sortable:true  },
+      { key:"type",     label:this._t("Type"),       sortable:true  },
+      { key:"material", label:this._t("Matériau"),   sortable:true  },
+      { key:"brand",    label:this._t("Marque"),     sortable:true  },
+      { key:"color",    label:this._t("Couleur"),    sortable:false },
+      { key:"name",     label:this._t("Nom"),        sortable:true  },
+      { key:"weight",   label:this._t("Poids dispo."),sortable:true  },
+      { key:"capacity", label:this._t("Capacité"),   sortable:true  },
+      { key:"room",     label:this._t("Lieu"),       sortable:true  },
+      { key:"updated",  label:this._t("Màj"),        sortable:true  },
     ];
 
     // Tri
@@ -1093,7 +1124,7 @@ class TigerTagNfcCard extends HTMLElement {
 
     this._domTable.innerHTML = "";
     if (!sorted.length) {
-      this._domTable.innerHTML = `<div class="tt-empty">Aucune bobine trouvée</div>`;
+      this._domTable.innerHTML = `<div class="tt-empty">${this._esc(this._t("Aucune bobine trouvée"))}</div>`;
       return;
     }
 
@@ -1227,10 +1258,11 @@ class TigerTagNfcCard extends HTMLElement {
 
   _relTime(ts) {
     const diff = Math.round((Date.now()/1000) - ts);
-    if (diff < 60)   return diff + "s";
-    if (diff < 3600) return Math.round(diff/60) + "m";
-    if (diff < 86400)return Math.round(diff/3600) + "h";
-    return Math.round(diff/86400) + "j";
+    const [value, unit] = diff < 60 ? [diff, "second"]
+      : diff < 3600  ? [Math.round(diff/60), "minute"]
+      : diff < 86400 ? [Math.round(diff/3600), "hour"]
+      : [Math.round(diff/86400), "day"];
+    return new Intl.NumberFormat(ttLang(this._hass), { style: "unit", unit, unitDisplay: "narrow" }).format(value);
   }
 
   _tableColorDiv(s) {
@@ -1352,7 +1384,7 @@ class TigerTagNfcCard extends HTMLElement {
     // Badge twin avec logo chaîne
     if (s.has_twin) {
       const dot = document.createElement("div");
-      dot.className = "tt-twin-dot"; dot.title = "Twin Tag — 2 puces RFID";
+      dot.className = "tt-twin-dot"; dot.title = this._t("Twin Tag — 2 puces RFID");
       dot.innerHTML = LINK_SVG;
       imgWrap.appendChild(dot);
     }
@@ -1429,7 +1461,7 @@ class TigerTagNfcCard extends HTMLElement {
     titleWrap.style.flex = "1";
     const titleEl = document.createElement("div");
     titleEl.className = "tt-panel-title";
-    titleEl.textContent = s.name || "Bobine";
+    titleEl.textContent = s.name || this._t("Bobine");
     const metaEl = document.createElement("div");
     metaEl.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-top:1px";
     const nameParts = [s.material, s.series, s.brand, s.diameter ? s.diameter+" mm" : null].filter(Boolean).join(" · ");
@@ -1477,9 +1509,9 @@ class TigerTagNfcCard extends HTMLElement {
     }
     // Badges propriétés
     const badgeDefs = [
-      [s.is_refill,   "Recharge",   "tt-tag-refill"],
-      [s.is_recycled, "Recyclé",    "tt-tag-recycled"],
-      [s.is_filled,   "Pré-chargé", "tt-tag-filled"],
+      [s.is_refill,   this._esc(this._t("Recharge")),   "tt-tag-refill"],
+      [s.is_recycled, this._esc(this._t("Recyclé")),    "tt-tag-recycled"],
+      [s.is_filled,   this._esc(this._t("Pré-chargé")), "tt-tag-filled"],
       [s.is_plus,     this._esc(s.tag_type||"TigerTag+"), "tt-tag-plus"],
       [!s.is_plus,    this._esc(s.tag_type||"TigerTag"),  "tt-tag-base"],
     ];
@@ -1511,9 +1543,9 @@ class TigerTagNfcCard extends HTMLElement {
 
     // ── Construction dynamique des tabs selon config ─────────────────────────
     const ALL_TABS = [
-      { key: "info",     label: "ℹ Infos",   show: this._config.showInfo    !== false },
-      { key: "weight",   label: "⚖ Poids",   show: this._config.showWeight  !== false },
-      { key: "location", label: "📍 Empl.",   show: this._config.showLocation !== false },
+      { key: "info",     label: this._t("ℹ Infos"),   show: this._config.showInfo    !== false },
+      { key: "weight",   label: this._t("⚖ Poids"),   show: this._config.showWeight  !== false },
+      { key: "location", label: this._t("📍 Empl."),   show: this._config.showLocation !== false },
     ];
     const activeTabs = ALL_TABS.filter(t => t.show);
     // Si aucun onglet activé, on les affiche tous par défaut
@@ -1585,28 +1617,32 @@ class TigerTagNfcCard extends HTMLElement {
       <div class="tt-w-bar"><div class="tt-w-bar-fill" id="tt-wbar" style="width:${pct}%;background:${bc}"></div></div>
       <input type="range" class="tt-range" id="tt-range" min="${s.tare}" max="${maxBrut}" step="1" value="${wBrut}" />
       <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--secondary-text-color);margin-bottom:8px">
-        <span id="tt-lbl-min">${s.tare} g (tare)</span><span id="tt-lbl-max">${maxBrut} g (max balance)</span>
+        <span id="tt-lbl-min">${this._esc(this._t("{n} g (tare)", { n: s.tare }))}</span><span id="tt-lbl-max">${this._esc(this._t("{n} g (max balance)", { n: maxBrut }))}</span>
       </div>
       <div class="tt-weight-row2">
         <input type="number" class="tt-w-input" id="tt-winput" min="${s.tare}" max="${maxBrut}" step="1" value="${wBrut}" />
-        <button class="tt-btn-save" id="tt-save">Enregistrer</button>
+        <button class="tt-btn-save" id="tt-save">${this._esc(this._t("Enregistrer"))}</button>
       </div>
       <div class="tt-w-note" style="color:var(--tt-green);background:color-mix(in srgb,var(--tt-green) 8%,transparent);padding:5px 8px;border-radius:5px">
-        <span id="tt-w-brut-val">${wBrut}</span> g − tare <span id="tt-w-tare-val">${s.tare}</span> g = <strong id="tt-w-net-val">${Math.round(w)}</strong> g net
+        ${this._t("{gross} g − tare {tare} g = {net} g net", {
+          gross: `<span id="tt-w-brut-val">${wBrut}</span>`,
+          tare:  `<span id="tt-w-tare-val">${s.tare}</span>`,
+          net:   `<strong id="tt-w-net-val">${Math.round(w)}</strong>`,
+        })}
       </div>
-      ${s.has_twin?`<div class="tt-w-note" style="color:var(--tt-blue);display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;display:inline-flex">${LINK_SVG}</span>Twin Tag — les deux puces seront mises à jour</div>`:""}
+      ${s.has_twin?`<div class="tt-w-note" style="color:var(--tt-blue);display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;display:inline-flex">${LINK_SVG}</span>${this._esc(this._t("Twin Tag — les deux puces seront mises à jour"))}</div>`:""}
       <div class="tt-tare-row">
-        <span class="tt-tare-label">Support :</span>
+        <span class="tt-tare-label">${this._esc(this._t("Support :"))}</span>
         <select class="tt-loc-sel" id="tt-container" style="flex:1;min-width:0">${this._containerOptions(s)}</select>
       </div>
       <div class="tt-tare-row">
-        <span class="tt-tare-label">Tare (g) :</span>
+        <span class="tt-tare-label">${this._esc(this._t("Tare (g) :"))}</span>
         <input type="number" class="tt-tare-input" id="tt-tare" min="0" max="2000" step="1"
           value="${s.tare_custom !== null ? s.tare_custom : s.tare_official}"
           placeholder="${s.tare_official || 0}" />
-        <button class="tt-btn-tare" id="tt-tare-save">Appliquer</button>
+        <button class="tt-btn-tare" id="tt-tare-save">${this._esc(this._t("Appliquer"))}</button>
       </div>
-      <div class="tt-w-note">Tare officielle TigerTag : ${s.tare_official || 0} g — tu peux l'ajuster (masterspool différent)</div>`;
+      <div class="tt-w-note">${this._esc(this._t("Tare officielle TigerTag : {n} g — tu peux l'ajuster (masterspool différent)", { n: s.tare_official || 0 }))}</div>`;
 
     bodyPoids.appendChild(wBox);
 
@@ -1635,8 +1671,8 @@ class TigerTagNfcCard extends HTMLElement {
       }
       const labMin = wBox.querySelector("#tt-lbl-min");
       const labMax = wBox.querySelector("#tt-lbl-max");
-      if (labMin) labMin.textContent = currentTare + " g (tare)";
-      if (labMax) labMax.textContent = currentMax + " g (max balance)";
+      if (labMin) labMin.textContent = this._t("{n} g (tare)", { n: currentTare });
+      if (labMax) labMax.textContent = this._t("{n} g (max balance)", { n: currentMax });
       const brutVal = wBox.querySelector("#tt-w-brut-val");
       const netVal  = wBox.querySelector("#tt-w-net-val");
       const tareVal = wBox.querySelector("#tt-w-tare-val");
@@ -1684,14 +1720,14 @@ class TigerTagNfcCard extends HTMLElement {
       const net = Math.max(0, brutSafe - currentTare);
       updateDisplay(brutSafe, false);
       if (!this._hass) return;
-      saveB_.disabled = true; saveB_.textContent = "Sauvegarde…";
+      saveB_.disabled = true; saveB_.textContent = this._t("Sauvegarde…");
       try {
         await this._hass.callService("tigertag", "update_spool_weight", {
           uid: s.uid, weight: net, container_weight: 0,
         });
         s.weight = net;
       } catch(e) { this._fail("saveWeight", e); }
-      finally { saveB_.disabled = false; saveB_.textContent = "Enregistrer"; }
+      finally { saveB_.disabled = false; saveB_.textContent = this._t("Enregistrer"); }
     });
 
     const saveTareAndResync = async () => {
@@ -1704,9 +1740,9 @@ class TigerTagNfcCard extends HTMLElement {
         const brutCurrent = winp_ ? Number(winp_.value) : (this._editWeight + v);
         updateDisplay(brutCurrent, true);
         if (rng_) { rng_.min = v; rng_.max = s.capacity + v; rng_.value = brutCurrent; }
-        tSave_.textContent = "Appliquer ✓";
-        setTimeout(() => { tSave_.textContent = "Appliquer"; }, 1500);
-      } catch(e) { this._fail("saveTare", e); tSave_.textContent = "Appliquer"; }
+        tSave_.textContent = this._t("Appliquer") + " ✓";
+        setTimeout(() => { tSave_.textContent = this._t("Appliquer"); }, 1500);
+      } catch(e) { this._fail("saveTare", e); tSave_.textContent = this._t("Appliquer"); }
     };
     if (tSave_) tSave_.addEventListener("click", saveTareAndResync);
 
@@ -1730,12 +1766,12 @@ class TigerTagNfcCard extends HTMLElement {
     // Paramètres d'impression
     if (s.nozzle_min || s.nozzle_max || s.bed_min || s.bed_max || s.dry_temp) {
       const tSec = document.createElement("div");
-      tSec.innerHTML = `<div class="tt-section-label">Paramètres d'impression</div>
+      tSec.innerHTML = `<div class="tt-section-label">${this._esc(this._t("Paramètres d'impression"))}</div>
         <div class="tt-temp-grid">
-          ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${this._esc(s.nozzle_min||"?")}–${this._esc(s.nozzle_max||"?")} °C</div></div>`:""}
-          ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${this._esc(s.bed_min||"?")}–${this._esc(s.bed_max||"?")} °C</div></div>`:""}
-          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${this._esc(s.dry_temp)} °C</div></div>`:""}
-          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${this._esc(s.dry_time)} h</div></div>`:""}
+          ${(s.nozzle_min||s.nozzle_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Buse"))}</div><div class="tt-temp-val">${this._esc(s.nozzle_min||"?")}–${this._esc(s.nozzle_max||"?")} °C</div></div>`:""}
+          ${(s.bed_min||s.bed_max)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Plateau"))}</div><div class="tt-temp-val">${this._esc(s.bed_min||"?")}–${this._esc(s.bed_max||"?")} °C</div></div>`:""}
+          ${s.dry_temp?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Séchage"))}</div><div class="tt-temp-val">${this._esc(s.dry_temp)} °C</div></div>`:""}
+          ${s.dry_time?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Durée séchage"))}</div><div class="tt-temp-val">${this._esc(s.dry_time)} h</div></div>`:""}
         </div>`;
       bodyInfo.appendChild(tSec);
     }
@@ -1744,14 +1780,14 @@ class TigerTagNfcCard extends HTMLElement {
     const detItems = [
       ["UID",      s.uid],
       ["SKU",      s.sku],
-      ["Barcode",  s.barcode],
-      ["Diamètre", s.diameter ? s.diameter+" mm" : null],
-      ["Série",    s.series],
+      [this._t("Barcode"),  s.barcode],
+      [this._t("Diamètre"), s.diameter ? s.diameter+" mm" : null],
+      [this._t("Série"),    s.series],
     ].filter(([,v]) => v);
 
     if (detItems.length) {
       const detSec = document.createElement("div");
-      detSec.innerHTML = `<div class="tt-section-label">Détails</div>`;
+      detSec.innerHTML = `<div class="tt-section-label">${this._esc(this._t("Détails"))}</div>`;
       const dl = document.createElement("dl");
       dl.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:11px;margin:0";
       detItems.forEach(([label, val]) => {
@@ -1774,12 +1810,12 @@ class TigerTagNfcCard extends HTMLElement {
       ["TDS",     s.link_tds],
       ["RoHS",    s.link_rohs],
       ["REACH",   s.link_reach],
-      ["Food",    s.link_food],
+      [this._t("Food"),    s.link_food],
     ].filter(([,v]) => v && v !== "--");
 
     if (links.length) {
       const linkSec = document.createElement("div");
-      linkSec.innerHTML = `<div class="tt-section-label">Liens</div>`;
+      linkSec.innerHTML = `<div class="tt-section-label">${this._esc(this._t("Liens"))}</div>`;
       const linkRow = document.createElement("div");
       linkRow.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;margin-top:4px";
       links.forEach(([label, url]) => {
@@ -1796,7 +1832,7 @@ class TigerTagNfcCard extends HTMLElement {
     if (!s.nozzle_min && !s.nozzle_max && !s.bed_min && !s.bed_max && !s.dry_temp && !detItems.length && !links.length) {
       const empty = document.createElement("div");
       empty.style.cssText = "font-size:12px;color:var(--secondary-text-color);padding:8px 0";
-      empty.textContent = "Aucune information disponible pour cette bobine.";
+      empty.textContent = this._t("Aucune information disponible pour cette bobine.");
       bodyInfo.appendChild(empty);
     }
 
@@ -1816,14 +1852,14 @@ class TigerTagNfcCard extends HTMLElement {
   async _saveWeight(s, btn) {
     const w = this._editWeight;
     if (w === null || !this._hass) return;
-    if (btn) { btn.disabled = true; btn.textContent = "Sauvegarde…"; }
+    if (btn) { btn.disabled = true; btn.textContent = this._t("Sauvegarde…"); }
     try {
       await this._hass.callService("tigertag", "update_spool_weight", {
         uid: s.uid, weight: w, container_weight: s.tare || 0,
       });
       this._editWeight = null;
     } catch(e) { this._fail("saveWeight", e); }
-    finally { if (btn) { btn.disabled = false; btn.textContent = "Enregistrer"; } }
+    finally { if (btn) { btn.disabled = false; btn.textContent = this._t("Enregistrer"); } }
   }
 
   async _saveTare(s, input, btn) {
@@ -1840,7 +1876,7 @@ class TigerTagNfcCard extends HTMLElement {
       s.tare         = v;
       s.tare_custom  = v;
     } catch(e) { this._fail("saveTare", e); }
-    finally { btn.textContent = "Appliquer ✓"; setTimeout(() => { btn.textContent = "Appliquer"; }, 1500); }
+    finally { btn.textContent = this._t("Appliquer") + " ✓"; setTimeout(() => { btn.textContent = this._t("Appliquer"); }, 1500); }
   }
 
   async _setRack(s, rackId, level, position) {
@@ -2112,14 +2148,14 @@ class TigerTagNfcCard extends HTMLElement {
 
     const rackLabel = document.createElement("div");
     rackLabel.className = "tt-section-label";
-    rackLabel.textContent = "Rack de stockage";
+    rackLabel.textContent = this._t("Rack de stockage");
     rackSec.appendChild(rackLabel);
 
     // Sélecteur du rack
     const rackSel = document.createElement("select");
     rackSel.className = "tt-loc-sel";
     rackSel.style.width = "100%";
-    rackSel.innerHTML = `<option value="">— Non placée —</option>` +
+    rackSel.innerHTML = `<option value="">${this._esc(this._t("— Non placée —"))}</option>` +
       racksSorted.map(r =>
         `<option value="${r.id}"${s.rack_id === r.id ? " selected" : ""}>${this._esc(r.name)}</option>`
       ).join("");
@@ -2135,7 +2171,7 @@ class TigerTagNfcCard extends HTMLElement {
     levelWrap.style.flex = "1";
     const levelLabel = document.createElement("div");
     levelLabel.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-bottom:3px";
-    levelLabel.textContent = "Niveau";
+    levelLabel.textContent = this._t("Niveau");
     const levelSel = document.createElement("select");
     levelSel.className = "tt-loc-sel";
     levelSel.style.width = "100%";
@@ -2148,7 +2184,7 @@ class TigerTagNfcCard extends HTMLElement {
     posWrap.style.flex = "1";
     const posLabel = document.createElement("div");
     posLabel.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-bottom:3px";
-    posLabel.textContent = "Position";
+    posLabel.textContent = this._t("Position");
     const posSel = document.createElement("select");
     posSel.className = "tt-loc-sel";
     posSel.style.width = "100%";
@@ -2164,7 +2200,7 @@ class TigerTagNfcCard extends HTMLElement {
     depthWrap.style.flex = "1";
     const depthLabel = document.createElement("div");
     depthLabel.style.cssText = posLabel.style.cssText;
-    depthLabel.textContent = "Rang";
+    depthLabel.textContent = this._t("Rang");
     const depthSel = document.createElement("select");
     depthSel.className = "tt-loc-sel";
     depthSel.style.width = "100%";
@@ -2196,7 +2232,7 @@ class TigerTagNfcCard extends HTMLElement {
       this._rackState.depth = curDepth;
       depthWrap.style.display = nbDepth > 1 ? "" : "none";
       depthSel.innerHTML = Array.from({ length: nbDepth }, (_, i) =>
-        `<option value="${i}"${i === curDepth ? " selected" : ""}>${i ? i + 1 : "Devant"}</option>`).join("");
+        `<option value="${i}"${i === curDepth ? " selected" : ""}>${i ? i + 1 : this._esc(this._t("Devant"))}</option>`).join("");
 
       // Construire un index d'occupation : {level: {position: uid}}
       const occupied = {};
@@ -2315,12 +2351,12 @@ class TigerTagNfcCard extends HTMLElement {
     if (!trays.length) {
       const noAms = document.createElement("div");
       noAms.style.cssText = "font-size:12px;color:var(--secondary-text-color)";
-      noAms.textContent = "Aucune imprimante Bambu détectée";
+      noAms.textContent = this._t("Aucune imprimante Bambu détectée");
       amsSec.appendChild(noAms);
     } else {
       const amsLabel = document.createElement("div");
       amsLabel.className = "tt-section-label";
-      amsLabel.textContent = "Emplacement AMS / Imprimante";
+      amsLabel.textContent = this._t("Emplacement AMS / Imprimante");
       amsSec.appendChild(amsLabel);
 
       // ── Étape 1 : sélecteur imprimante ──
@@ -2364,7 +2400,7 @@ class TigerTagNfcCard extends HTMLElement {
         const groups = getAmsGroups(printer);
         Object.keys(groups).forEach(g => {
           const o = document.createElement("option");
-          o.value = g; o.textContent = g;
+          o.value = g; o.textContent = g === "Externe" ? this._t("Externe") : g;
           amsSel.appendChild(o);
         });
         if (s.ams_entity) {
@@ -2423,7 +2459,7 @@ class TigerTagNfcCard extends HTMLElement {
           const lbl = document.createElement("div");
           const m2 = e.entity_id.match(/(\d+)$/);
           lbl.style.cssText = "font-size:10px;font-weight:500;color:var(--secondary-text-color)";
-          lbl.textContent = isExt ? "Ext." : (m2 ? `T${m2[1]}` : "?");
+          lbl.textContent = isExt ? this._t("Ext.") : (m2 ? `T${m2[1]}` : "?");
 
           const slot = document.createElement("div");
           slot.dataset.slotEid = e.entity_id;
@@ -2444,7 +2480,7 @@ class TigerTagNfcCard extends HTMLElement {
           } else if (!hasRfid && !hasTiger) {
             const emptyLbl = document.createElement("div");
             emptyLbl.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--secondary-text-color)";
-            emptyLbl.textContent = "Vide";
+            emptyLbl.textContent = this._t("Vide");
             slot.appendChild(emptyLbl);
           }
 
@@ -2538,7 +2574,7 @@ class TigerTagNfcCard extends HTMLElement {
         const removeBtn = document.createElement("button");
         removeBtn.className = "tt-btn-tare";
         removeBtn.style.cssText = "color:var(--tt-red);border-color:var(--tt-red);width:100%;margin-top:6px";
-        removeBtn.textContent = "Retirer de l'AMS";
+        removeBtn.textContent = this._t("Retirer de l'AMS");
         removeBtn.addEventListener("click", async () => {
           await this._setAms(s, "—");
           s.ams_entity = null;
@@ -2554,9 +2590,9 @@ class TigerTagNfcCard extends HTMLElement {
     // ══════════════════════════════════════════════════════
     const profileSec = document.createElement("div");
     profileSec.id = "tt-profile-sec";
-    profileSec.innerHTML = `<div class="tt-section-label">Profil filament Bambu</div>
+    profileSec.innerHTML = `<div class="tt-section-label">${this._esc(this._t("Profil filament Bambu"))}</div>
       <div id="tt-profile-list" style="font-size:11px;color:var(--secondary-text-color)">
-        Sélectionne un emplacement pour charger les profils
+        ${this._esc(this._t("Sélectionne un emplacement pour charger les profils"))}
       </div>`;
     container.appendChild(profileSec);
 
@@ -2581,7 +2617,7 @@ class TigerTagNfcCard extends HTMLElement {
     validateBtn.className = "tt-btn-save";
     validateBtn.style.cssText = "width:100%;margin-top:10px";
     validateBtn.id = "tt-validate-btn";
-    validateBtn.textContent = "Assigner";
+    validateBtn.textContent = this._t("Assigner");
 
     const isRackReady = () => rackSel.value && this._rackState.level !== null && this._rackState.position !== null;
     const isAmsReady  = () => !!this._amsState.tray;
@@ -2606,12 +2642,12 @@ class TigerTagNfcCard extends HTMLElement {
       validateBtn.style.cursor  = ok ? "pointer" : "default";
       if (occupied) {
         // Slot pris : bouton orange avec avertissement
-        validateBtn.textContent       = "⚠️ Assigner (remplacer)";
+        validateBtn.textContent       = this._t("⚠️ Assigner (remplacer)");
         validateBtn.style.background  = "var(--warning-color, #f4a100)";
         validateBtn.style.color       = "#fff";
         validateBtn.style.borderColor = "var(--warning-color, #f4a100)";
       } else {
-        validateBtn.textContent       = "Assigner";
+        validateBtn.textContent       = this._t("Assigner");
         validateBtn.style.background  = "";
         validateBtn.style.color       = "";
         validateBtn.style.borderColor = "";
@@ -2627,7 +2663,7 @@ class TigerTagNfcCard extends HTMLElement {
 
     validateBtn.addEventListener("click", async () => {
       validateBtn.disabled = true;
-      validateBtn.textContent = "Envoi…";
+      validateBtn.textContent = this._t("Envoi…");
       try {
         if (isRackReady()) {
           // Rack prioritaire — efface AMS si nécessaire puis assigne au rack
@@ -2641,17 +2677,16 @@ class TigerTagNfcCard extends HTMLElement {
           // Assigner à l'AMS seulement si aucun rack sélectionné
           await this._setAms(s, this._amsState.tray);
         }
-        validateBtn.textContent = "Assigné ✓";
+        validateBtn.textContent = this._t("Assigné ✓");
         // Mettre à jour les selects : ancien slot → vert, nouveau → rouge
         fillRackPos(this._rackState.rack_id || "");
-        setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
+        setTimeout(() => { validateBtn.textContent = this._t("Assigner"); }, 1800);
       } catch(e) {
         this._fail("assign", e);
-        validateBtn.textContent = "Erreur";
-        setTimeout(() => { validateBtn.textContent = "Assigner"; }, 1800);
+        validateBtn.textContent = this._t("Erreur");
+        setTimeout(() => { validateBtn.textContent = this._t("Assigner"); }, 1800);
       } finally {
         validateBtn.disabled = false;
-        refreshBtn();
       }
     });
     container.appendChild(validateBtn);
@@ -2678,12 +2713,12 @@ class TigerTagNfcCard extends HTMLElement {
 
     if (!nm && !nM && !bm && !bM && !dt) { container.innerHTML = ""; return; }
 
-    container.innerHTML = `<div class="tt-section-label" style="margin-top:8px">Paramètres d'impression</div>
+    container.innerHTML = `<div class="tt-section-label" style="margin-top:8px">${this._esc(this._t("Paramètres d'impression"))}</div>
       <div class="tt-temp-grid">
-        ${(nm||nM)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Buse</div><div class="tt-temp-val">${nm||"?"}–${nM||"?"} °C</div></div>`:""}
-        ${(bm||bM)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Plateau</div><div class="tt-temp-val">${bm||"?"}–${bM||"?"} °C</div></div>`:""}
-        ${dt?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Séchage</div><div class="tt-temp-val">${dt} °C</div></div>`:""}
-        ${dth?`<div class="tt-temp-chip"><div class="tt-temp-lbl">Durée séchage</div><div class="tt-temp-val">${dth} h</div></div>`:""}
+        ${(nm||nM)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Buse"))}</div><div class="tt-temp-val">${nm||"?"}–${nM||"?"} °C</div></div>`:""}
+        ${(bm||bM)?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Plateau"))}</div><div class="tt-temp-val">${bm||"?"}–${bM||"?"} °C</div></div>`:""}
+        ${dt?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Séchage"))}</div><div class="tt-temp-val">${dt} °C</div></div>`:""}
+        ${dth?`<div class="tt-temp-chip"><div class="tt-temp-lbl">${this._esc(this._t("Durée séchage"))}</div><div class="tt-temp-val">${dth} h</div></div>`:""}
       </div>`;
   }
 
@@ -2691,12 +2726,12 @@ class TigerTagNfcCard extends HTMLElement {
 
   async _loadProfilesForPrinter(printerName, s, container) {
     const profileList = container.querySelector ? container.querySelector("#tt-profile-list") : null;
-    if (profileList) profileList.innerHTML = `<span style="color:var(--secondary-text-color)">Chargement des profils…</span>`;
+    if (profileList) profileList.innerHTML = `<span style="color:var(--secondary-text-color)">${this._esc(this._t("Chargement des profils…"))}</span>`;
 
     const trays = this._getBambuTrayEntities()
       .filter(e => this._printerName(e.entity_id) === printerName);
     if (!trays.length || !this._hass) {
-      if (profileList) profileList.textContent = "Aucun tray trouvé pour " + printerName;
+      if (profileList) profileList.textContent = this._t("Aucun tray trouvé pour {printer}", { printer: printerName });
       return;
     }
 
@@ -2715,7 +2750,7 @@ class TigerTagNfcCard extends HTMLElement {
 
     if (!deviceId) {
       // Fallback : utiliser la table interne directement
-      if (profileList) profileList.innerHTML = `<span style="color:var(--secondary-text-color)">Profils génériques (device_id introuvable)</span>`;
+      if (profileList) profileList.innerHTML = `<span style="color:var(--secondary-text-color)">${this._esc(this._t("Profils génériques (device_id introuvable)"))}</span>`;
       await this._hass.callService("tigertag", "fetch_bambu_profiles", {
         device_id: "fallback_" + printerName.toLowerCase(),
         uid: s.uid,
@@ -2727,7 +2762,7 @@ class TigerTagNfcCard extends HTMLElement {
       const allBp = updated?.attributes?.bambu_profiles || {};
       const anyProfiles = Object.values(allBp)[0]?.profiles;
       if (anyProfiles) { this._renderProfileList(profileList, anyProfiles, s, container); return; }
-      if (profileList) profileList.textContent = "Impossible de charger les profils";
+      if (profileList) profileList.textContent = this._t("Impossible de charger les profils");
       return;
     }
 
@@ -2754,17 +2789,17 @@ class TigerTagNfcCard extends HTMLElement {
         const p = updated?.attributes?.bambu_profiles?.[deviceId];
         if (p) { this._renderProfileList(profileList, p.profiles || [], s, container); return; }
       }
-      if (profileList) profileList.textContent = "Aucun profil reçu — vérifier ha-bambulab";
+      if (profileList) profileList.textContent = this._t("Aucun profil reçu — vérifier ha-bambulab");
     } catch(e) {
       this._fail("fetchProfiles", e);
-      if (profileList) profileList.textContent = "Erreur lors du chargement";
+      if (profileList) profileList.textContent = this._t("Erreur lors du chargement");
     }
   }
 
   _renderProfileList(container, profiles, s, tabContainer) {
     if (!container) return;
     if (!profiles.length) {
-      container.textContent = "Aucun profil disponible";
+      container.textContent = this._t("Aucun profil disponible");
       return;
     }
     container.innerHTML = "";
@@ -2792,7 +2827,7 @@ class TigerTagNfcCard extends HTMLElement {
       opt.value = i;
       const isSaved = savedIdx && p.tray_info_idx === savedIdx;
       const isTop   = i === 0 && !isSaved;
-      const label   = p.name || p.tray_info_idx || "Inconnu";
+      const label   = p.name || p.tray_info_idx || this._t("Inconnu");
       const idx     = p.tray_info_idx || "";
       const suffix  = isSaved ? " 💾" : (isTop ? " ★" : "");
       opt.textContent = `${label} (${idx})${suffix}`;
@@ -2803,9 +2838,10 @@ class TigerTagNfcCard extends HTMLElement {
     // Note explicative
     const note = document.createElement("div");
     note.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-top:3px";
+    const material = `${s.material||""} ${s.series||""}`;
     const noteText = savedIdx
-      ? `💾 = dernier profil utilisé · ★ = recommandé pour ${s.material||""} ${s.series||""}`
-      : `★ = recommandé pour ${s.material||""} ${s.series||""}`;
+      ? this._t("💾 = dernier profil utilisé · ★ = recommandé pour {material}", { material })
+      : this._t("★ = recommandé pour {material}", { material });
     note.textContent = noteText;
     container.appendChild(note);
 
@@ -2871,7 +2907,10 @@ class TigerTagNfcCard extends HTMLElement {
 
   _fail(context, err) {
     console.error(`[TigerTag NFC] ${context}:`, err);
-    this._toast(`${context} : ${err?.message || err || "erreur inconnue"}`, "err");
+    this._toast(this._t("{context} : {error}", {
+      context: FAIL_LABELS[context] ? this._t(FAIL_LABELS[context]) : context,
+      error: err?.message || err || this._t("erreur inconnue"),
+    }), "err");
   }
 
   _lowThreshold() {
@@ -2951,7 +2990,7 @@ class TigerTagNfcCardEditor extends HTMLElement {
     const tabs = cfg.tabs || {};
     this._config = {
       ...cfg,
-      title:        cfg.title        || "Scanner NFC",
+      title:        cfg.title        || DEFAULT_TITLE,
       tabs: {
         info:     tabs.info     !== false,
         weight:   tabs.weight   !== false,
@@ -2962,7 +3001,12 @@ class TigerTagNfcCardEditor extends HTMLElement {
     this._render();
   }
 
-  set hass(_) {}
+  set hass(hass) {
+    this._hass = hass;
+    if (this._config.tabs && this._lang !== ttLang(hass)) this._render();
+  }
+
+  _t(fr, vars) { return tr(this._hass, fr, vars); }
 
   _fire() {
     this.dispatchEvent(new CustomEvent("config-changed", {
@@ -2971,6 +3015,7 @@ class TigerTagNfcCardEditor extends HTMLElement {
   }
 
   _render() {
+    this._lang = ttLang(this._hass);
     const style = document.createElement("style");
     style.textContent = NFC_EDITOR_CSS;
 
@@ -2980,12 +3025,13 @@ class TigerTagNfcCardEditor extends HTMLElement {
     // ── Titre ────────────────────────────────────────────────────────────────
     const titleField = document.createElement("div");
     titleField.className = "field";
-    titleField.innerHTML = '<div class="label">Titre de la carte</div>';
+    titleField.innerHTML = `<div class="label">${this._esc(this._t("Titre de la carte"))}</div>`;
     const titleInp = document.createElement("input");
     titleInp.className = "input"; titleInp.type = "text";
-    titleInp.placeholder = "Scanner NFC"; titleInp.value = this._config.title || "";
+    titleInp.placeholder = this._t(DEFAULT_TITLE);
+    titleInp.value = this._config.title === DEFAULT_TITLE ? "" : this._config.title || "";
     titleInp.addEventListener("input", e => {
-      this._config = { ...this._config, title: e.target.value || "Scanner NFC" };
+      this._config = { ...this._config, title: e.target.value || DEFAULT_TITLE };
       this._fire();
     });
     titleField.appendChild(titleInp);
@@ -2994,7 +3040,7 @@ class TigerTagNfcCardEditor extends HTMLElement {
     // ── Ouverture auto pop-up Bubble Card au scan NFC ────────────────────────
     const hashField = document.createElement("div");
     hashField.className = "field";
-    hashField.innerHTML = '<div class="label">Pop-up à ouvrir au scan NFC (optionnel, ex. #nfc)</div>';
+    hashField.innerHTML = `<div class="label">${this._esc(this._t("Pop-up à ouvrir au scan NFC (optionnel, ex. #nfc)"))}</div>`;
     const hashInp = document.createElement("input");
     hashInp.className = "input"; hashInp.type = "text";
     hashInp.placeholder = "#nfc"; hashInp.value = this._config.auto_open_hash || "";
@@ -3012,12 +3058,12 @@ class TigerTagNfcCardEditor extends HTMLElement {
     // ── Onglets visibles ─────────────────────────────────────────────────────
     const tabsField = document.createElement("div");
     tabsField.className = "field";
-    tabsField.innerHTML = '<div class="label">Onglets affichés</div>';
+    tabsField.innerHTML = `<div class="label">${this._esc(this._t("Onglets affichés"))}</div>`;
 
     const tabsDef = [
-      { key: "info",     label: "ℹ Infos",      sub: "Températures, détails, liens" },
-      { key: "weight",   label: "⚖ Poids",      sub: "Slider, saisie, tare" },
-      { key: "location", label: "📍 Emplacement", sub: "Rack, AMS Bambu Lab" },
+      { key: "info",     label: this._t("ℹ Infos"),      sub: this._t("Températures, détails, liens") },
+      { key: "weight",   label: this._t("⚖ Poids"),      sub: this._t("Slider, saisie, tare") },
+      { key: "location", label: this._t("📍 Emplacement"), sub: this._t("Rack, AMS Bambu Lab") },
     ];
 
     const grid = document.createElement("div");
@@ -3030,8 +3076,8 @@ class TigerTagNfcCardEditor extends HTMLElement {
       row.className = "tab-row";
 
       const labelWrap = document.createElement("div");
-      labelWrap.innerHTML = `<div class="tab-label">${label}</div>
-        <div style="font-size:11px;color:var(--secondary-text-color);margin-top:1px">${sub}</div>`;
+      labelWrap.innerHTML = `<div class="tab-label">${this._esc(label)}</div>
+        <div style="font-size:11px;color:var(--secondary-text-color);margin-top:1px">${this._esc(sub)}</div>`;
 
       const tog = document.createElement("label");
       tog.className = "toggle";
@@ -3063,7 +3109,7 @@ class TigerTagNfcCardEditor extends HTMLElement {
     // ── Onglet par défaut ─────────────────────────────────────────────────────
     const defaultField = document.createElement("div");
     defaultField.className = "field";
-    defaultField.innerHTML = '<div class="label">Onglet affiché par défaut</div>';
+    defaultField.innerHTML = `<div class="label">${this._esc(this._t("Onglet affiché par défaut"))}</div>`;
 
     const defSel = document.createElement("select");
     defSel.className = "default-sel";
@@ -3099,7 +3145,7 @@ class TigerTagNfcCardEditor extends HTMLElement {
 
     const hint = document.createElement("div");
     hint.className = "hint";
-    hint.textContent = "L'onglet ouvert automatiquement à chaque scan NFC.";
+    hint.textContent = this._t("L'onglet ouvert automatiquement à chaque scan NFC.");
 
     defaultField.appendChild(defSel);
     defaultField.appendChild(hint);
@@ -3117,5 +3163,7 @@ customElements.define("tigertag-nfc-card-editor", TigerTagNfcCardEditor);
 
 customElements.define("tigertag-nfc-card", TigerTagNfcCard);
 window.customCards = window.customCards || [];
-window.customCards.push({ type:"tigertag-nfc-card", name:"TigerTag NFC Card", description:"Panneau NFC complet — scan pour afficher", preview:false });
+window.customCards.push({ type:"tigertag-nfc-card", name:"TigerTag NFC Card",
+  get description() { return tr(document.querySelector("home-assistant")?.hass, "Panneau NFC complet — scan pour afficher"); },
+  preview:false });
 console.info(`%c TigerTag NFC Card %c v${NFC_VERSION} `, "background:#185FA5;color:#fff;font-weight:500;padding:2px 6px;border-radius:3px 0 0 3px", "background:#eee;color:#333;padding:2px 6px;border-radius:0 3px 3px 0");

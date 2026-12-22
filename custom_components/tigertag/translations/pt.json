@@ -1,0 +1,228 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TigerTag — Início de sessão",
+        "description": "Escolha como ligar a sua conta TigerTag. A palavra-passe serve apenas para obter um token de sessão e nunca é guardada.",
+        "data": {
+          "auth_mode": "Método de autenticação"
+        }
+      },
+      "password": {
+        "title": "TigerTag — E-mail / palavra-passe",
+        "description": "Introduza as suas credenciais TigerTag.",
+        "data": {
+          "email": "Endereço de e-mail",
+          "password": "Palavra-passe"
+        }
+      },
+      "token": {
+        "title": "TigerTag — Token",
+        "description": "Cole o refresh token obtido com o utilitário TigerTag-Token.",
+        "data": {
+          "email": "Endereço de e-mail (opcional)",
+          "refresh_token": "Refresh token"
+        },
+        "data_description": {
+          "email": "Serve apenas para dar nome à entrada."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Voltar a ligar",
+        "description": "A sessão de {account} expirou. Introduza a palavra-passe OU um novo refresh token.",
+        "data": {
+          "email": "Endereço de e-mail",
+          "password": "Palavra-passe",
+          "refresh_token": "Refresh token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mail ou palavra-passe inválidos.",
+      "invalid_token": "Token inválido ou expirado.",
+      "cannot_connect": "Não é possível contactar o TigerTag / Firebase.",
+      "unknown": "Erro inesperado — consulte os registos.",
+      "missing_credentials": "Indique a palavra-passe ou um refresh token."
+    },
+    "abort": {
+      "already_configured": "Esta conta TigerTag já está configurada.",
+      "reauth_successful": "Ligação restabelecida com sucesso.",
+      "wrong_account": "Estas credenciais pertencem a outra conta TigerTag.",
+      "unique_id_mismatch": "Estas credenciais pertencem a outra conta TigerTag."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções do TigerTag",
+        "description": "Definições de atualização e alertas.",
+        "data": {
+          "scan_interval": "Intervalo de atualização",
+          "low_stock_threshold": "Limite de stock baixo",
+          "enable_social": "Ativar as funções sociais e de gamificação"
+        },
+        "data_description": {
+          "scan_interval": "Mínimo de 5 min (recomendação do TigerTag para limitar a carga no Firestore).",
+          "low_stock_threshold": "Uma bobina abaixo deste peso líquido é assinalada como stock baixo.",
+          "enable_social": "Ativa os sensores Missões, TigerSquad, XP, Troféus, Amigos, Pedidos de amizade e Notificações (com avatares)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_mode": {
+      "options": {
+        "password": "E-mail / palavra-passe",
+        "token": "Token"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "Atualizar o peso de uma bobina",
+      "description": "Atualiza o peso restante. Com Twin Tag, os dois chips são atualizados.",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina",
+          "description": "Identificador único (visível nos atributos da entidade)."
+        },
+        "weight": {
+          "name": "Peso líquido (gramas)",
+          "description": "Peso de filamento restante, sem a tara."
+        },
+        "container_weight": {
+          "name": "Peso do suporte (gramas)",
+          "description": "Subtraído ao peso introduzido (peso bruto). Colocar 0 se o peso já for líquido."
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "Atribuir uma bobina a uma ranhura do AMS",
+      "description": "Envia as informações TigerTag para uma ranhura do AMS Bambu Lab.",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina"
+        },
+        "tray_entity_id": {
+          "name": "Entidade da ranhura do AMS",
+          "description": "ex.: sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Perfil de filamento Bambu (opcional)",
+          "description": "ex.: GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "Definir a estante de uma bobina",
+      "description": "Associa uma bobina a uma estante de armazenamento no Firestore, com o nível e a posição. Retira automaticamente a bobina que ocupa o lugar e aplica a alteração à etiqueta gémea, se existir.",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina"
+        },
+        "rack_id": {
+          "name": "ID da estante",
+          "description": "ID da estante no Firestore (deixar vazio para retirar a bobina da estante)."
+        },
+        "level": {
+          "name": "Nível",
+          "description": "Nível na estante (0 = primeiro nível). Obrigatório se rack_id for indicado."
+        },
+        "position": {
+          "name": "Posição",
+          "description": "Posição no nível (0 = primeira posição, apresentada como 1). Obrigatório se rack_id for indicado. Os lugares bloqueados são recusados."
+        },
+        "depth": {
+          "name": "Profundidade",
+          "description": "Fila nas estantes fundas (0 = à frente, predefinição)."
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "Alterar o suporte de uma bobina",
+      "description": "Escolhe a Masterspool (ou outro suporte): a tara acompanha.",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina"
+        },
+        "container_id": {
+          "name": "ID do suporte",
+          "description": "ex.: bambu_grey (ver o atributo containers de sensor.tigertag_statistiques)"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "Definir a tara de uma bobina",
+      "description": "Peso da bobina vazia (Masterspool personalizada).",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina"
+        },
+        "tare": {
+          "name": "Tara (gramas)"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "Obter os perfis de filamento Bambu",
+      "description": "Obtém e classifica os perfis disponíveis na impressora para uma bobina.",
+      "fields": {
+        "device_id": {
+          "name": "ID do dispositivo Bambu Lab"
+        },
+        "uid": {
+          "name": "UID da bobina"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "Bloquear / desbloquear um lugar da estante",
+      "description": "Bloqueia ou desbloqueia um lugar de armazenamento no Firestore (sincronizado com o Tiger Studio).",
+      "fields": {
+        "rack_id": {
+          "name": "ID da estante"
+        },
+        "level": {
+          "name": "Nível (0 = A)"
+        },
+        "position": {
+          "name": "Posição (0 = 1)"
+        },
+        "depth": {
+          "name": "Profundidade (0 = à frente)"
+        }
+      }
+    },
+    "refresh": {
+      "name": "Atualizar o inventário TigerTag",
+      "description": "Força uma atualização imediata a partir do Firebase."
+    },
+    "nfc_scan": {
+      "name": "Comunicar uma leitura NFC",
+      "description": "Abre a ficha da bobina nos cartões TigerTag (evento tigertag_nfc_scan). Pode ser utilizado a partir de uma etiqueta NFC com a aplicação Companion do HA.",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "Guardar as preferências de apresentação",
+      "description": "Guarda no Home Assistant as posições, cores, sensores e opções da vista Estantes para as partilhar entre todos os navegadores.",
+      "fields": {
+        "rack_layout": {
+          "name": "Disposição e cores das estantes"
+        },
+        "env_sensors": {
+          "name": "Configuração dos sensores de temperatura / humidade"
+        },
+        "rack_prefs": {
+          "name": "Opções da vista Estantes (estatísticas, zona Não arrumadas)"
+        },
+        "rack_style": {
+          "name": "Estilo de apresentação (gauge ou photo)"
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""API mobile TigerTag NFC — accès restreint par jeton d'appareil.
+"""API mobile TigerHome NFC — accès restreint par jeton d'appareil.
 
 Pourquoi : l'ancienne app Android stockait un *long-lived access token* HA
 (= accès administrateur complet à toute la maison) et le recevait en clair
@@ -133,7 +133,7 @@ class MobileDeviceManager:
             "last_ip":   ip,
         }
         await self._async_save()
-        _LOGGER.info("Nouvel appareil TigerTag NFC appairé : %s (%s)", self._devices[device_id]["name"], device_id)
+        _LOGGER.info("Nouvel appareil TigerHome NFC appairé : %s (%s)", self._devices[device_id]["name"], device_id)
         return device_id, f"{TOKEN_PREFIX}.{device_id}.{secret}"
 
     # Authentification ───────────────────────────────────────────────────────
@@ -192,7 +192,7 @@ class MobileDeviceManager:
         if self._devices.pop(device_id, None) is None:
             return False
         await self._async_save()
-        _LOGGER.info("Appareil TigerTag NFC révoqué : %s", device_id)
+        _LOGGER.info("Appareil TigerHome NFC révoqué : %s", device_id)
         return True
 
 

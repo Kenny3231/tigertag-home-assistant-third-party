@@ -1,3 +1,6 @@
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.0";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.0";
+const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Niveau TigerSquad dédié — 100 % personnalisable + aligné sur la grille HA Sections.
 class TigerTagSquadCard extends HTMLElement {
   setConfig(config) {
@@ -71,7 +74,7 @@ class TigerTagSquadCard extends HTMLElement {
     const sq = this._hass?.states[c.entity || "sensor.tigertag_tigersquad"];
     const xp = this._hass?.states[c.xp_entity || "sensor.tigertag_xp"];
     const sup = this._hass?.states[c.supporter_entity || "sensor.tigertag_soutien"];
-    const hash = JSON.stringify([c, sq?.state, sq?.attributes, xp?.state, sup?.state]);
+    const hash = JSON.stringify([c, ttLang(this._hass), sq?.state, sq?.attributes, xp?.state, sup?.state]);
     if (this.shadowRoot && hash === this._hash) return;
     this._hash = hash;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -79,6 +82,7 @@ class TigerTagSquadCard extends HTMLElement {
   }
 
   _render(c, sq, xp, sup) {
+    const T = (s, v) => tr(this._hass, s, v);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const a = sq?.attributes || {};
     const tier = String(a.tier || "").toLowerCase();
@@ -103,7 +107,7 @@ class TigerTagSquadCard extends HTMLElement {
 
     const xpVal = a.xp ?? (xp && xp.state !== "unavailable" ? xp.state : null);
     const xpHtml = showXp && xpVal != null
-      ? `<span class="pill xp">⭐ ${esc(Number(xpVal).toLocaleString("fr-FR"))} XP</span>`
+      ? `<span class="pill xp">⭐ ${esc(Number(xpVal).toLocaleString(this._hass?.locale?.language || this._hass?.language))} XP</span>`
       : "";
 
     const supCount = Number(sup?.state || 0);
@@ -121,8 +125,8 @@ class TigerTagSquadCard extends HTMLElement {
     const whoHtml = (avatarEl || nameEl) ? `<div class="who">${avatarEl}${nameEl}</div>` : "";
 
     const kickerHtml = showTitle ? `<div class="kicker">${esc(c.title || "TigerSquad")}</div>` : "";
-    const tierHtml = showTier ? `<div class="tier">${esc(sq?.state || "")}</div>` : "";
-    const sinceHtml = showSince && a.since ? `<div class="since">Membre depuis ${esc(String(a.since).slice(0, 10))}</div>` : "";
+    const tierHtml = showTier ? `<div class="tier">${esc(T(sq?.state || ""))}</div>` : "";
+    const sinceHtml = showSince && a.since ? `<div class="since">${esc(T("Membre depuis {date}", { date: String(a.since).slice(0, 10) }))}</div>` : "";
     const pills = [xpHtml, supHtml].filter(Boolean).join("");
     const metaHtml = pills ? `<div class="meta">${pills}</div>` : "";
 
@@ -185,11 +189,11 @@ class TigerTagSquadCard extends HTMLElement {
     </style>`;
 
     if (!sq || sq.state === "unavailable") {
-      return `${css}<ha-card><div class="empty">TigerSquad indisponible — activez la partie sociale dans les options TigerTag.</div></ha-card>`;
+      return `${css}<ha-card><div class="empty">${T("TigerSquad indisponible — activez la partie sociale dans les options TigerTag.")}</div></ha-card>`;
     }
 
     const emblemHtml = showIcon
-      ? `<div class="emblem">${a.badge ? `<img src="${esc(a.badge)}" alt="${esc(sq.state)}">` : `<span class="fallback">🛡️</span>`}</div>`
+      ? `<div class="emblem">${a.badge ? `<img src="${esc(a.badge)}" alt="${esc(T(sq.state))}">` : `<span class="fallback">🛡️</span>`}</div>`
       : "";
 
     let bodyHtml = "";
@@ -216,7 +220,10 @@ class TigerTagSquadCardEditor extends HTMLElement {
     this._config = { ...TigerTagSquadCard.getStubConfig(), ...(config || {}) };
     this._render();
   }
-  set hass(hass) { this._hass = hass; }
+  set hass(hass) {
+    this._hass = hass;
+    if (this._config && ttLang(hass) !== this._lang) this._render();
+  }
 
   _emit(patch) {
     this._config = { ...this._config, ...patch };
@@ -227,6 +234,8 @@ class TigerTagSquadCardEditor extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this._lang = ttLang(this._hass);
+    const T = s => tr(this._hass, s);
     const c = this._config || {};
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const checks = [
@@ -251,31 +260,31 @@ class TigerTagSquadCardEditor extends HTMLElement {
     </style>
     <div class="form">
       <div class="field">
-        <label>Style d'affichage</label>
+        <label>${T("Style d'affichage")}</label>
         <select id="layout">
-          <option value="card" ${c.layout === "card" ? "selected" : ""}>Carte complète</option>
-          <option value="badge" ${c.layout === "badge" ? "selected" : ""}>Badge centré (vertical)</option>
-          <option value="compact" ${c.layout === "compact" ? "selected" : ""}>Compact (1 ligne)</option>
+          <option value="card" ${c.layout === "card" ? "selected" : ""}>${T("Carte complète")}</option>
+          <option value="badge" ${c.layout === "badge" ? "selected" : ""}>${T("Badge centré (vertical)")}</option>
+          <option value="compact" ${c.layout === "compact" ? "selected" : ""}>${T("Compact (1 ligne)")}</option>
         </select>
       </div>
       <div class="field">
-        <label>Taille de l'icône / emblème</label>
+        <label>${T("Taille de l'icône / emblème")}</label>
         <select id="icon_size">
-          <option value="auto" ${(c.icon_size || "auto") === "auto" ? "selected" : ""}>Automatique (s'adapte à la taille de la carte)</option>
-          <option value="small" ${c.icon_size === "small" ? "selected" : ""}>Petite (36 px)</option>
-          <option value="medium" ${c.icon_size === "medium" ? "selected" : ""}>Moyenne (56 px)</option>
-          <option value="large" ${c.icon_size === "large" ? "selected" : ""}>Grande (80 px)</option>
-          <option value="xl" ${c.icon_size === "xl" ? "selected" : ""}>Très grande (112 px)</option>
+          <option value="auto" ${(c.icon_size || "auto") === "auto" ? "selected" : ""}>${T("Automatique (s'adapte à la taille de la carte)")}</option>
+          <option value="small" ${c.icon_size === "small" ? "selected" : ""}>${T("Petite (36 px)")}</option>
+          <option value="medium" ${c.icon_size === "medium" ? "selected" : ""}>${T("Moyenne (56 px)")}</option>
+          <option value="large" ${c.icon_size === "large" ? "selected" : ""}>${T("Grande (80 px)")}</option>
+          <option value="xl" ${c.icon_size === "xl" ? "selected" : ""}>${T("Très grande (112 px)")}</option>
         </select>
       </div>
       <div class="field">
-        <label>Titre personnalisé (optionnel)</label>
+        <label>${T("Titre personnalisé (optionnel)")}</label>
         <input id="title" type="text" placeholder="TigerSquad" value="${esc(c.title || "")}">
       </div>
       <div class="sep"></div>
       ${checks.map(([k, lbl]) => {
         const checked = k === "show_since" ? Boolean(c[k]) : c[k] !== false;
-        return `<div class="row"><label for="${k}">${lbl}</label><input id="${k}" type="checkbox" ${checked ? "checked" : ""}></div>`;
+        return `<div class="row"><label for="${k}">${T(lbl)}</label><input id="${k}" type="checkbox" ${checked ? "checked" : ""}></div>`;
       }).join("")}
     </div>`;
     const $ = id => this.shadowRoot.getElementById(id);
@@ -298,5 +307,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "tigertag-squad-card",
   name: "TigerTag TigerSquad",
-  description: "Badge officiel TigerSquad entièrement personnalisable (icône seule, pseudo, XP…)",
+  description: tr(undefined, "Badge officiel TigerSquad entièrement personnalisable (icône seule, pseudo, XP…)"),
 });

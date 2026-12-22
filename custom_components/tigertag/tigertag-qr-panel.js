@@ -1,14 +1,17 @@
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.0";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.0";
+const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 /**
  * TigerTag — panneau « Appareils mobiles » (v2)
  *
- * Appaire l'app Android TigerTag NFC sans jamais exposer de token Home Assistant :
+ * Appaire l'app Android TigerHome NFC sans jamais exposer de token Home Assistant :
  * HA génère un code à usage unique (10 min) affiché en QR ; l'app l'échange
  * contre un jeton d'appareil limité à l'API TigerTag et révocable ici.
  *
  * configuration.yaml :
  *   panel_custom:
  *     - name: tigertag-qr-panel
- *       sidebar_title: TigerTag NFC
+ *       sidebar_title: TigerHome NFC
  *       sidebar_icon: mdi:cellphone-nfc
  *       url_path: tigertag-qr
  *       module_url: /local/tigertag-qr-panel.js
@@ -66,7 +69,7 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, v
 .qr.expired { filter: blur(6px) grayscale(1); opacity: .4; }
 .code { font: 12px/1.4 ui-monospace, monospace; color: var(--secondary-text-color); background: var(--secondary-background-color);
   border: 1px dashed var(--divider-color); border-radius: 10px; padding: 8px 12px; cursor: pointer; word-break: break-all; max-width: 100%; }
-.code[data-copied]::after { content: "  ✓ copié"; color: var(--tt-green); }
+.code[data-copied]::after { content: "  ✓ " attr(data-copied); color: var(--tt-green); }
 .timer { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
 ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; align-self: stretch; }
 .dev { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--divider-color); animation: rise .35s var(--ease-out) both; transition: opacity .25s, transform .25s; }
@@ -95,10 +98,16 @@ class TigerTagQrPanel extends HTMLElement {
   }
 
   set hass(hass) {
-    const first = !this._hass;
     this._hass = hass;
-    if (first) this._render();
+    const lang = ttLang(hass);
+    if (lang !== this._lang) {
+      this._lang = lang;
+      clearInterval(this._timer);
+      this._render();
+    }
   }
+
+  _t(s, vars) { return tr(this._hass, s, vars); }
 
   disconnectedCallback() { clearInterval(this._timer); }
 
@@ -110,26 +119,26 @@ class TigerTagQrPanel extends HTMLElement {
         <div class="hero">
           <div class="hero-ico"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 9.5a3.5 3.5 0 0 1 5 0M8 7.5a6 6 0 0 1 8 0" stroke-linecap="round"/></svg></div>
           <div>
-            <h1>TigerTag NFC</h1>
-            <p class="sub">Appaire ton téléphone Android pour scanner les bobines et mettre à jour leur poids. Aucun token Home Assistant ne quitte ce serveur.</p>
+            <h1>TigerHome NFC</h1>
+            <p class="sub">${this._t("Appaire ton téléphone Android pour scanner les bobines et mettre à jour leur poids. Aucun token Home Assistant ne quitte ce serveur.")}</p>
           </div>
         </div>
         ${admin ? `
         <div class="card">
-          <div class="label">Nouvel appareil</div>
+          <div class="label">${this._t("Nouvel appareil")}</div>
           <div class="row">
-            <input id="name" maxlength="48" placeholder="Nom du téléphone" autocomplete="off"/>
-            <button class="primary" id="gen">Générer le QR</button>
+            <input id="name" maxlength="48" placeholder="${this._t("Nom du téléphone")}" autocomplete="off"/>
+            <button class="primary" id="gen">${this._t("Générer le QR")}</button>
           </div>
-          <p class="note">Le QR contient un code <strong>à usage unique valable 10 minutes</strong>. Le téléphone reçoit un accès limité à TigerTag (inventaire, scan, poids), révocable à tout moment.</p>
+          <p class="note">${this._t("Le QR contient un code <strong>à usage unique valable 10 minutes</strong>. Le téléphone reçoit un accès limité à TigerTag (inventaire, scan, poids), révocable à tout moment.")}</p>
           <div class="warn" id="warn" hidden></div>
           <div id="result"></div>
         </div>
         <div class="card">
-          <div class="label">Appareils appairés</div>
-          <div id="devices"><div class="empty">Chargement…</div></div>
+          <div class="label">${this._t("Appareils appairés")}</div>
+          <div id="devices"><div class="empty">${this._t("Chargement…")}</div></div>
         </div>` : `
-        <div class="card"><p class="note">Seul un administrateur Home Assistant peut appairer un téléphone.</p></div>`}
+        <div class="card"><p class="note">${this._t("Seul un administrateur Home Assistant peut appairer un téléphone.")}</p></div>`}
       </div>`;
     if (!admin) return;
     const btn = this.shadowRoot.getElementById("gen");
@@ -144,8 +153,8 @@ class TigerTagQrPanel extends HTMLElement {
     try {
       const r = await this._hass.callWS({ type: "tigertag/mobile/pair_start", name });
       const issues = [];
-      if (!r.local && !r.remote) issues.push("Aucune URL Home Assistant n'est définie (Paramètres → Système → Réseau).");
-      if (r.remote && !r.remote.startsWith("https://")) issues.push("L'URL distante n'est pas en HTTPS : l'app l'ignorera hors du réseau local.");
+      if (!r.local && !r.remote) issues.push(this._t("Aucune URL Home Assistant n'est définie (Paramètres → Système → Réseau)."));
+      if (r.remote && !r.remote.startsWith("https://")) issues.push(this._t("L'URL distante n'est pas en HTTPS : l'app l'ignorera hors du réseau local."));
       const warn = this.shadowRoot.getElementById("warn");
       warn.textContent = issues.join(" ");
       warn.hidden = !issues.length;
@@ -158,18 +167,18 @@ class TigerTagQrPanel extends HTMLElement {
       const result = this.shadowRoot.getElementById("result");
       result.innerHTML = `
         <div class="result" style="margin-top:18px">
-          <div class="qr" id="qr" role="img" aria-label="QR code d'appairage">${qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true })}</div>
+          <div class="qr" id="qr" role="img" aria-label="${this._t("QR code d'appairage")}">${qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true })}</div>
           <div class="timer" id="timer"></div>
-          <button class="code" id="code" type="button" title="Copier le code (saisie manuelle dans l'app)"></button>
+          <button class="code" id="code" type="button" title="${this._t("Copier le code (saisie manuelle dans l'app)")}"></button>
           <ol>
-            <li>Ouvre <strong>TigerTag NFC</strong> sur le téléphone</li>
-            <li>Touche <strong>Scanner le QR d'appairage</strong></li>
-            <li>Vise ce code — le téléphone apparaît ci-dessous</li>
+            <li>${this._t("Ouvre <strong>TigerHome NFC</strong> sur le téléphone")}</li>
+            <li>${this._t("Touche <strong>Scanner le QR d'appairage</strong>")}</li>
+            <li>${this._t("Vise ce code — le téléphone apparaît ci-dessous")}</li>
           </ol>
         </div>`;
       const codeBtn = this.shadowRoot.getElementById("code");
       codeBtn.textContent = r.code;
-      codeBtn.onclick = () => navigator.clipboard?.writeText(r.code).then(() => { codeBtn.dataset.copied = "1"; });
+      codeBtn.onclick = () => navigator.clipboard?.writeText(r.code).then(() => { codeBtn.dataset.copied = this._t("copié"); });
       const timer = this.shadowRoot.getElementById("timer");
       const box = this.shadowRoot.getElementById("qr");
       clearInterval(this._timer);
@@ -178,17 +187,17 @@ class TigerTagQrPanel extends HTMLElement {
         if (!left) {
           clearInterval(this._timer);
           box.classList.add("expired");
-          timer.textContent = "Code expiré — génère un nouveau QR";
+          timer.textContent = this._t("Code expiré — génère un nouveau QR");
           return;
         }
-        timer.textContent = `Expire dans ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+        timer.textContent = this._t("Expire dans {time}", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` });
         if (left % 5 === 0) this._loadDevices();
       };
       tick();
       this._timer = setInterval(tick, 1000);
     } catch (e) {
       const warn = this.shadowRoot.getElementById("warn");
-      warn.textContent = `Erreur : ${e?.message || e}`;
+      warn.textContent = this._t("Erreur : {error}", { error: e?.message || e });
       warn.hidden = false;
     } finally {
       btn.disabled = false;
@@ -202,28 +211,29 @@ class TigerTagQrPanel extends HTMLElement {
     try {
       devices = (await this._hass.callWS({ type: "tigertag/mobile/devices" })).devices || [];
     } catch (e) {
-      host.innerHTML = `<div class="empty">Liste indisponible</div>`;
+      host.innerHTML = `<div class="empty">${this._t("Liste indisponible")}</div>`;
       return;
     }
     const sig = JSON.stringify(devices);
     if (host.dataset.sig === sig) return;
     host.dataset.sig = sig;
-    if (!devices.length) { host.innerHTML = `<div class="empty">Aucun téléphone appairé</div>`; return; }
+    if (!devices.length) { host.innerHTML = `<div class="empty">${this._t("Aucun téléphone appairé")}</div>`; return; }
     host.replaceChildren(...devices.map(d => {
       const row = document.createElement("div");
       row.className = "dev";
       row.innerHTML = `<div class="dev-ico">${PHONE_SVG}</div>
         <div class="dev-txt"><div class="dev-name"></div><div class="dev-meta"></div></div>
-        <button class="revoke" type="button">Révoquer</button>`;
-      row.querySelector(".dev-name").textContent = d.name || "Téléphone";
+        <button class="revoke" type="button">${this._t("Révoquer")}</button>`;
+      row.querySelector(".dev-name").textContent = d.name || this._t("Téléphone");
       row.querySelector(".dev-meta").textContent = d.last_seen
-        ? `Vu le ${new Date(d.last_seen).toLocaleString()}` : "Jamais connecté";
+        ? this._t("Vu le {date}", { date: new Date(d.last_seen).toLocaleString(this._hass.locale?.language || this._hass.language) })
+        : this._t("Jamais connecté");
       const btn = row.querySelector(".revoke");
       btn.addEventListener("click", async () => {
         if (!btn.classList.contains("confirm")) {
           btn.classList.add("confirm");
-          btn.textContent = "Confirmer ?";
-          setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "Révoquer"; }, 3500);
+          btn.textContent = this._t("Confirmer ?");
+          setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = this._t("Révoquer"); }, 3500);
           return;
         }
         btn.disabled = true;

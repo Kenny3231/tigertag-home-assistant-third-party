@@ -1,3 +1,6 @@
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.0";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.0";
+const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Social TigerTag (lecture seule) : profil, TigerSquad, amis avec avatars, demandes et notifications + éditeur visuel.
 class TigerTagSocialCard extends HTMLElement {
   setConfig(config) {
@@ -36,7 +39,7 @@ class TigerTagSocialCard extends HTMLElement {
       "sensor.tigertag_notifications",
     ];
     const states = Object.fromEntries(keys.map(k => [k, this._hass?.states[k]]));
-    const hash = JSON.stringify([c, keys.map(k => [states[k]?.state, states[k]?.attributes])]);
+    const hash = JSON.stringify([c, ttLang(this._hass), keys.map(k => [states[k]?.state, states[k]?.attributes])]);
     if (this.shadowRoot && hash === this._hash) return;
     this._hash = hash;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -44,6 +47,7 @@ class TigerTagSocialCard extends HTMLElement {
   }
 
   _render(c, s) {
+    const T = (s, v) => tr(this._hass, s, v);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const initials = name => {
       const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
@@ -97,7 +101,7 @@ class TigerTagSocialCard extends HTMLElement {
     const sup = s["sensor.tigertag_soutien"];
 
     if (!sq && !amis && !reqs && !notes) {
-      return `${css}<ha-card>Partie sociale désactivée — activez-la dans Paramètres → Appareils et services → TigerTag → Configurer.</ha-card>`;
+      return `${css}<ha-card>${T("Partie sociale désactivée — activez-la dans Paramètres → Appareils et services → TigerTag → Configurer.")}</ha-card>`;
     }
 
     const sqa = sq?.attributes || {};
@@ -110,11 +114,11 @@ class TigerTagSocialCard extends HTMLElement {
     const supCount = Number(sup?.state || 0);
     const chips = [
       sq && sq.state !== "unavailable"
-        ? `<span class="chip">${sqa.badge ? `<img src="${esc(sqa.badge)}" alt="">` : ""}${esc(sq.state)}</span>`
+        ? `<span class="chip">${sqa.badge ? `<img src="${esc(sqa.badge)}" alt="">` : ""}${esc(T(sq.state))}</span>`
         : "",
       xp && xp.state !== "unavailable" ? `<span class="chip">⭐ ${esc(xp.state)} XP</span>` : "",
       supCount > 0
-        ? `<span class="chip">${sup?.attributes?.badge ? `<img src="${esc(sup.attributes.badge)}" alt="">` : "☕"} Soutien ×${esc(supCount)}</span>`
+        ? `<span class="chip">${sup?.attributes?.badge ? `<img src="${esc(sup.attributes.badge)}" alt="">` : "☕"} ${esc(T("Soutien ×{n}", { n: supCount }))}</span>`
         : "",
     ].filter(Boolean).join("");
 
@@ -124,24 +128,24 @@ class TigerTagSocialCard extends HTMLElement {
 
     const reqPeople = reqs?.attributes?.people || [];
     const reqSection = c.show_requests !== false && reqPeople.length
-      ? `<h3><span>Demandes d'ami</span><span>${esc(reqPeople.length)}</span></h3>
+      ? `<h3><span>${T("Demandes d'ami")}</span><span>${esc(reqPeople.length)}</span></h3>
          <div class="reqs">${reqPeople.map(p => `<div class="req">${avatarHtml(p, 28)}<span>${esc(p.name)}</span></div>`).join("")}</div>`
       : "";
 
     const friendPeople = amis?.attributes?.people || [];
     const friendsSection = c.show_friends !== false
-      ? `<h3><span>Amis</span><span>${esc(friendPeople.length)}</span></h3>`
+      ? `<h3><span>${T("Amis")}</span><span>${esc(friendPeople.length)}</span></h3>`
         + (friendPeople.length
           ? `<div class="friends">${friendPeople.map(p =>
               `<div class="person" title="${esc(p.name)}">${avatarHtml(p, 46)}<span class="name">${esc(p.name)}</span></div>`
             ).join("")}</div>`
-          : `<p class="empty">Aucun ami pour l'instant.</p>`)
+          : `<p class="empty">${T("Aucun ami pour l'instant.")}</p>`)
       : "";
 
     const maxNotes = Math.max(1, Number(c.max_notifications) || 5);
     const latest = (notes?.attributes?.latest || []).slice(0, maxNotes);
     const notesSection = c.show_notifications !== false && latest.length
-      ? `<h3><span>Notifications</span><span>${esc(notes?.state ?? 0)} non lue(s)</span></h3>
+      ? `<h3><span>${T("Notifications")}</span><span>${esc(T("{n} non lue(s)", { n: notes?.state ?? 0 }))}</span></h3>
          <ul class="notes">${latest.map(n =>
            `<li class="${n.read ? "" : "unread"}"><span>${esc(n.from || "TigerTag")} · ${esc(n.type || "")}</span></li>`
          ).join("")}</ul>`
@@ -156,7 +160,10 @@ class TigerTagSocialCardEditor extends HTMLElement {
     this._config = { ...TigerTagSocialCard.getStubConfig(), ...(config || {}) };
     this._render();
   }
-  set hass(hass) { this._hass = hass; }
+  set hass(hass) {
+    this._hass = hass;
+    if (this._config && ttLang(hass) !== this._lang) this._render();
+  }
 
   _emit(patch) {
     this._config = { ...this._config, ...patch };
@@ -167,6 +174,8 @@ class TigerTagSocialCardEditor extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    this._lang = ttLang(this._hass);
+    const T = s => tr(this._hass, s);
     const c = this._config || {};
     this.shadowRoot.innerHTML = `<style>
       .form{display:flex;flex-direction:column;gap:12px;padding:8px 0;color:var(--primary-text-color);font-size:14px}
@@ -176,11 +185,11 @@ class TigerTagSocialCardEditor extends HTMLElement {
       input[type=checkbox]{width:18px;height:18px;accent-color:var(--primary-color);cursor:pointer}
     </style>
     <div class="form">
-      <div class="row"><label for="show_profile">Afficher mon profil & badges</label><input id="show_profile" type="checkbox" ${c.show_profile !== false ? "checked" : ""}></div>
-      <div class="row"><label for="show_requests">Afficher les demandes d'ami</label><input id="show_requests" type="checkbox" ${c.show_requests !== false ? "checked" : ""}></div>
-      <div class="row"><label for="show_friends">Afficher la liste d'amis</label><input id="show_friends" type="checkbox" ${c.show_friends !== false ? "checked" : ""}></div>
-      <div class="row"><label for="show_notifications">Afficher les notifications</label><input id="show_notifications" type="checkbox" ${c.show_notifications !== false ? "checked" : ""}></div>
-      <div class="row"><label for="max_notifications">Nombre max de notifications</label><input id="max_notifications" type="number" min="1" max="10" value="${Number(c.max_notifications) || 5}"></div>
+      <div class="row"><label for="show_profile">${T("Afficher mon profil & badges")}</label><input id="show_profile" type="checkbox" ${c.show_profile !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_requests">${T("Afficher les demandes d'ami")}</label><input id="show_requests" type="checkbox" ${c.show_requests !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_friends">${T("Afficher la liste d'amis")}</label><input id="show_friends" type="checkbox" ${c.show_friends !== false ? "checked" : ""}></div>
+      <div class="row"><label for="show_notifications">${T("Afficher les notifications")}</label><input id="show_notifications" type="checkbox" ${c.show_notifications !== false ? "checked" : ""}></div>
+      <div class="row"><label for="max_notifications">${T("Nombre max de notifications")}</label><input id="max_notifications" type="number" min="1" max="10" value="${Number(c.max_notifications) || 5}"></div>
     </div>`;
     const $ = id => this.shadowRoot.getElementById(id);
     for (const k of ["show_profile", "show_requests", "show_friends", "show_notifications"]) {
@@ -202,5 +211,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "tigertag-social-card",
   name: "TigerTag Social",
-  description: "Profil, TigerSquad, amis (avec avatars) et notifications",
+  description: tr(undefined, "Profil, TigerSquad, amis (avec avatars) et notifications"),
 });

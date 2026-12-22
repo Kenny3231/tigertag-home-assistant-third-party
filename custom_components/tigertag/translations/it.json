@@ -1,0 +1,228 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TigerTag — Accesso",
+        "description": "Scegli come collegare il tuo account TigerTag. La password serve solo per ottenere un token di sessione e non viene mai salvata.",
+        "data": {
+          "auth_mode": "Metodo di autenticazione"
+        }
+      },
+      "password": {
+        "title": "TigerTag — E-mail / password",
+        "description": "Inserisci le tue credenziali TigerTag.",
+        "data": {
+          "email": "Indirizzo e-mail",
+          "password": "Password"
+        }
+      },
+      "token": {
+        "title": "TigerTag — Token",
+        "description": "Incolla il refresh token ottenuto con l'utilità TigerTag-Token.",
+        "data": {
+          "email": "Indirizzo e-mail (facoltativo)",
+          "refresh_token": "Refresh token"
+        },
+        "data_description": {
+          "email": "Serve solo per dare un nome alla voce."
+        }
+      },
+      "reauth_confirm": {
+        "title": "TigerTag — Riconnessione",
+        "description": "La sessione di {account} è scaduta. Inserisci la password OPPURE un nuovo refresh token.",
+        "data": {
+          "email": "Indirizzo e-mail",
+          "password": "Password",
+          "refresh_token": "Refresh token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mail o password non valida.",
+      "invalid_token": "Token non valido o scaduto.",
+      "cannot_connect": "Impossibile raggiungere TigerTag / Firebase.",
+      "unknown": "Errore imprevisto — controlla i log.",
+      "missing_credentials": "Inserisci la password o un refresh token."
+    },
+    "abort": {
+      "already_configured": "Questo account TigerTag è già configurato.",
+      "reauth_successful": "Riconnessione riuscita.",
+      "wrong_account": "Queste credenziali appartengono a un altro account TigerTag.",
+      "unique_id_mismatch": "Queste credenziali appartengono a un altro account TigerTag."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni TigerTag",
+        "description": "Impostazioni di aggiornamento e avvisi.",
+        "data": {
+          "scan_interval": "Intervallo di aggiornamento",
+          "low_stock_threshold": "Soglia di scorta bassa",
+          "enable_social": "Abilita le funzioni social e di gamification"
+        },
+        "data_description": {
+          "scan_interval": "Minimo 5 min (raccomandazione di TigerTag per limitare il carico su Firestore).",
+          "low_stock_threshold": "Una bobina sotto questo peso netto viene segnalata come scorta bassa.",
+          "enable_social": "Abilita i sensori Missioni, TigerSquad, XP, Trofei, Amici, Richieste di amicizia e Notifiche (con avatar)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_mode": {
+      "options": {
+        "password": "E-mail / password",
+        "token": "Token"
+      }
+    }
+  },
+  "services": {
+    "update_spool_weight": {
+      "name": "Aggiorna il peso di una bobina",
+      "description": "Aggiorna il peso rimanente. Con Twin Tag vengono aggiornati entrambi i chip.",
+      "fields": {
+        "uid": {
+          "name": "UID della bobina",
+          "description": "Identificatore univoco (visibile negli attributi dell'entità)."
+        },
+        "weight": {
+          "name": "Peso netto (grammi)",
+          "description": "Peso del filamento rimanente, senza la tara."
+        },
+        "container_weight": {
+          "name": "Peso del supporto (grammi)",
+          "description": "Sottratto dal peso inserito (peso lordo). Impostare 0 se il peso è già netto."
+        }
+      }
+    },
+    "set_bambu_ams_filament": {
+      "name": "Assegna una bobina a uno slot AMS",
+      "description": "Invia le informazioni TigerTag a uno slot AMS Bambu Lab.",
+      "fields": {
+        "uid": {
+          "name": "UID della bobina"
+        },
+        "tray_entity_id": {
+          "name": "Entità dello slot AMS",
+          "description": "es.: sensor.p2s_ams_1_emplacement_1"
+        },
+        "tray_info_idx": {
+          "name": "Profilo filamento Bambu (facoltativo)",
+          "description": "es.: GFL96"
+        }
+      }
+    },
+    "set_spool_rack": {
+      "name": "Imposta lo scaffale di una bobina",
+      "description": "Associa una bobina a uno scaffale di stoccaggio Firestore, con ripiano e posizione. Rimuove automaticamente la bobina che occupa il posto e applica la modifica al tag gemello, se presente.",
+      "fields": {
+        "uid": {
+          "name": "UID della bobina"
+        },
+        "rack_id": {
+          "name": "ID dello scaffale",
+          "description": "ID Firestore dello scaffale (lasciare vuoto per rimuovere la bobina dallo scaffale)."
+        },
+        "level": {
+          "name": "Ripiano",
+          "description": "Ripiano dello scaffale (0 = primo ripiano). Obbligatorio se è indicato rack_id."
+        },
+        "position": {
+          "name": "Posizione",
+          "description": "Posizione nel ripiano (0 = prima posizione, mostrata come 1). Obbligatorio se è indicato rack_id. I posti bloccati vengono rifiutati."
+        },
+        "depth": {
+          "name": "Profondità",
+          "description": "Fila negli scaffali profondi (0 = davanti, predefinito)."
+        }
+      }
+    },
+    "set_spool_container": {
+      "name": "Cambia il supporto di una bobina",
+      "description": "Sceglie la Masterspool (o un altro supporto): la tara si adegua.",
+      "fields": {
+        "uid": {
+          "name": "UID della bobina"
+        },
+        "container_id": {
+          "name": "ID del supporto",
+          "description": "es.: bambu_grey (vedere l'attributo containers di sensor.tigertag_statistiques)"
+        }
+      }
+    },
+    "set_spool_tare": {
+      "name": "Imposta la tara di una bobina",
+      "description": "Peso della bobina vuota (Masterspool personalizzata).",
+      "fields": {
+        "uid": {
+          "name": "UID della bobina"
+        },
+        "tare": {
+          "name": "Tara (grammi)"
+        }
+      }
+    },
+    "fetch_bambu_profiles": {
+      "name": "Recupera i profili filamento Bambu",
+      "description": "Recupera e valuta i profili disponibili sulla stampante per una bobina.",
+      "fields": {
+        "device_id": {
+          "name": "ID del dispositivo Bambu Lab"
+        },
+        "uid": {
+          "name": "UID della bobina"
+        }
+      }
+    },
+    "toggle_rack_slot_lock": {
+      "name": "Blocca / sblocca un posto dello scaffale",
+      "description": "Blocca o sblocca un posto di stoccaggio in Firestore (sincronizzato con Tiger Studio).",
+      "fields": {
+        "rack_id": {
+          "name": "ID dello scaffale"
+        },
+        "level": {
+          "name": "Ripiano (0 = A)"
+        },
+        "position": {
+          "name": "Posizione (0 = 1)"
+        },
+        "depth": {
+          "name": "Profondità (0 = davanti)"
+        }
+      }
+    },
+    "refresh": {
+      "name": "Aggiorna l'inventario TigerTag",
+      "description": "Forza un aggiornamento immediato da Firebase."
+    },
+    "nfc_scan": {
+      "name": "Segnala una scansione NFC",
+      "description": "Apre la scheda della bobina nelle card TigerTag (evento tigertag_nfc_scan). Utilizzabile da un tag NFC con l'app Companion di HA.",
+      "fields": {
+        "uid": {
+          "name": "UID della bobina"
+        }
+      }
+    },
+    "save_ui_settings": {
+      "name": "Salva le preferenze di visualizzazione",
+      "description": "Salva in Home Assistant le posizioni, i colori, i sensori e le opzioni della vista Scaffali per condividerle tra tutti i browser.",
+      "fields": {
+        "rack_layout": {
+          "name": "Disposizione e colori degli scaffali"
+        },
+        "env_sensors": {
+          "name": "Configurazione dei sensori di temperatura / umidità"
+        },
+        "rack_prefs": {
+          "name": "Opzioni della vista Scaffali (statistiche, zona Non riposte)"
+        },
+        "rack_style": {
+          "name": "Stile di visualizzazione (gauge o photo)"
+        }
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+[Français](README.md) · [English](readme/README.en.md) · [Deutsch](readme/README.de.md) · [Español](readme/README.es.md) · [Italiano](readme/README.it.md) · [Nederlands](readme/README.nl.md) · [Polski](readme/README.pl.md) · [Português](readme/README.pt.md) · [Português (Brasil)](readme/README.pt-BR.md) · [Русский](readme/README.ru.md) · [Türkçe](readme/README.tr.md) · [简体中文](readme/README.zh-Hans.md)
 # tigertag-home-assistant-third-party — Intégration Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
@@ -32,7 +33,7 @@ Elle inclut :
 - 📊 **Sensor statistiques** — nombre de bobines, poids total, stock faible, bobines dans l'AMS, grille des racks
 - 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
 - 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
-- 🌍 **Traductions** — Français, English, Español, Deutsch, Nederlands
+- 🌍 **Traductions** — Français, English, Deutsch, Español, Italiano, Nederlands, Polski, Português, Português (Brasil), Русский, Türkçe, 简体中文
 - 🔐 **Sécurité v3** — mot de passe jamais stocké, écritures Firestore atomiques et validées
 
 ---
@@ -141,7 +142,7 @@ grid_options:
 L'app Flutter TigerHome NFC (≥ 1.6.0) est maintenue dans un dépôt local privé.
 
 1. Installez l'APK TigerHome NFC 1.6.0 sur le téléphone.
-2. Dans Home Assistant, ouvrez la carte TigerTag → bouton **QR** (ou le panneau *TigerTag NFC*), donnez un nom au téléphone → **Générer le QR d'appairage**.
+2. Dans Home Assistant, ouvrez la carte TigerTag → bouton **QR** (ou le panneau *TigerHome NFC*), donnez un nom au téléphone → **Générer le QR d'appairage**.
 3. Dans l'app : **Configuration → Scanner QR** (ou code manuel). C'est tout.
 
 Ensuite : posez le téléphone sur une bobine → la fiche s'ouvre (poids, emplacement, températures, TD HueForge,
@@ -431,12 +432,19 @@ custom_components/tigertag/
 ├── tigertag-nfc-card.js # Carte « scanner NFC »
 ├── services.yaml        # Déclaration des services
 ├── manifest.json        # Manifeste HACS
-└── translations/        # Traductions FR/EN/DE/ES/NL
+└── translations/        # Traductions FR/EN/DE/ES/IT/NL/PL/PT/PT-BR/RU/TR/ZH-Hans
     ├── fr.json
     ├── en.json
     ├── de.json
     ├── es.json
-    └── nl.json
+    ├── it.json
+    ├── nl.json
+    ├── pl.json
+    ├── pt.json
+    ├── pt-BR.json
+    ├── ru.json
+    ├── tr.json
+    └── zh-Hans.json
 ```
 
 ### Tests
