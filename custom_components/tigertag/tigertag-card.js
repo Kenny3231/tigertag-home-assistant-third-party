@@ -2452,12 +2452,12 @@ class TigerTagCard extends HTMLElement {
           <label class="tt-env-field">Humidité<select id="env-g-hum">${opts(hums, cur.hum)}</select></label>
         </div>
         <div class="tt-env-grid2">
+          <label class="tt-env-field">Température 🟠 Attention (°C)<input id="env-tw" type="number" min="-20" max="119" value="${cur.tWarn ?? 30}"></label>
           <label class="tt-env-field">Humidité 🟠 Attention (%)<input id="env-hw" type="number" min="0" max="99" value="${cur.hWarn ?? 45}"></label>
-          <label class="tt-env-field">Humidité 🔴 Alerte (%)<input id="env-hc" type="number" min="${(cur.hWarn ?? 45) + 1}" max="100" value="${Math.max((cur.hWarn ?? 45) + 1, cur.hCrit ?? 55)}"></label>
         </div>
         <div class="tt-env-grid2">
-          <label class="tt-env-field">Température 🟠 Attention (°C)<input id="env-tw" type="number" min="-20" max="119" value="${cur.tWarn ?? 30}"></label>
           <label class="tt-env-field">Température 🔴 Alerte (°C)<input id="env-tc" type="number" min="${(cur.tWarn ?? 30) + 1}" max="120" value="${Math.max((cur.tWarn ?? 30) + 1, cur.tCrit ?? 40)}"></label>
+          <label class="tt-env-field">Humidité 🔴 Alerte (%)<input id="env-hc" type="number" min="${(cur.hWarn ?? 45) + 1}" max="100" value="${Math.max((cur.hWarn ?? 45) + 1, cur.hCrit ?? 55)}"></label>
         </div>
         <label class="tt-env-field">Effet visuel en cas d'alerte
           <select id="env-effect">
@@ -3178,7 +3178,7 @@ class TigerTagCard extends HTMLElement {
     const lockBtn = document.createElement("button");
     lockBtn.type = "button";
     lockBtn.className = "tt-rk-lock" + (this._rackLayoutLocked ? "" : " unlocked");
-    lockBtn.textContent = this._rackLayoutLocked ? "🔒 Déplacer les racks" : "🔓 Verrouiller la disposition";
+    lockBtn.textContent = this._rackLayoutLocked ? "🔒 Gestion des racks" : "🔓 Verrouiller la gestion";
     lockBtn.addEventListener("click", () => {
       this._rackLayoutLocked = !this._rackLayoutLocked;
       this._renderRacksView(filteredSpools);
