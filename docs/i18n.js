@@ -1,7 +1,7 @@
 // Traduction de la page : le français d'index.html est la source et sert de clé.
 (() => {
   const LANGS = {
-    fr: "Français", en: "English", de: "Deutsch", es: "Español", it: "Italiano", nl: "Nederlands",
+    en: "English", fr: "Français", de: "Deutsch", es: "Español", it: "Italiano", nl: "Nederlands",
     pl: "Polski", pt: "Português", "pt-BR": "Português (Brasil)", ru: "Русский", tr: "Türkçe", "zh-Hans": "简体中文",
   };
   const DICTS = (window.TT_I18N = window.TT_I18N || {});

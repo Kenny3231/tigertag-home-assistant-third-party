@@ -1,104 +1,104 @@
-[Français](README.md) · [English](readme/README.en.md) · [Deutsch](readme/README.de.md) · [Español](readme/README.es.md) · [Italiano](readme/README.it.md) · [Nederlands](readme/README.nl.md) · [Polski](readme/README.pl.md) · [Português](readme/README.pt.md) · [Português (Brasil)](readme/README.pt-BR.md) · [Русский](readme/README.ru.md) · [Türkçe](readme/README.tr.md) · [简体中文](readme/README.zh-Hans.md)
+[English](README.md) · [Français](readme/README.fr.md) · [Deutsch](readme/README.de.md) · [Español](readme/README.es.md) · [Italiano](readme/README.it.md) · [Nederlands](readme/README.nl.md) · [Polski](readme/README.pl.md) · [Português](readme/README.pt.md) · [Português (Brasil)](readme/README.pt-BR.md) · [Русский](readme/README.ru.md) · [Türkçe](readme/README.tr.md) · [简体中文](readme/README.zh-Hans.md)
 
-🌐 **[Site de présentation](https://kenny3231.github.io/tigertag-home-assistant-third-party/?lang=fr)**
+🌐 **[Website](https://kenny3231.github.io/tigertag-home-assistant-third-party/?lang=en)**
 
-# tigertag-home-assistant-third-party — Intégration Home Assistant
+# tigertag-home-assistant-third-party — Home Assistant integration
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![GitHub release](https://img.shields.io/github/release/Kenny3231/tigertag-home-assistant-third-party.svg)](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases)
 ![Maintenance](https://img.shields.io/maintenance/yes/2026.svg)
 
-> **⚠️ Avertissement** : Cette intégration est un projet communautaire **non officiel et non affilié** à TigerTag Project. Elle utilise l'API publique de TigerTag et n'est pas endorsée, soutenue ou maintenue par TigerTag Project.
+> **⚠️ Warning**: This integration is an **unofficial community project, not affiliated** with TigerTag Project. It uses TigerTag's public API and is not endorsed, supported or maintained by TigerTag Project.
 
 ---
 
-## À propos
+## About
 
-Cette intégration Home Assistant permet de synchroniser votre inventaire de bobines de filament [TigerTag](https://tigertag.io) directement dans Home Assistant.
+This Home Assistant integration synchronises your [TigerTag](https://tigertag.io) filament spool inventory directly into Home Assistant.
 
-Elle inclut :
-- Une **intégration HA** (sensors, entités number) pour chaque bobine
-- Une **carte Lovelace custom** (`tigertag-card`) pour gérer visuellement votre stock
-
----
-
-## Fonctionnalités
-
-- 📦 **Inventaire synchronisé** — toutes vos bobines TigerTag dans HA (rafraîchissement toutes les 5 min + bouton manuel)
-- ⚖️ **Modification du poids** — modifiez le poids restant directement depuis la carte ou via service HA
-- 🔗 **Twin Tag** — déduplication automatique des bobines avec 2 puces RFID, propagation rack/poids sur les deux UIDs
-- 🖼️ **Images produit** — photo officielle pour les TigerTag+, SVG coloré dynamique pour les TigerTag classiques
-- 🗄️ **Racks de stockage** — assignez chaque bobine à un rack, un niveau (A, B, C…) et une position (1, 2, 3…)
-- 🏭 **Intégration Bambu Lab** — envoi de la configuration filament vers l'AMS de votre imprimante
-- 🧱 **Vue Racks** — racks et AMS visuels, glisser-déposer, emplacements bloquables, sondes température / humidité avec alertes
-- 🔄 **Réglages partagés** — la disposition de la vue Racks est enregistrée dans Home Assistant et identique sur tous vos appareils
-- 🏆 **Partie sociale (option)** — quêtes, TigerSquad, trophées, amis
-- 📊 **Sensor statistiques** — nombre de bobines, poids total, stock faible, bobines dans l'AMS, grille des racks
-- 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
-- 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
-- 🌍 **Traductions** — Français, English, Deutsch, Español, Italiano, Nederlands, Polski, Português, Português (Brasil), Русский, Türkçe, 简体中文
-- 🔐 **Sécurité v3** — mot de passe jamais stocké, écritures Firestore atomiques et validées
+It includes:
+- An **HA integration** (sensors, number entities) for each spool
+- A **custom Lovelace card** (`tigertag-card`) to manage your stock visually
 
 ---
 
-## Prérequis
+## Features
 
-- Home Assistant 2024.1 ou supérieur
-- Compte TigerTag
-- [HACS](https://hacs.xyz) installé
+- 📦 **Synchronised inventory** — all your TigerTag spools in HA (refresh every 5 min + manual button)
+- ⚖️ **Weight editing** — change the remaining weight directly from the card or via an HA service
+- 🔗 **Twin Tag** — automatic deduplication of spools with 2 RFID chips, rack/weight propagated to both UIDs
+- 🖼️ **Product images** — official photo for TigerTag+, dynamic coloured SVG for classic TigerTags
+- 🗄️ **Storage racks** — assign each spool to a rack, a level (A, B, C…) and a position (1, 2, 3…)
+- 🏭 **Bambu Lab integration** — send the filament configuration to your printer's AMS
+- 🧱 **Rack view** — visual racks and AMS, drag and drop, lockable slots, temperature / humidity sensors with alerts
+- 🔄 **Shared settings** — the Rack view layout is stored in Home Assistant and is identical on all your devices
+- 🏆 **Social features (option)** — quests, TigerSquad, trophies, friends
+- 📊 **Statistics sensor** — number of spools, total weight, low stock, spools in the AMS, rack grid
+- 🌡️ **Printing parameters** — nozzle/bed temperatures and drying exposed as attributes
+- 🗑️ **Automatic cleanup** — spools deleted in the TigerTag app disappear from HA
+- 🌍 **Translations** — Français, English, Deutsch, Español, Italiano, Nederlands, Polski, Português, Português (Brasil), Русский, Türkçe, 简体中文
+- 🔐 **v3 security** — password never stored, atomic and validated Firestore writes
 
-### Optionnel
-- Intégration [ha-bambulab](https://github.com/greghesp/ha-bambulab) pour l'envoi vers l'AMS Bambu Lab
+---
+
+## Requirements
+
+- Home Assistant 2024.1 or later
+- TigerTag account
+- [HACS](https://hacs.xyz) installed
+
+### Optional
+- [ha-bambulab](https://github.com/greghesp/ha-bambulab) integration for sending to the Bambu Lab AMS
 
 ---
 
 ## Installation via HACS
 
-### Méthode recommandée (HACS)
+### Recommended method (HACS)
 
-1. Ouvrez HACS dans Home Assistant
-2. Cliquez sur le menu ⋮ → **Dépôts personnalisés**
-3. Ajoutez l'URL : `https://github.com/Kenny3231/tigertag-home-assistant-third-party`
-4. Catégorie : **Intégration**
-5. Cliquez sur **TigerTag** → **Télécharger**
-6. Redémarrez Home Assistant
+1. Open HACS in Home Assistant
+2. Click the ⋮ menu → **Custom repositories**
+3. Add the URL: `https://github.com/Kenny3231/tigertag-home-assistant-third-party`
+4. Category: **Integration**
+5. Click **TigerTag** → **Download**
+6. Restart Home Assistant
 
-### Installation manuelle
+### Manual installation
 
-1. Copiez le dossier `custom_components/tigertag/` dans votre dossier `config/custom_components/`
-2. Redémarrez Home Assistant
+1. Copy the `custom_components/tigertag/` folder into your `config/custom_components/` folder
+2. Restart Home Assistant
 
 ---
 
 ## Configuration
 
-### 1. Ajouter l'intégration
+### 1. Add the integration
 
-**Paramètres → Appareils et services → Ajouter une intégration → TigerTag**
+**Settings → Devices & services → Add integration → TigerTag**
 
-Choisissez votre mode d'authentification :
+Choose your authentication mode:
 
-#### Mode Email / Mot de passe
-Renseignez votre adresse e-mail et mot de passe TigerTag. Le mot de passe sert **uniquement** à obtenir
-un jeton de session Firebase : il n'est **jamais enregistré** dans Home Assistant (depuis la v3).
-Si la session expire, Home Assistant affiche une notification « Réauthentification requise ».
+#### Email / password mode
+Enter your TigerTag email address and password. The password is used **only** to obtain
+a Firebase session token: it is **never stored** in Home Assistant (since v3).
+If the session expires, Home Assistant shows a “Reauthentication required” notification.
 
-#### Mode Token
-Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.1.0.exe](TigerTag-Token%201.1.0.exe) (source : [tools/tigertag-token](tools/tigertag-token)) disponible sur GitHub. L'adresse e-mail est optionnelle dans ce mode.
+#### Token mode
+Paste the Firebase refresh token obtained with the [TigerTag-Token 1.1.0.exe](TigerTag-Token%201.1.0.exe) application (source: [tools/tigertag-token](tools/tigertag-token)) available on GitHub. The email address is optional in this mode.
 
 ### 2. Options
 
-**Paramètres → Appareils et services → TigerTag → Configurer** :
+**Settings → Devices & services → TigerTag → Configure**:
 
-| Option | Défaut | Description |
-|--------|--------|-------------|
-| Intervalle de rafraîchissement | 5 min | Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
-| Seuil de stock faible | 250 g | Utilisé par le capteur statistiques et les cartes |
-| Activer la partie sociale et gamification | désactivée | Quêtes, TigerSquad, XP, puces, soutien, trophées, amis, notifications (appareil « TigerTag Social ») |
+| Option | Default | Description |
+|--------|---------|-------------|
+| Refresh interval | 5 min | Minimum 5 min (TigerTag recommendation to limit the Firestore load) |
+| Low stock threshold | 250 g | Used by the statistics sensor and the cards |
+| Enable social & gamification features | disabled | Quests, TigerSquad, XP, chips, support, trophies, friends, notifications (“TigerTag Social” device) |
 
-### 3. Ajouter les ressources Lovelace (mode YAML uniquement)
+### 3. Add the Lovelace resources (YAML mode only)
 
-Les fichiers sont servis directement par l'intégration. En **mode YAML**, ajoutez dans `configuration.yaml` :
+The files are served directly by the integration. In **YAML mode**, add to `configuration.yaml`:
 
 ```yaml
 lovelace:
@@ -117,18 +117,18 @@ lovelace:
       type: module
 ```
 
-En **mode UI**, la ressource est enregistrée automatiquement.
+In **UI mode**, the resource is registered automatically.
 
-### 4. Ajouter les cartes au dashboard
+### 4. Add the cards to the dashboard
 
-| Carte | Contenu |
-|-------|---------|
-| `custom:tigertag-card` | Inventaire : grille, tableau, racks et AMS |
-| `custom:tigertag-nfc-card` | Bobine scannée par NFC |
-| `custom:tigertag-quests-card` | Quêtes du jour (option sociale) |
-| `custom:tigertag-trophies-card` | Album des trophées (option sociale) |
-| `custom:tigertag-social-card` | Profil, amis, demandes, notifications (option sociale) |
-| `custom:tigertag-squad-card` | Badge TigerSquad (option sociale) |
+| Card | Content |
+|------|---------|
+| `custom:tigertag-card` | Inventory: grid, table, racks and AMS |
+| `custom:tigertag-nfc-card` | Spool scanned by NFC |
+| `custom:tigertag-quests-card` | Daily quests (social option) |
+| `custom:tigertag-trophies-card` | Trophy album (social option) |
+| `custom:tigertag-social-card` | Profile, friends, requests, notifications (social option) |
+| `custom:tigertag-squad-card` | TigerSquad badge (social option) |
 
 ```yaml
 type: custom:tigertag-card
@@ -139,136 +139,136 @@ grid_options:
 
 ---
 
-<!-- Partie mobile masquée pour le moment
-## Application mobile TigerHome NFC (Android)
+<!-- Mobile section hidden for now
+## TigerHome NFC mobile app (Android)
 
-L'app Flutter TigerHome NFC (≥ 1.6.0) est maintenue dans un dépôt local privé.
+The TigerHome NFC Flutter app (≥ 1.6.0) is maintained in a private local repository.
 
-1. Installez l'APK TigerHome NFC 1.6.0 sur le téléphone.
-2. Dans Home Assistant, ouvrez la carte TigerTag → bouton **QR** (ou le panneau *TigerHome NFC*), donnez un nom au téléphone → **Générer le QR d'appairage**.
-3. Dans l'app : **Configuration → Scanner QR** (ou code manuel). C'est tout.
+1. Install the TigerHome NFC 1.6.0 APK on the phone.
+2. In Home Assistant, open the TigerTag card → **QR** button (or the *TigerHome NFC* panel), give the phone a name → **Generate pairing QR**.
+3. In the app: **Configuration → Scan QR** (or manual code). That's all.
 
-Ensuite : posez le téléphone sur une bobine → la fiche s'ouvre (poids, emplacement, températures, TD HueForge,
-contenu de la puce décodé hors-ligne) et, si l'option est active, la carte TigerTag de Home Assistant affiche la même bobine.
+Then: put the phone on a spool → its sheet opens (weight, location, temperatures, HueForge TD,
+chip content decoded offline) and, if the option is enabled, the Home Assistant TigerTag card shows the same spool.
 
-### Modèle de sécurité
+### Security model
 
-| Avant (v1/v2) | Maintenant (v3) |
-|---------------|-----------------|
-| Token HA *longue durée* (accès **administrateur complet** à la maison) saisi dans la carte, stocké dans le `localStorage` du navigateur et mis **en clair dans le QR** | Le QR contient un **code à usage unique valable 10 min** ; l'app l'échange contre un **jeton d'appareil** |
-| Token stocké en clair dans les préférences Android | Jeton dans le **Keystore Android** (EncryptedSharedPreferences), sauvegardes Android désactivées |
-| Le token ouvrait toute l'API Home Assistant | Le jeton n'ouvre **que** `/api/tigertag/mobile/*` : inventaire, scan, poids — rien d'autre |
-| Aucune révocation | Liste des appareils + **révocation** dans la carte / le panneau |
-| Lib QR chargée depuis un CDN externe | Lib QR embarquée, servie par Home Assistant |
-| — | Home Assistant ne stocke que le **SHA-256** du jeton ; anti-bruteforce (429) + bannissement IP natif HA |
-| — | L'app refuse d'envoyer le jeton en **HTTP hors du réseau local** (HTTPS obligatoire à distance) |
+| Before (v1/v2) | Now (v3) |
+|----------------|----------|
+| *Long-lived* HA token (**full administrator** access to the home) typed into the card, stored in the browser's `localStorage` and put **in clear text in the QR** | The QR holds a **single-use code valid for 10 min**; the app exchanges it for a **device token** |
+| Token stored in clear text in Android preferences | Token in the **Android Keystore** (EncryptedSharedPreferences), Android backups disabled |
+| The token opened the whole Home Assistant API | The token opens **only** `/api/tigertag/mobile/*`: inventory, scan, weight — nothing else |
+| No revocation | Device list + **revocation** in the card / the panel |
+| QR library loaded from an external CDN | Embedded QR library, served by Home Assistant |
+| — | Home Assistant stores only the **SHA-256** of the token; anti-bruteforce (429) + native HA IP ban |
+| — | The app refuses to send the token over **HTTP outside the local network** (HTTPS required remotely) |
 
-API exposée (authentification `Authorization: Bearer ttm1.<id>.<secret>`) :
+Exposed API (authentication `Authorization: Bearer ttm1.<id>.<secret>`):
 
-| Méthode | Chemin | Rôle |
-|---------|--------|------|
-| POST | `/api/tigertag/mobile/pair` | échange du code d'appairage (sans jeton) |
-| GET / DELETE | `/api/tigertag/mobile/device` | état / désappairage par l'app |
-| GET | `/api/tigertag/mobile/inventory` | liste des bobines (twins dédupliqués) |
-| GET | `/api/tigertag/mobile/spool/{uid}` | fiche d'une bobine |
-| POST | `/api/tigertag/mobile/scan` | scan NFC (ouvre la fiche dans HA, résout les libellés de la puce) |
-| POST | `/api/tigertag/mobile/weight` | mise à jour du poids (twin inclus) |
-| GET | `/api/tigertag/mobile/states[/{entity_id}]` | équivalent filtré de `/api/states` : **uniquement** `sensor.tigertag_*` et slots AMS Bambu |
-| POST | `/api/tigertag/mobile/services/{service}` | services TigerTag uniquement (poids, tare, rack, AMS, scan, refresh) |
-| POST | `/api/tigertag/mobile/bambu_profiles` | profils filament Bambu pour une bobine + un slot AMS |
+| Method | Path | Role |
+|--------|------|------|
+| POST | `/api/tigertag/mobile/pair` | pairing code exchange (no token) |
+| GET / DELETE | `/api/tigertag/mobile/device` | status / unpairing by the app |
+| GET | `/api/tigertag/mobile/inventory` | spool list (twins deduplicated) |
+| GET | `/api/tigertag/mobile/spool/{uid}` | a spool's sheet |
+| POST | `/api/tigertag/mobile/scan` | NFC scan (opens the sheet in HA, resolves the chip labels) |
+| POST | `/api/tigertag/mobile/weight` | weight update (twin included) |
+| GET | `/api/tigertag/mobile/states[/{entity_id}]` | filtered equivalent of `/api/states`: **only** `sensor.tigertag_*` and Bambu AMS slots |
+| POST | `/api/tigertag/mobile/services/{service}` | TigerTag services only (weight, tare, rack, AMS, scan, refresh) |
+| POST | `/api/tigertag/mobile/bambu_profiles` | Bambu filament profiles for a spool + an AMS slot |
 
 ---
 
 -->
 
-## Entités créées
+## Created entities
 
-Pour chaque bobine TigerTag :
+For each TigerTag spool:
 
-| Entité | Type | Description |
+| Entity | Type | Description |
 |--------|------|-------------|
-| `sensor.tigertag_{uid}` | Sensor | Poids disponible + tous les attributs |
-| `number.tigertag_{uid}` | Number | Poids modifiable |
+| `sensor.tigertag_{uid}` | Sensor | Available weight + all attributes |
+| `number.tigertag_{uid}` | Number | Editable weight |
 
-### Sensor global
+### Global sensor
 
-| Entité | Description |
+| Entity | Description |
 |--------|-------------|
-| `sensor.tigertag_statistiques` | Statistiques globales + données des racks |
-| `sensor.tigertag_a_racheter`, `_valeur_stock` | Réapprovisionnement et valeur du stock |
-| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listes, panier, favoris, TigerScale |
-| `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Option sociale |
+| `sensor.tigertag_statistiques` | Global statistics + rack data |
+| `sensor.tigertag_a_racheter`, `_valeur_stock` | Restocking and stock value |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Lists, cart, favourites, TigerScale |
+| `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Social option |
 
-Événements pour vos automatisations (option sociale) : `tigertag_new_trophy`, `tigertag_friend_request`.
+Events for your automations (social option): `tigertag_new_trophy`, `tigertag_friend_request`.
 
-### Attributs du sensor bobine
+### Spool sensor attributes
 
-| Attribut | Description |
-|----------|-------------|
-| `uid` | Identifiant unique de la puce RFID |
-| `brand` | Marque |
-| `material` | Matériau (PLA, PETG, ABS…) |
-| `color_name` | Nom de la couleur |
-| `color_hex` | Couleur en hexadécimal (#rrggbb) |
-| `img_url` | URL de l'image produit (TigerTag+) |
-| `nozzle_temp_min/max` | Températures de buse recommandées |
-| `bed_temp_min/max` | Températures plateau recommandées |
-| `dry_temp` | Température de séchage |
-| `dry_time_hours` | Durée de séchage |
-| `ams_location` | Emplacement AMS Bambu Lab (ex: `sensor.p2s_ams_1_emplacement_1`) |
-| `rack_id` | Identifiant Firestore du rack |
-| `rack_level` | Niveau dans le rack (index 0-based, affiché A/B/C dans la carte) |
-| `rack_position` | Position dans le niveau (index 0-based, affiché 1/2/3 dans la carte) |
-| `has_twin` | `true` si la bobine a 2 puces RFID |
-| `twin_uid` | UID de la puce jumelle |
-| `is_plus` | `true` si TigerTag+ / TigerData+ |
-| `tier` | `TigerTag`, `TigerTag+`, `TigerTag Init`, `TigerData`, `TigerData+` (terminologie officielle) |
-| `td` | Transmission Distance HueForge |
-| `message` / `emoji` | Message libre de la puce |
-| `low_stock` | `true` sous le seuil configuré |
-| `container_weight` | Tare officielle (g) |
-| `link_msds/tds/rohs/reach` | Liens vers les fiches techniques |
+| Attribute | Description |
+|-----------|-------------|
+| `uid` | Unique identifier of the RFID chip |
+| `brand` | Brand |
+| `material` | Material (PLA, PETG, ABS…) |
+| `color_name` | Colour name |
+| `color_hex` | Colour in hexadecimal (#rrggbb) |
+| `img_url` | Product image URL (TigerTag+) |
+| `nozzle_temp_min/max` | Recommended nozzle temperatures |
+| `bed_temp_min/max` | Recommended bed temperatures |
+| `dry_temp` | Drying temperature |
+| `dry_time_hours` | Drying duration |
+| `ams_location` | Bambu Lab AMS slot (e.g. `sensor.p2s_ams_1_emplacement_1`) |
+| `rack_id` | Firestore identifier of the rack |
+| `rack_level` | Level in the rack (0-based index, shown as A/B/C in the card) |
+| `rack_position` | Position in the level (0-based index, shown as 1/2/3 in the card) |
+| `has_twin` | `true` if the spool has 2 RFID chips |
+| `twin_uid` | UID of the twin chip |
+| `is_plus` | `true` if TigerTag+ / TigerData+ |
+| `tier` | `TigerTag`, `TigerTag+`, `TigerTag Init`, `TigerData`, `TigerData+` (official terminology) |
+| `td` | HueForge Transmission Distance |
+| `message` / `emoji` | Free message from the chip |
+| `low_stock` | `true` below the configured threshold |
+| `container_weight` | Official tare (g) |
+| `link_msds/tds/rohs/reach` | Links to the technical data sheets |
 
-### Attributs du sensor statistiques
+### Statistics sensor attributes
 
-| Attribut | Description |
-|----------|-------------|
-| `count_unique` | Nombre de bobines uniques |
-| `total_weight_kg` | Poids total du stock (kg) |
-| `count_low_stock` | Bobines sous le seuil de stock faible (option, 250 g par défaut) |
-| `low_stock_uids` | Liste des UID en stock faible (pratique pour les automatisations) |
-| `count_digital` | Bobines TigerData (sans puce) |
-| `racks` | Grille complète des racks avec position de chaque bobine |
-| `ui_settings` | Préférences partagées de la vue Racks |
+| Attribute | Description |
+|-----------|-------------|
+| `count_unique` | Number of unique spools |
+| `total_weight_kg` | Total stock weight (kg) |
+| `count_low_stock` | Spools below the low stock threshold (option, 250 g by default) |
+| `low_stock_uids` | List of low stock UIDs (handy for automations) |
+| `count_digital` | TigerData spools (without chip) |
+| `racks` | Complete rack grid with the position of each spool |
+| `ui_settings` | Shared preferences of the Rack view |
 
 ---
 
-## Services disponibles
+## Available services
 
 ### `tigertag.update_spool_weight`
-Met à jour le poids d'une bobine. Gère automatiquement les Twin Tags.
+Updates a spool's weight. Handles Twin Tags automatically.
 
 ```yaml
 service: tigertag.update_spool_weight
 data:
   uid: "1D01FDF60D1080"
   weight: 750
-  container_weight: 0  # tare déjà soustraite par la carte
+  container_weight: 0  # tare already subtracted by the card
 ```
 
 ### `tigertag.set_spool_rack`
-Assigne une bobine à un rack, un niveau et une position. Propagé automatiquement au Twin Tag. Libère l'occupant précédent du slot si conflit.
+Assigns a spool to a rack, a level and a position. Automatically propagated to the Twin Tag. Frees the slot's previous occupant in case of conflict.
 
 ```yaml
 service: tigertag.set_spool_rack
 data:
   uid: "1D01FDF60D1080"
   rack_id: "s532byruI7MAwacTHus0"
-  level: 0      # 0 = niveau A
+  level: 0      # 0 = level A
   position: 2   # 0-based
 ```
 
-Pour retirer une bobine du rack :
+To remove a spool from the rack:
 ```yaml
 service: tigertag.set_spool_rack
 data:
@@ -277,7 +277,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Envoie la configuration filament vers un emplacement AMS Bambu Lab. Retire automatiquement la bobine de son rack.
+Sends the filament configuration to a Bambu Lab AMS slot. Automatically removes the spool from its rack.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -287,7 +287,7 @@ data:
 ```
 
 ### `tigertag.set_spool_tare`
-Définit une tare personnalisée (masterspool non officiel).
+Sets a custom tare (unofficial masterspool).
 
 ```yaml
 service: tigertag.set_spool_tare
@@ -297,27 +297,27 @@ data:
 ```
 
 ### `tigertag.set_spool_container`
-Change le support (Masterspool) d'une bobine ; la tare suit. Champs : `uid`, `container_id` (liste dans l'attribut `containers` de `sensor.tigertag_statistiques`).
+Changes a spool's body (Masterspool); the tare follows. Fields: `uid`, `container_id` (list in the `containers` attribute of `sensor.tigertag_statistiques`).
 
 ### `tigertag.toggle_rack_slot_lock`
-Bloque ou débloque un emplacement. Champs : `rack_id`, `level` (0 = A), `position` (0 = 1), `depth` (facultatif, 0 = devant).
+Locks or unlocks a slot. Fields: `rack_id`, `level` (0 = A), `position` (0 = 1), `depth` (optional, 0 = front).
 
 ### `tigertag.fetch_bambu_profiles`
-Récupère les profils filament proposés par l'imprimante Bambu Lab pour une bobine. Champs : `device_id`, `uid`.
+Retrieves the filament profiles offered by the Bambu Lab printer for a spool. Fields: `device_id`, `uid`.
 
 ### `tigertag.save_ui_settings`
-Enregistre les préférences de la vue Racks (utilisé par la carte). Champs facultatifs : `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` ou `photo`).
+Saves the Rack view preferences (used by the card). Optional fields: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` or `photo`).
 
 ### `tigertag.refresh`
-Force un rafraîchissement immédiat de l'inventaire.
+Forces an immediate inventory refresh.
 
 ```yaml
 service: tigertag.refresh
 ```
 
 ### `tigertag.nfc_scan`
-Ouvre la fiche d'une bobine dans les cartes TigerTag (événement `tigertag_nfc_scan`). Pratique avec une
-étiquette NFC lue par l'app compagnon Home Assistant.
+Opens a spool's sheet in the TigerTag cards (`tigertag_nfc_scan` event). Handy with an
+NFC sticker read by the Home Assistant companion app.
 
 ```yaml
 service: tigertag.nfc_scan
@@ -325,25 +325,25 @@ data:
   uid: "1D01FDF60D1080"
 ```
 
-> Depuis la v3, tous les services **échouent explicitement** (UID inconnu, slot verrouillé, rack hors limites,
-> écriture Firestore refusée…) au lieu d'ignorer l'erreur : la carte affiche un message.
+> Since v3, all services **fail explicitly** (unknown UID, locked slot, rack out of range,
+> Firestore write refused…) instead of ignoring the error: the card shows a message.
 
 ---
 
-## Règles métier importantes
+## Important business rules
 
-- **Rack ↔ AMS exclusifs** : assigner un rack efface l'emplacement AMS, et vice versa
-- **Un seul occupant par slot** : assigner une bobine à un slot occupé éjecte automatiquement l'occupant
-- **Firebase prioritaire** : en cas de désynchronisation, les données Firestore ont toujours raison au prochain refresh
-- **Twin Tag** : toutes les opérations rack et poids sont propagées aux deux UIDs dans **un seul commit Firestore atomique**
-- **Slots verrouillés** : les `lockedSlots` définis dans Tiger Studio Manager sont respectés
-- **Jamais de création** : une écriture vers une bobine inexistante est refusée (`currentDocument.exists`)
+- **Rack ↔ AMS are exclusive**: assigning a rack clears the AMS slot, and vice versa
+- **One occupant per slot**: assigning a spool to an occupied slot automatically ejects the occupant
+- **Firebase takes precedence**: if out of sync, Firestore data always wins at the next refresh
+- **Twin Tag**: all rack and weight operations are propagated to both UIDs in **a single atomic Firestore commit**
+- **Locked slots**: the `lockedSlots` defined in Tiger Studio Manager are respected
+- **Never creates**: a write to a non-existent spool is refused (`currentDocument.exists`)
 
 ---
 
-## Exemples d'automatisations
+## Automation examples
 
-### Alerte stock faible
+### Low stock alert
 ```yaml
 automation:
   trigger:
@@ -359,37 +359,37 @@ automation:
 
 ---
 
-## Carte Lovelace — tigertag-card
+## Lovelace card — tigertag-card
 
-La carte est automatiquement disponible après installation.
+The card is automatically available after installation.
 
-### Fonctionnalités de la carte
-- Trois vues : grille (image produit ou SVG coloré), tableau (lieu, couleur, date de mise à jour) et racks
-- Filtre par couleur, badges Refill / TD / Favoris, ouverture automatique après un scan NFC
-- Détail d'une bobine en panneau latéral ou fenêtre centrée, avec boutons de poids rapides
-- Recherche par marque, matériau, couleur, UID
-- Filtres par rack, AMS, stock faible
-- Panneau latéral avec détail complet, modification du poids, gestion emplacement
-- Sélection rack avec indicateurs 🟢 libre / 🔴 occupé par niveau (A/B/C) et position (1/2/3…)
-- Détection automatique des imprimantes Bambu Lab et leurs trays AMS
-- Déduplication automatique des Twin Tags
-- Mise à jour différentielle de l'affichage (pas de clignotement au survol)
+### Card features
+- Three views: grid (product image or coloured SVG), table (location, colour, update date) and racks
+- Colour filter, Refill / TD / Favorites badges, automatic opening after an NFC scan
+- Spool details in a side panel or centred window, with quick weight buttons
+- Search by brand, material, colour, UID
+- Filters by rack, AMS, low stock
+- Side panel with full details, weight editing, location management
+- Rack selection with 🟢 free / 🔴 occupied indicators per level (A/B/C) and position (1/2/3…)
+- Automatic detection of Bambu Lab printers and their AMS trays
+- Automatic deduplication of Twin Tags
+- Differential display updates (no flickering on hover)
 
-### Vue Racks
-- Modes **🎨 Jauge** ou **🖼️ Photos**, étages en escalier 3D, AMS / EXT. des imprimantes Bambu Lab (déposer une bobine ouvre le choix du profil filament)
-- Menu **⚙️ Options** : style, position de la zone « Non rangées » (haut, bas, gauche, droite), statistiques affichées, racks masqués, blocage d'emplacements
-- **Gestion des racks** : déplacement avec aimantation, replacement automatique sans chevauchement, couleur par rack et imprimante
-- **Sondes & Seuils** : température et humidité par rack, étage, rang, imprimante ou AMS, seuils Attention / Alerte et effets visuels
-- Ces réglages sont enregistrés dans Home Assistant et partagés entre navigateurs ; ceux d'un navigateur sont repris automatiquement si Home Assistant n'en a pas encore
+### Rack view
+- **🎨 Gauge** or **🖼️ Photos** modes, 3D stepped shelves, AMS / EXT. of Bambu Lab printers (dropping a spool opens the filament profile choice)
+- **⚙️ Options** menu: style, position of the “Unstored” area (top, bottom, left, right), statistics displayed, hidden racks, slot locking
+- **Manage racks**: moving with snapping, automatic repositioning without overlap, colour per rack and printer
+- **Sensors & thresholds**: temperature and humidity per rack, shelf, row, printer or AMS, Warning / Alert thresholds and visual effects
+- These settings are stored in Home Assistant and shared between browsers; those of a browser are picked up automatically if Home Assistant has none yet
 
-### Configuration YAML
+### YAML configuration
 ```yaml
 type: custom:tigertag-card
 title: Mon stock de filaments
-default_view: racks     # grid (défaut), table ou racks
-panel_mode: drawer      # drawer (panneau latéral) ou modal (fenêtre centrée)
-nfc_selection: true     # ouvre la fiche après un scan NFC
-default_tab: info       # info, weight ou location
+default_view: racks     # grid (default), table or racks
+panel_mode: drawer      # drawer (side panel) or modal (centred window)
+nfc_selection: true     # opens the sheet after an NFC scan
+default_tab: info       # info, weight or location
 tabs:
   info: true
   weight: true
@@ -398,9 +398,9 @@ tabs:
 
 ---
 
-## Débogage
+## Debugging
 
-Activez les logs détaillés dans `configuration.yaml` :
+Enable detailed logs in `configuration.yaml`:
 
 ```yaml
 logger:
@@ -413,29 +413,29 @@ logger:
 
 ## Contributions
 
-Les contributions sont les bienvenues ! N'hésitez pas à ouvrir une issue ou une pull request.
+Contributions are welcome! Feel free to open an issue or a pull request.
 
-### Structure du projet
+### Project structure
 
 ```
 custom_components/tigertag/
-├── __init__.py          # Setup, migration v3, fichiers front
-├── api.py               # Client Firebase REST (auth, Firestore paginé, commits atomiques)
-├── services.py          # Services HA (validation, erreurs explicites)
-├── diagnostics.py       # Diagnostics (données sensibles masquées)
-├── bambu.py             # Traduction TigerTag → protocole AMS Bambu Lab
-├── config_flow.py       # Interface de configuration HA (email/password ou token)
-├── const.py             # Constantes
+├── __init__.py          # Setup, v3 migration, front-end files
+├── api.py               # Firebase REST client (auth, paginated Firestore, atomic commits)
+├── services.py          # HA services (validation, explicit errors)
+├── diagnostics.py       # Diagnostics (sensitive data redacted)
+├── bambu.py             # TigerTag → Bambu Lab AMS protocol translation
+├── config_flow.py       # HA configuration interface (email/password or token)
+├── const.py             # Constants
 ├── coordinator.py       # DataUpdateCoordinator
-├── helpers.py           # Fonctions partagées
-├── number.py            # Entités poids modifiables
-├── sensor.py            # Entités sensors + statistiques
-├── storage.py           # Persistance locale (emplacements AMS, profils, références)
-├── tigertag-card.js     # Carte Lovelace custom
-├── tigertag-nfc-card.js # Carte « scanner NFC »
-├── services.yaml        # Déclaration des services
-├── manifest.json        # Manifeste HACS
-└── translations/        # Traductions FR/EN/DE/ES/IT/NL/PL/PT/PT-BR/RU/TR/ZH-Hans
+├── helpers.py           # Shared functions
+├── number.py            # Editable weight entities
+├── sensor.py            # Sensor entities + statistics
+├── storage.py           # Local persistence (AMS slots, profiles, references)
+├── tigertag-card.js     # Custom Lovelace card
+├── tigertag-nfc-card.js # “NFC scanner” card
+├── services.yaml        # Service declarations
+├── manifest.json        # HACS manifest
+└── translations/        # FR/EN/DE/ES/IT/NL/PL/PT/PT-BR/RU/TR/ZH-Hans translations
     ├── fr.json
     ├── en.json
     ├── de.json
@@ -454,27 +454,27 @@ custom_components/tigertag/
 
 ```bash
 pip install pytest-homeassistant-custom-component
-pytest            # migration, config flow, services, sécurité
+pytest            # migration, config flow, services, security
 ```
 
 ---
 
 ## Licence
 
-Ce projet est sous licence **MIT**. Voir [LICENSE](LICENSE).
+This project is under the **MIT** licence. See [LICENSE](LICENSE).
 
 ---
 
-## Clause de non-responsabilité
+## Disclaimer
 
-Ce projet est **indépendant et non affilié** à TigerTag Project. Les marques TigerTag, TigerTag+ et TigerTag Studio sont la propriété de leurs détenteurs respectifs. L'utilisation de cette intégration se fait aux risques et périls de l'utilisateur. L'auteur décline toute responsabilité en cas de perte de données ou de dysfonctionnement.
+This project is **independent and not affiliated** with TigerTag Project. The TigerTag, TigerTag+ and TigerTag Studio trademarks are the property of their respective owners. Use of this integration is at the user's own risk. The author declines all liability for data loss or malfunction.
 
-Cette intégration utilise l'API publique de TigerTag. Son fonctionnement peut être affecté par des changements de l'API sans préavis.
+This integration uses TigerTag's public API. Its operation may be affected by API changes without notice.
 
 ---
 
-## Remerciements
+## Acknowledgements
 
-- [TigerTag Project](https://tigertag.io) pour leur système de gestion de filaments
-- [greghesp/ha-bambulab](https://github.com/greghesp/ha-bambulab) pour l'intégration Bambu Lab
-- La communauté Home Assistant
+- [TigerTag Project](https://tigertag.io) for their filament management system
+- [greghesp/ha-bambulab](https://github.com/greghesp/ha-bambulab) for the Bambu Lab integration
+- The Home Assistant community
