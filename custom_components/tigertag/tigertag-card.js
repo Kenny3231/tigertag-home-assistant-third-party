@@ -111,10 +111,11 @@ const CSS = `
 
 /* Vue Racks Studio+ (3D Escalier + Imprimantes + Drag & Drop libre) */
 .tt-racks-wrap { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
-.tt-rk-kpis { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tt-rk-kpis { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .tt-rk-kpi {
   background: var(--secondary-background-color); border: 1px solid var(--divider-color);
-  border-radius: 10px; padding: 6px 12px; min-width: 92px;
+  border-radius: 10px; padding: 6px 12px; width: 122px; min-height: 48px;
+  display: flex; flex-direction: column; justify-content: center; box-sizing: border-box;
 }
 .tt-rk-kpi strong { display: block; font-size: 14px; color: var(--primary-text-color); }
 .tt-rk-kpi span { font-size: 9px; letter-spacing: .06em; color: var(--secondary-text-color); text-transform: uppercase; font-weight: 700; }
@@ -141,8 +142,63 @@ const CSS = `
 .tt-rk-lock.block-mode { background: rgba(239,68,68,.16); border-color: var(--tt-red); color: var(--tt-red); }
 .tt-rk-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
+/* Menu d'options rapide vue Racks */
+.tt-rk-opts-wrap { position: relative; }
+.tt-rk-opts-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600; padding: 3px 11px; border-radius: 20px;
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color);
+  color: var(--primary-text-color); cursor: pointer; transition: all .15s; white-space: nowrap;
+}
+.tt-rk-opts-btn:hover, .tt-rk-opts-btn.open { border-color: var(--tt-green); color: var(--tt-green); }
+.tt-rk-opts-menu {
+  display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 80;
+  width: 280px; max-width: calc(100vw - 32px);
+  background: var(--card-background-color); border: 1px solid var(--divider-color);
+  border-radius: 14px; padding: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.55);
+  flex-direction: column; gap: 10px; color: var(--primary-text-color); box-sizing: border-box;
+}
+.tt-rk-opts-menu.open { display: flex; }
+.tt-rk-opts-sec {
+  background: var(--secondary-background-color); border: 1px solid var(--divider-color);
+  border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px;
+}
+.tt-rk-opts-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.tt-rk-opts-title {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--secondary-text-color);
+}
+.tt-rk-opts-pos {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+}
+.tt-rk-opts-pos button {
+  border: 1px solid var(--divider-color); background: var(--card-background-color);
+  color: var(--secondary-text-color); font-size: 10.5px; font-weight: 600;
+  padding: 5px 4px; border-radius: 7px; cursor: pointer; transition: all .13s;
+  white-space: nowrap;
+}
+.tt-rk-opts-pos button:hover { border-color: var(--tt-green); color: var(--primary-text-color); }
+.tt-rk-opts-pos button.active { background: var(--tt-green); border-color: var(--tt-green); color: #fff; }
+.tt-rk-opts-checks {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px;
+}
+.tt-rk-opts-checks.disabled { opacity: .4; pointer-events: none; }
+.tt-rk-opts-chk {
+  display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
+  color: var(--primary-text-color); cursor: pointer; user-select: none;
+}
+.tt-rk-opts-chk input { width: 14px; height: 14px; accent-color: var(--tt-green); cursor: pointer; margin: 0; }
+.tt-rk-opts-acts { display: flex; flex-direction: column; gap: 5px; }
+.tt-rk-opts-acts button { width: 100%; text-align: left; }
+
+.tt-rk-body { display: flex; gap: 12px; align-items: stretch; min-width: 0; }
+.tt-rk-body.is-stack { flex-direction: column; }
+.tt-rk-body.is-side { flex-direction: row; }
+
 .tt-rack-canvas {
-  position: relative; width: 100%; min-height: 360px; overflow: auto;
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 360px; overflow: auto;
   border-radius: 14px; border: 1px solid var(--divider-color);
   background: var(--secondary-background-color);
 }
@@ -164,7 +220,7 @@ const CSS = `
   position: absolute; background: var(--card-background-color);
   border: 1px solid var(--divider-color); border-radius: 14px;
   padding: 12px 14px; box-shadow: 0 6px 20px rgba(0,0,0,.22);
-  user-select: none;
+  user-select: none; transition: left .18s ease, top .18s ease;
 }
 .tt-rack-box.tinted {
   background: linear-gradient(145deg,
@@ -172,9 +228,14 @@ const CSS = `
     color-mix(in srgb, var(--box-col) 6%, var(--card-background-color)));
   border-color: color-mix(in srgb, var(--box-col) 50%, var(--divider-color));
 }
-.tt-rack-box.dragging-box { z-index: 50; box-shadow: 0 14px 36px rgba(0,0,0,.45); border-color: var(--tt-green); }
+.tt-rack-box.dragging-box { z-index: 50; box-shadow: 0 14px 36px rgba(0,0,0,.45); border-color: var(--tt-green); transition: none; }
 .tt-rack-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
-.tt-rack-tools { display: inline-flex; align-items: center; gap: 4px; }
+.tt-rack-tools {
+  position: absolute; top: -11px; right: 10px; z-index: 5;
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--card-background-color); border: 1px solid var(--divider-color);
+  border-radius: 999px; padding: 2px 6px; box-shadow: 0 3px 10px rgba(0,0,0,.35);
+}
 .tt-box-color {
   width: 20px; height: 20px; border: 1px solid var(--divider-color); border-radius: 50%;
   padding: 0; background: transparent; cursor: pointer; overflow: hidden;
@@ -432,16 +493,32 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-unplaced {
   background: var(--secondary-background-color); border: 1.5px dashed var(--divider-color);
   border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 54px;
-  transition: all .15s;
+  transition: all .15s; box-sizing: border-box;
 }
+.tt-unplaced.is-side {
+  flex: 0 0 205px; flex-direction: column; align-items: stretch; flex-wrap: nowrap;
+  gap: 8px; overflow-y: auto;
+}
+.tt-unplaced.is-side.is-photo { flex: 0 0 162px; }
+.tt-unplaced-items { display: contents; }
+.tt-unplaced.is-side .tt-unplaced-items { display: flex; flex-wrap: wrap; gap: 7px; align-content: flex-start; }
 .tt-unplaced.focus-unplaced { border-color: var(--tt-green); border-style: solid; box-shadow: 0 0 0 2px rgba(16,185,129,.22); }
 .tt-unplaced.drag-over { border-color: #f59e0b; background: rgba(245,158,11,.1); }
 .tt-unplaced-lbl { font-size: 11px; font-weight: 700; color: var(--secondary-text-color); margin-right: 4px; }
+.tt-unplaced-lbl small { font-weight: 500; opacity: .85; }
+.tt-unplaced.is-side .tt-unplaced-lbl { margin-right: 0; line-height: 1.3; }
+.tt-unplaced.is-side .tt-unplaced-lbl small { display: block; font-size: 9.5px; margin-top: 2px; }
 .tt-unplaced-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
   background: var(--card-background-color); border: 1px solid var(--divider-color);
   cursor: grab; font-size: 11px; font-weight: 600; color: var(--primary-text-color);
   transition: opacity .15s, border-color .15s, box-shadow .15s, transform .15s;
+}
+.tt-unplaced.is-side .tt-unplaced-chip { max-width: 100%; overflow: hidden; }
+.tt-unplaced.is-side .tt-unplaced-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+  .tt-rk-body.is-side { flex-direction: column; }
+  .tt-unplaced.is-side, .tt-unplaced.is-side.is-photo { flex: none; width: auto; }
 }
 .tt-unplaced-chip:hover { border-color: var(--tt-green); }
 .tt-unplaced-chip.dimmed { opacity: .22; filter: grayscale(.6); }
@@ -470,9 +547,15 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-tip-sub { font-size: 10px; color: #94a3b8; }
 .tt-tip-meta { display: flex; justify-content: space-between; font-size: 11px; margin-top: 4px; }
 
-.tt-filters {
-  display: flex; gap: 5px; padding: 8px 16px; flex-wrap: wrap;
+.tt-filters-bar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px; flex-wrap: wrap;
   border-bottom: 1px solid var(--divider-color);
+}
+.tt-filters {
+  display: flex; gap: 5px; flex-wrap: wrap; align-items: center;
+}
+.tt-filters-bar .tt-rk-lock, .tt-filters-bar .tt-rk-reset {
+  padding: 3px 10px; border-radius: 20px;
 }
 .tt-filter {
   font-size: 11px; padding: 3px 11px; border-radius: 20px;
@@ -1172,6 +1255,9 @@ class TigerTagCard extends HTMLElement {
     this._rackDepths  = {};     // { rack_id: depthIndex }
     this._rackLayoutLocked = true; // disposition verrouillée par défaut
     this._rackBlockMode    = false; // mode blocage/déblocage des slots au clic
+    this._rackOptsOpen     = false; // menu d'options rapide vue Racks
+    this._rackResizeObs    = null;  // ResizeObserver pour reflow responsive du canvas
+    this._lastRackCanvasW  = 0;
     this._rackViewStyle    = (localStorage.getItem("tigertag_rack_style") === "photo") ? "photo" : "gauge";
     this._editWeight  = null;
     this._initialized = false;
@@ -1188,13 +1274,20 @@ class TigerTagCard extends HTMLElement {
   /* ── Cycle de vie Web Component ──────────────────────────────────────── */
 
   connectedCallback() {
-    // Échap ferme la modale puis le panneau
+    // Échap ferme la modale, le menu options puis le panneau
     this._onKey = this._onKey || (e => {
       if (e.key !== "Escape") return;
       if (this._domQrOverlay?.classList.contains("open")) this._closeQrPopup();
+      else if (this._rackOptsOpen) this._closeRackOpts();
       else if (this._selected) this._closePanel();
     });
+    this._onDocClick = this._onDocClick || (e => {
+      if (!this._rackOptsOpen) return;
+      const wrap = this._domRackOptsHost?.querySelector(".tt-rk-opts-wrap");
+      if (wrap && !e.composedPath().includes(wrap)) this._closeRackOpts();
+    });
     window.addEventListener("keydown", this._onKey);
+    document.addEventListener("click", this._onDocClick);
     // Souscrire aux événements NFC dès que la carte est dans le DOM.
     // Si _hass n'est pas encore là, _subscribeNfc() sera rappelé depuis set hass.
     this._subscribeNfc();
@@ -1202,6 +1295,9 @@ class TigerTagCard extends HTMLElement {
 
   disconnectedCallback() {
     window.removeEventListener("keydown", this._onKey);
+    document.removeEventListener("click", this._onDocClick);
+    this._rackResizeObs?.disconnect();
+    this._rackResizeObs = null;
     clearInterval(this._qrTimer);
     // Libérer la souscription NFC quand la carte est retirée du DOM.
     this._unsubscribeNfc();
@@ -1255,7 +1351,7 @@ class TigerTagCard extends HTMLElement {
       defaultView:  cfg.default_view || 'grid',
       panelMode:    cfg.panel_mode   || 'drawer',
       nfcSelection: cfg.nfc_selection !== false,
-      showQr:       cfg.show_qr !== false,
+      showQr:       cfg.show_qr === true,
       showInfo:     tabs.info      !== false,
       showWeight:   tabs.weight    !== false,
       showLocation: tabs.location  !== false,
@@ -1508,7 +1604,7 @@ class TigerTagCard extends HTMLElement {
     tb.appendChild(refreshBtn);
 
     // Bouton QR code (config app NFC) — affiché selon config
-    if (this._config.showQr !== false) {
+    if (this._config.showQr) {
       const qrBtn = document.createElement("button");
       qrBtn.className = "tt-btn-refresh";
       qrBtn.title = "Appairer l'app mobile TigerTag NFC";
@@ -1584,10 +1680,16 @@ class TigerTagCard extends HTMLElement {
     colorWrap.append(hueBar, monoBar, clearColor);
     root.appendChild(colorWrap);
 
-    // Filtres
+    // Barre filtres (+ options rapides vue Racks alignées à droite au-dessus de la ligne)
+    const filterBar = document.createElement("div");
+    filterBar.className = "tt-filters-bar";
     this._domFilters = document.createElement("div");
     this._domFilters.className = "tt-filters";
-    root.appendChild(this._domFilters);
+    this._domRackOptsHost = document.createElement("div");
+    this._domRackOptsHost.className = "tt-rk-actions";
+    this._domRackOptsHost.style.display = "none";
+    filterBar.append(this._domFilters, this._domRackOptsHost);
+    root.appendChild(filterBar);
 
     // Grille
     const gw = document.createElement("div");
@@ -2133,6 +2235,8 @@ class TigerTagCard extends HTMLElement {
       this._domGrid.parentElement.style.display = "none";
       this._domTable.style.display = "";
       this._domRacks.style.display = "none";
+      if (this._domRackOptsHost) this._domRackOptsHost.style.display = "none";
+      this._rackOptsOpen = false;
       this._renderTable(spools, thr);
       return;
     }
@@ -2141,6 +2245,7 @@ class TigerTagCard extends HTMLElement {
       this._domGrid.parentElement.style.display = "none";
       this._domTable.style.display = "none";
       this._domRacks.style.display = "";
+      if (this._domRackOptsHost) this._domRackOptsHost.style.display = "";
       this._renderRacksView(spools);
       return;
     }
@@ -2148,6 +2253,8 @@ class TigerTagCard extends HTMLElement {
     this._domGrid.parentElement.style.display = "";
     this._domTable.style.display = "none";
     this._domRacks.style.display = "none";
+    if (this._domRackOptsHost) this._domRackOptsHost.style.display = "none";
+    this._rackOptsOpen = false;
 
     if (!spools.length) {
       this._domGrid.innerHTML = `<div class="tt-empty">Aucune bobine trouvée</div>`;
@@ -2205,6 +2312,29 @@ class TigerTagCard extends HTMLElement {
   }
   _saveRackLayout(layout) {
     try { localStorage.setItem("tigertag_rack_layout_v1", JSON.stringify(layout)); } catch {}
+  }
+
+  _loadRackPrefs() {
+    const defStats = { racks: true, occupied: true, free: true, locked: true, ams: true, unplaced: true };
+    try {
+      const raw = JSON.parse(localStorage.getItem("tigertag_rack_prefs_v1") || "{}");
+      const pos = ["top", "bottom", "left", "right"].includes(raw.unplacedPos) ? raw.unplacedPos : "bottom";
+      return {
+        unplacedPos: pos,
+        showStats: raw.showStats !== false,
+        stats: { ...defStats, ...(raw.stats && typeof raw.stats === "object" ? raw.stats : {}) },
+      };
+    } catch {
+      return { unplacedPos: "bottom", showStats: true, stats: defStats };
+    }
+  }
+  _saveRackPrefs(prefs) {
+    try { localStorage.setItem("tigertag_rack_prefs_v1", JSON.stringify(prefs)); } catch {}
+  }
+  _closeRackOpts() {
+    this._rackOptsOpen = false;
+    this._domRackOptsHost?.querySelector(".tt-rk-opts-menu")?.classList.remove("open");
+    this._domRackOptsHost?.querySelector(".tt-rk-opts-btn")?.classList.remove("open");
   }
 
   _loadEnvConfig() {
@@ -2656,6 +2786,89 @@ class TigerTagCard extends HTMLElement {
     }
   }
 
+  _reflowRackCanvas(canvas, layout, { movingBox = null, movingPos = null, save = false } = {}) {
+    const boxes = [...canvas.querySelectorAll(".tt-rack-box")];
+    if (!boxes.length) return;
+    const PAD = 12, GAP = 12;
+    const availW = canvas.clientWidth || this._domRacks?.clientWidth || 960;
+    this._lastRackCanvasW = availW;
+
+    const overlaps = (ax, ay, aw, ah, b) =>
+      ax < b.x + b.w + GAP && ax + aw + GAP > b.x &&
+      ay < b.y + b.h + GAP && ay + ah + GAP > b.y;
+
+    const items = boxes.map((box, idx) => {
+      const key = box.dataset.boxKey;
+      const saved = layout[key];
+      const hasSaved = saved && typeof saved.x === "number" && typeof saved.y === "number";
+      const isMoving = box === movingBox;
+      return {
+        box, key, idx, hasSaved, isMoving,
+        w: box.offsetWidth || 240,
+        h: box.offsetHeight || 120,
+        prefX: isMoving && movingPos ? movingPos.x : (hasSaved ? saved.x : null),
+        prefY: isMoving && movingPos ? movingPos.y : (hasSaved ? saved.y : null),
+      };
+    });
+
+    // Boîte déplacée en priorité, puis ordre naturel haut → bas, gauche → droite
+    items.sort((a, b) => {
+      if (a.isMoving !== b.isMoving) return a.isMoving ? -1 : 1;
+      if (a.hasSaved !== b.hasSaved) return a.hasSaved ? -1 : 1;
+      if (a.hasSaved && b.hasSaved) return (a.prefY - b.prefY) || (a.prefX - b.prefX) || (a.idx - b.idx);
+      return a.idx - b.idx;
+    });
+
+    const placed = [];
+    const results = new Map();
+
+    const findCompactSlot = (w, h, maxX) => {
+      const ys = [...new Set([PAD, ...placed.map(r => r.y), ...placed.map(r => r.y + r.h + GAP)])].sort((a, b) => a - b);
+      const xs = [...new Set([PAD, ...placed.map(r => r.x + r.w + GAP)])].filter(cx => cx <= maxX).sort((a, b) => a - b);
+      for (const cy of ys) {
+        for (const cx of xs) {
+          if (!placed.some(r => overlaps(cx, cy, w, h, r))) return { x: cx, y: cy };
+        }
+      }
+      const bottom = placed.reduce((m, r) => Math.max(m, r.y + r.h + GAP), PAD);
+      return { x: PAD, y: bottom };
+    };
+
+    for (const it of items) {
+      const maxX = Math.max(PAD, availW - it.w - PAD);
+      let x, y;
+      if (it.prefX !== null && it.prefY !== null && it.prefX <= maxX) {
+        x = Math.max(PAD, it.prefX);
+        y = Math.max(PAD, it.prefY);
+        // Pousse verticalement tant qu'il y a chevauchement
+        while (true) {
+          const hit = placed.find(r => overlaps(x, y, it.w, it.h, r));
+          if (!hit) break;
+          y = hit.y + hit.h + GAP;
+        }
+      } else {
+        ({ x, y } = findCompactSlot(it.w, it.h, maxX));
+      }
+      it.box.style.left = x + "px";
+      it.box.style.top  = y + "px";
+      placed.push({ x, y, w: it.w, h: it.h });
+      results.set(it.key, { it, x, y, maxX });
+    }
+
+    const realBottom = placed.reduce((m, r) => Math.max(m, r.y + r.h + 24), 380);
+    canvas.style.minHeight = realBottom + "px";
+
+    if (save) {
+      results.forEach(({ it, x, y, maxX }, key) => {
+        // Sauvegarde la boîte déplacée, et uniquement les boîtes poussées dont la position d'origine tenait dans l'écran
+        if (it.isMoving || (it.hasSaved && it.prefX <= maxX && (x !== it.prefX || y !== it.prefY))) {
+          layout[key] = { ...(layout[key] || {}), x, y };
+        }
+      });
+      this._saveRackLayout(layout);
+    }
+  }
+
   _makeMovableBox(box, boxKey, layout, canvas) {
     const handle = box.querySelector(".tt-drag-handle");
     if (!handle) return;
@@ -2672,23 +2885,33 @@ class TigerTagCard extends HTMLElement {
     });
     handle.addEventListener("pointermove", e => {
       if (!dragging) return;
-      const nx = Math.max(8, Math.round((origX + e.clientX - startX) / 12) * 12);
-      const ny = Math.max(8, Math.round((origY + e.clientY - startY) / 12) * 12);
-      box.style.left = nx + "px";
-      box.style.top  = ny + "px";
-      const needH = ny + box.offsetHeight + 28;
-      if (needH > canvas.offsetHeight) canvas.style.minHeight = needH + "px";
+      const PAD = 12, GAP = 12, SNAP = 10;
+      const availW = canvas.clientWidth || 960;
+      const bw = box.offsetWidth || 0, bh = box.offsetHeight || 0;
+      const maxX = Math.max(PAD, availW - bw - PAD);
+      let nx = Math.min(maxX, Math.max(PAD, Math.round((origX + e.clientX - startX) / 12) * 12));
+      let ny = Math.max(PAD, Math.round((origY + e.clientY - startY) / 12) * 12);
+      // Aimantage magnétique (écart exact de 12 px et alignement bords) par rapport aux autres boîtes
+      for (const other of canvas.querySelectorAll(".tt-rack-box")) {
+        if (other === box) continue;
+        const ox = parseFloat(other.style.left) || 0, oy = parseFloat(other.style.top) || 0;
+        const ow = other.offsetWidth || 0, oh = other.offsetHeight || 0;
+        for (const tx of [ox, ox + ow + GAP, ox - bw - GAP]) {
+          if (tx >= PAD && tx <= maxX && Math.abs(nx - tx) <= SNAP) { nx = tx; break; }
+        }
+        for (const ty of [oy, oy + oh + GAP, oy - bh - GAP]) {
+          if (ty >= PAD && Math.abs(ny - ty) <= SNAP) { ny = ty; break; }
+        }
+      }
+      this._reflowRackCanvas(canvas, layout, { movingBox: box, movingPos: { x: nx, y: ny } });
     });
     const finish = () => {
       if (!dragging) return;
       dragging = false;
       box.classList.remove("dragging-box");
-      layout[boxKey] = {
-        ...(layout[boxKey] || {}),
-        x: parseFloat(box.style.left) || 0,
-        y: parseFloat(box.style.top) || 0,
-      };
-      this._saveRackLayout(layout);
+      const fx = parseFloat(box.style.left) || 12;
+      const fy = parseFloat(box.style.top) || 12;
+      this._reflowRackCanvas(canvas, layout, { movingBox: box, movingPos: { x: fx, y: fy }, save: true });
     };
     handle.addEventListener("pointerup", finish);
     handle.addEventListener("pointercancel", finish);
@@ -2723,6 +2946,7 @@ class TigerTagCard extends HTMLElement {
     const racks = Object.values(this._getRacks()).sort((a, b) => (a.order || 0) - (b.order || 0));
     if (!racks.length) {
       this._domRacks.innerHTML = `<div class="tt-empty">Aucun rack configuré dans Tiger Studio</div>`;
+      this._domRackOptsHost?.replaceChildren();
       return;
     }
 
@@ -2749,34 +2973,26 @@ class TigerTagCard extends HTMLElement {
     const usableSlots = Math.max(0, totalSlots - totalLocked);
     const pctOcc = usableSlots ? Math.round((inRacks.length / usableSlots) * 100) : 0;
 
-    // 1. Barre KPIs Racks + contrôles (Jauge/Photos, Bloquer slots, Verrouiller disposition)
-    const kpis = document.createElement("div");
-    kpis.className = "tt-rk-kpis";
-    kpis.innerHTML = `
-      <div class="tt-rk-kpi"><strong>${racks.length}</strong><span>Racks</span></div>
-      <div class="tt-rk-kpi" style="min-width:140px"><strong>${inRacks.length} / ${usableSlots}</strong><span>Slots occupés</span><div class="tt-rk-bar"><i style="width:${pctOcc}%"></i></div></div>
-      <div class="tt-rk-kpi"><strong>${Math.max(0, usableSlots - inRacks.length)}</strong><span>Libres</span></div>
-      <div class="tt-rk-kpi"><strong>${totalLocked}</strong><span>Bloqués</span></div>
-      <div class="tt-rk-kpi"><strong>${inAms.length}</strong><span>Dans AMS</span></div>
-      <div class="tt-rk-kpi"><strong>${unplaced.length}</strong><span>Non rangées</span></div>
-    `;
-    const actions = document.createElement("div");
-    actions.className = "tt-rk-actions";
+    const prefs = this._loadRackPrefs();
+    const statDefs = [
+      { key: "racks",    label: "Racks",         html: `<div class="tt-rk-kpi"><strong>${racks.length}</strong><span>Racks</span></div>` },
+      { key: "occupied", label: "Slots occupés", html: `<div class="tt-rk-kpi"><strong>${inRacks.length} / ${usableSlots}</strong><span>Slots occupés</span><div class="tt-rk-bar"><i style="width:${pctOcc}%"></i></div></div>` },
+      { key: "free",     label: "Libres",        html: `<div class="tt-rk-kpi"><strong>${Math.max(0, usableSlots - inRacks.length)}</strong><span>Libres</span></div>` },
+      { key: "locked",   label: "Bloqués",       html: `<div class="tt-rk-kpi"><strong>${totalLocked}</strong><span>Bloqués</span></div>` },
+      { key: "ams",      label: "Dans AMS",      html: `<div class="tt-rk-kpi"><strong>${inAms.length}</strong><span>Dans AMS</span></div>` },
+      { key: "unplaced", label: "Non rangées",   html: `<div class="tt-rk-kpi"><strong>${unplaced.length}</strong><span>Non rangées</span></div>` },
+    ];
+    const visibleStats = prefs.showStats ? statDefs.filter(st => prefs.stats[st.key] !== false) : [];
 
-    const styleSeg = document.createElement("div");
-    styleSeg.className = "tt-rk-seg";
-    for (const [val, lbl] of [["gauge", "🎨 Jauge"], ["photo", "🖼️ Photos"]]) {
-      const b = document.createElement("button");
-      b.className = this._rackViewStyle === val ? "active" : "";
-      b.textContent = lbl;
-      b.addEventListener("click", () => {
-        this._rackViewStyle = val;
-        try { localStorage.setItem("tigertag_rack_style", val); } catch {}
-        this._renderRacksView(filteredSpools);
-      });
-      styleSeg.appendChild(b);
+    // 1. Barre KPIs Racks (masquée totalement si aucune stat active)
+    if (visibleStats.length) {
+      const kpis = document.createElement("div");
+      kpis.className = "tt-rk-kpis";
+      kpis.innerHTML = visibleStats.map(st => st.html).join("");
+      frag.appendChild(kpis);
     }
-    actions.appendChild(styleSeg);
+
+    const actionsFrag = document.createDocumentFragment();
 
     const layout = this._loadRackLayout();
     const trays = this._getBambuTrayEntities().sort((a, b) => a.entity_id.localeCompare(b.entity_id));
@@ -2797,34 +3013,29 @@ class TigerTagCard extends HTMLElement {
     const allBoxKeys = [...racks.map(r => "rack_" + r.id), ...[...printers.keys()].map(p => "printer_" + p)];
     const hiddenCount = allBoxKeys.filter(k => layout[k]?.hidden).length;
 
-    const visBtn = document.createElement("button");
-    visBtn.className = "tt-rk-lock" + (hiddenCount ? " unlocked" : "");
-    visBtn.title = "Choisir quels racks et imprimantes afficher";
-    visBtn.textContent = hiddenCount ? `👁️ ${hiddenCount} masqué${hiddenCount > 1 ? "s" : ""}` : "👁️ Afficher / Masquer";
-    visBtn.addEventListener("click", () => this._openVisibilityModal(racks, printers));
-    actions.appendChild(visBtn);
-
-    const blockBtn = document.createElement("button");
-    blockBtn.className = "tt-rk-lock" + (this._rackBlockMode ? " block-mode" : "");
-    blockBtn.title = "Cliquer sur un slot vide ou bloqué pour le bloquer/débloquer (ou clic droit à tout moment)";
-    blockBtn.textContent = this._rackBlockMode ? "🚫 Fin blocage slots" : "🚫 Bloquer slots";
-    blockBtn.addEventListener("click", () => {
-      this._rackBlockMode = !this._rackBlockMode;
-      this._renderRacksView(filteredSpools);
-    });
-    actions.appendChild(blockBtn);
-
-    const lockBtn = document.createElement("button");
-    lockBtn.className = "tt-rk-lock" + (this._rackLayoutLocked ? "" : " unlocked");
-    lockBtn.textContent = this._rackLayoutLocked ? "🔒 Déplacer les racks" : "🔓 Verrouiller la disposition";
-    lockBtn.addEventListener("click", () => {
-      this._rackLayoutLocked = !this._rackLayoutLocked;
-      this._renderRacksView(filteredSpools);
-    });
-    actions.appendChild(lockBtn);
-
+    // Raccourcis visibles uniquement lorsqu'un mode d'édition est actif
+    if (this._rackBlockMode) {
+      const exitBlock = document.createElement("button");
+      exitBlock.type = "button";
+      exitBlock.className = "tt-rk-lock block-mode";
+      exitBlock.textContent = "🚫 Fin blocage";
+      exitBlock.addEventListener("click", () => {
+        this._rackBlockMode = false;
+        this._renderRacksView(filteredSpools);
+      });
+      actionsFrag.appendChild(exitBlock);
+    }
     if (!this._rackLayoutLocked) {
+      const exitMove = document.createElement("button");
+      exitMove.type = "button";
+      exitMove.className = "tt-rk-lock unlocked";
+      exitMove.textContent = "🔓 Verrouiller";
+      exitMove.addEventListener("click", () => {
+        this._rackLayoutLocked = true;
+        this._renderRacksView(filteredSpools);
+      });
       const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
       resetBtn.className = "tt-rk-reset";
       resetBtn.textContent = "↺ Réinitialiser";
       resetBtn.addEventListener("click", () => {
@@ -2833,10 +3044,153 @@ class TigerTagCard extends HTMLElement {
         this._saveRackLayout(cur);
         this._renderRacksView(filteredSpools);
       });
-      actions.appendChild(resetBtn);
+      actionsFrag.append(exitMove, resetBtn);
     }
-    kpis.appendChild(actions);
-    frag.appendChild(kpis);
+
+    // Bouton + popover "Options" compact
+    const optsWrap = document.createElement("div");
+    optsWrap.className = "tt-rk-opts-wrap";
+    const optsBtn = document.createElement("button");
+    optsBtn.type = "button";
+    optsBtn.className = "tt-rk-opts-btn" + (this._rackOptsOpen ? " open" : "");
+    optsBtn.title = "Options rapides de la vue Racks";
+    optsBtn.textContent = "⚙️ Options";
+
+    const optsMenu = document.createElement("div");
+    optsMenu.className = "tt-rk-opts-menu" + (this._rackOptsOpen ? " open" : "");
+    // Empêche le click-outside sur document de fermer le menu après un re-render interne
+    optsMenu.addEventListener("click", e => e.stopPropagation());
+
+    optsBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      this._rackOptsOpen = !this._rackOptsOpen;
+      optsMenu.classList.toggle("open", this._rackOptsOpen);
+      optsBtn.classList.toggle("open", this._rackOptsOpen);
+    });
+
+    // Section Style (Jauge / Photos)
+    const secStyle = document.createElement("div");
+    secStyle.className = "tt-rk-opts-sec";
+    secStyle.innerHTML = `<div class="tt-rk-opts-head"><span class="tt-rk-opts-title">Affichage</span></div>`;
+    const styleSeg = document.createElement("div");
+    styleSeg.className = "tt-rk-seg";
+    styleSeg.style.width = "100%";
+    for (const [val, lbl] of [["gauge", "🎨 Jauge"], ["photo", "🖼️ Photos"]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.style.flex = "1";
+      b.className = this._rackViewStyle === val ? "active" : "";
+      b.textContent = lbl;
+      b.addEventListener("click", () => {
+        this._rackViewStyle = val;
+        try { localStorage.setItem("tigertag_rack_style", val); } catch {}
+        this._renderRacksView(filteredSpools);
+      });
+      styleSeg.appendChild(b);
+    }
+    secStyle.appendChild(styleSeg);
+    optsMenu.appendChild(secStyle);
+
+    // Section Position "Non rangées"
+    const secPos = document.createElement("div");
+    secPos.className = "tt-rk-opts-sec";
+    secPos.innerHTML = `<div class="tt-rk-opts-head"><span class="tt-rk-opts-title">Zone « Non rangées »</span></div>`;
+    const posGrid = document.createElement("div");
+    posGrid.className = "tt-rk-opts-pos";
+    for (const [val, lbl] of [["top", "⬆ Haut"], ["bottom", "⬇ Bas"], ["left", "⬅ Gauche"], ["right", "➡ Droite"]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = prefs.unplacedPos === val ? "active" : "";
+      b.textContent = lbl;
+      b.addEventListener("click", () => {
+        const next = { ...this._loadRackPrefs(), unplacedPos: val };
+        this._saveRackPrefs(next);
+        this._renderRacksView(filteredSpools);
+      });
+      posGrid.appendChild(b);
+    }
+    secPos.appendChild(posGrid);
+    optsMenu.appendChild(secPos);
+
+    // Section Statistiques (afficher/masquer globalement + choix individuel)
+    const secStats = document.createElement("div");
+    secStats.className = "tt-rk-opts-sec";
+    const statsHead = document.createElement("div");
+    statsHead.className = "tt-rk-opts-head";
+    statsHead.innerHTML = `<span class="tt-rk-opts-title">Statistiques</span>`;
+    const masterLbl = document.createElement("label");
+    masterLbl.className = "tt-rk-opts-chk";
+    masterLbl.innerHTML = `<input type="checkbox"${prefs.showStats ? " checked" : ""}><span>Afficher</span>`;
+    masterLbl.querySelector("input").addEventListener("change", e => {
+      const next = { ...this._loadRackPrefs(), showStats: e.target.checked };
+      this._saveRackPrefs(next);
+      this._renderRacksView(filteredSpools);
+    });
+    statsHead.appendChild(masterLbl);
+    secStats.appendChild(statsHead);
+
+    const checksWrap = document.createElement("div");
+    checksWrap.className = "tt-rk-opts-checks" + (prefs.showStats ? "" : " disabled");
+    statDefs.forEach(st => {
+      const lbl = document.createElement("label");
+      lbl.className = "tt-rk-opts-chk";
+      lbl.innerHTML = `<input type="checkbox"${prefs.stats[st.key] !== false ? " checked" : ""}><span>${st.label}</span>`;
+      lbl.querySelector("input").addEventListener("change", e => {
+        const cur = this._loadRackPrefs();
+        cur.stats[st.key] = e.target.checked;
+        this._saveRackPrefs(cur);
+        this._renderRacksView(filteredSpools);
+      });
+      checksWrap.appendChild(lbl);
+    });
+    secStats.appendChild(checksWrap);
+    optsMenu.appendChild(secStats);
+
+    // Section Actions (Afficher/Masquer, Bloquer slots, Déplacer les racks)
+    const secActs = document.createElement("div");
+    secActs.className = "tt-rk-opts-sec";
+    secActs.innerHTML = `<div class="tt-rk-opts-head"><span class="tt-rk-opts-title">Racks & Disposition</span></div>`;
+    const actsList = document.createElement("div");
+    actsList.className = "tt-rk-opts-acts";
+
+    const visBtn = document.createElement("button");
+    visBtn.type = "button";
+    visBtn.className = "tt-rk-lock" + (hiddenCount ? " unlocked" : "");
+    visBtn.title = "Choisir quels racks et imprimantes afficher";
+    visBtn.textContent = hiddenCount ? `👁️ Afficher / Masquer (${hiddenCount} masqué${hiddenCount > 1 ? "s" : ""})` : "👁️ Afficher / Masquer";
+    visBtn.addEventListener("click", () => {
+      this._closeRackOpts();
+      this._openVisibilityModal(racks, printers);
+    });
+    actsList.appendChild(visBtn);
+
+    const blockBtn = document.createElement("button");
+    blockBtn.type = "button";
+    blockBtn.className = "tt-rk-lock" + (this._rackBlockMode ? " block-mode" : "");
+    blockBtn.title = "Cliquer sur un slot vide ou bloqué pour le bloquer/débloquer (ou clic droit à tout moment)";
+    blockBtn.textContent = this._rackBlockMode ? "🚫 Fin blocage slots" : "🚫 Bloquer slots";
+    blockBtn.addEventListener("click", () => {
+      this._rackBlockMode = !this._rackBlockMode;
+      this._renderRacksView(filteredSpools);
+    });
+    actsList.appendChild(blockBtn);
+
+    const lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.className = "tt-rk-lock" + (this._rackLayoutLocked ? "" : " unlocked");
+    lockBtn.textContent = this._rackLayoutLocked ? "🔒 Déplacer les racks" : "🔓 Verrouiller la disposition";
+    lockBtn.addEventListener("click", () => {
+      this._rackLayoutLocked = !this._rackLayoutLocked;
+      this._renderRacksView(filteredSpools);
+    });
+    actsList.appendChild(lockBtn);
+
+    secActs.appendChild(actsList);
+    optsMenu.appendChild(secActs);
+
+    optsWrap.append(optsBtn, optsMenu);
+    actionsFrag.appendChild(optsWrap);
+    this._domRackOptsHost?.replaceChildren(actionsFrag);
 
     // 2. Canvas libre pour les Racks et les Imprimantes Bambu Lab
     const canvas = document.createElement("div");
@@ -2848,6 +3202,7 @@ class TigerTagCard extends HTMLElement {
 
     const placeBox = (box, key, estW, estH) => {
       const saved = layout[key];
+      box.dataset.boxKey = key;
       let x, y;
       if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
         x = saved.x; y = saved.y;
@@ -3161,13 +3516,18 @@ class TigerTagCard extends HTMLElement {
     });
 
     canvas.style.minHeight = maxBottom + "px";
-    frag.appendChild(canvas);
 
-    // 3. Zone "Non rangées" (dépôt pour retirer d'un rack)
-    const unp = document.createElement("div");
-    unp.className = "tt-unplaced" + (this._filter === "Non placées" ? " focus-unplaced" : "");
-    unp.innerHTML = `<span class="tt-unplaced-lbl">📦 Non rangées (déposer ici pour sortir d'un rack) :</span>`;
+    // 3. Zone "Non rangées" (positionnable haut / bas / gauche / droite)
+    const isSide = prefs.unplacedPos === "left" || prefs.unplacedPos === "right";
     const isPhotoView = this._rackViewStyle === "photo";
+    const unp = document.createElement("div");
+    unp.className = "tt-unplaced"
+      + (isSide ? " is-side" : "")
+      + (isPhotoView ? " is-photo" : "")
+      + (this._filter === "Non placées" ? " focus-unplaced" : "");
+    unp.innerHTML = `<span class="tt-unplaced-lbl">📦 Non rangées <small>(déposer ici pour sortir d'un rack)</small>${isSide ? "" : " :"}</span>`;
+    const unpItems = document.createElement("div");
+    unpItems.className = "tt-unplaced-items";
     unplaced.forEach(s => {
       const ch = document.createElement("div");
       if (isPhotoView) {
@@ -3192,8 +3552,9 @@ class TigerTagCard extends HTMLElement {
         e.dataTransfer.setData("text/plain", s.uid);
         this._domTip?.classList.remove("show");
       });
-      unp.appendChild(ch);
+      unpItems.appendChild(ch);
     });
+    unp.appendChild(unpItems);
     unp.addEventListener("dragover", e => { e.preventDefault(); unp.classList.add("drag-over"); });
     unp.addEventListener("dragleave", () => unp.classList.remove("drag-over"));
     unp.addEventListener("drop", e => {
@@ -3201,7 +3562,12 @@ class TigerTagCard extends HTMLElement {
       const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
       if (uid) this._dropSpoolUnplaced(uid);
     });
-    frag.appendChild(unp);
+
+    const body = document.createElement("div");
+    body.className = "tt-rk-body " + (isSide ? "is-side" : "is-stack");
+    if (prefs.unplacedPos === "top" || prefs.unplacedPos === "left") body.append(unp, canvas);
+    else body.append(canvas, unp);
+    frag.appendChild(body);
 
     // Remplacement atomique sans effondrement de hauteur → zéro saut de scroll
     this._domRacks.replaceChildren(frag);
@@ -3209,12 +3575,18 @@ class TigerTagCard extends HTMLElement {
       canvas.scrollLeft = prevScroll.left;
       canvas.scrollTop  = prevScroll.top;
     }
-    requestAnimationFrame(() => {
-      let realBottom = 380;
-      canvas.querySelectorAll(".tt-rack-box").forEach(b => {
-        realBottom = Math.max(realBottom, b.offsetTop + b.offsetHeight + 24);
+    if (!this._rackResizeObs && typeof ResizeObserver !== "undefined" && this._domRacks) {
+      this._rackResizeObs = new ResizeObserver(() => {
+        if (this._viewMode !== "racks") return;
+        const c = this._domRacks?.querySelector(".tt-rack-canvas");
+        if (!c || c.clientWidth === this._lastRackCanvasW) return;
+        this._reflowRackCanvas(c, this._loadRackLayout());
       });
-      canvas.style.minHeight = realBottom + "px";
+      this._rackResizeObs.observe(this._domRacks);
+    }
+
+    requestAnimationFrame(() => {
+      this._reflowRackCanvas(canvas, layout);
       this._domRacks.style.minHeight = "";
     });
   }
@@ -5289,7 +5661,7 @@ class TigerTagCardEditor extends HTMLElement {
       default_view:  cfg.default_view  || "grid",
       panel_mode:    cfg.panel_mode    || "drawer",
       nfc_selection: cfg.nfc_selection !== false,
-      show_qr:       cfg.show_qr !== false,
+      show_qr:       cfg.show_qr === true,
       tabs: {
         info:     tabs.info     !== false,
         weight:   tabs.weight   !== false,
@@ -5472,7 +5844,7 @@ class TigerTagCardEditor extends HTMLElement {
 
     const qrToggleInput = document.createElement("input");
     qrToggleInput.type = "checkbox";
-    qrToggleInput.checked = this._config.show_qr !== false;
+    qrToggleInput.checked = this._config.show_qr === true;
 
     const qrTrack = document.createElement("div"); qrTrack.className = "ed-toggle-track";
     const qrThumb = document.createElement("div"); qrThumb.className = "ed-toggle-thumb";

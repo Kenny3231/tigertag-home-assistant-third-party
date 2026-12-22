@@ -7,6 +7,21 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.7.0] — 2026-12-22
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Vue Racks
+- Menu `⚙️ Options` à droite de la barre des filtres : style Jauge / Photos, position des « Non rangées », statistiques, affichage, blocage et déplacement des racks.
+- Zone « Non rangées » en haut, en bas, à gauche ou à droite (mémorisé dans le navigateur).
+- Les 6 cartes de statistiques s'affichent ou se masquent ensemble ou une par une, avec la même largeur (122 px) ; la ligne disparaît si aucune n'est active.
+- Les racks et imprimantes se replacent selon la largeur disponible sans se chevaucher, s'aimantent à 12 px au déplacement, et leurs boutons d'édition flottent au-dessus du cadre (largeur constante).
+
+### Changement de comportement
+- Le bouton QR code (appairage de l'app mobile) est désormais masqué par défaut. Pour le retrouver : éditeur de la carte, ou `show_qr: true`.
+
+---
+
 ## [3.6.2] — 2026-12-21
 
 ### Vue Racks / AMS
