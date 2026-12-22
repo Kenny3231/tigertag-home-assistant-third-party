@@ -1,4 +1,7 @@
 [Français](README.md) · [English](readme/README.en.md) · [Deutsch](readme/README.de.md) · [Español](readme/README.es.md) · [Italiano](readme/README.it.md) · [Nederlands](readme/README.nl.md) · [Polski](readme/README.pl.md) · [Português](readme/README.pt.md) · [Português (Brasil)](readme/README.pt-BR.md) · [Русский](readme/README.ru.md) · [Türkçe](readme/README.tr.md) · [简体中文](readme/README.zh-Hans.md)
+
+🌐 **[Site de présentation](https://kenny3231.github.io/tigertag-home-assistant-third-party/?lang=fr)**
+
 # tigertag-home-assistant-third-party — Intégration Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
