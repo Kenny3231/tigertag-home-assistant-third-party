@@ -1,4 +1,4 @@
-import { LANGS } from "./i18n.js?v=3.9.0";
+import { LANGS } from "./i18n.js?v=3.9.1";
 
 // Une ligne par chaîne, traductions dans l'ordre de LANGS : en, de, es, it, nl, pl, pt-BR, pt, ru, tr, zh-Hans
 const T = {

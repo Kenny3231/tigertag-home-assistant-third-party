@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.0";
-import DICT from "/tigertag_static/i18n/card.js?v=3.9.0";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.1";
+import DICT from "/tigertag_static/i18n/card.js?v=3.9.1";
 
 const VERSION = "5.0.0";
 
@@ -5061,13 +5061,11 @@ class TigerTagCard extends HTMLElement {
     });
 
     // Listeners rack
-    let _toggleAmsSec = () => {};
     rackSel.addEventListener("change", e => {
       const rid = e.target.value || null;
       this._rackState.rack_id = rid;
       fillRackPos(rid || "");
       // Rack sélectionné → cacher AMS
-      _toggleAmsSec(!rid);
     });
 
     // Note : le listener levelSel est géré dans fillRackPos (met à jour posSel dynamiquement)
@@ -5082,11 +5080,6 @@ class TigerTagCard extends HTMLElement {
     // ══════════════════════════════════════════════════════
     const amsSec = document.createElement("div");
     amsSec.id = "tt-ams-sec";
-
-    const toggleAmsSec = (show) => {
-      amsSec.style.display    = show ? "" : "none";
-      profileSec.style.display = show ? "" : "none";
-    };
 
     const trays = this._getBambuTrayEntities();
 
@@ -5328,19 +5321,6 @@ class TigerTagCard extends HTMLElement {
       container.appendChild(amsSec);
       container.appendChild(noneSec);
 
-      const applyLocMode = (mode) => {
-        Object.entries(modeBtns).forEach(([k, b]) => b.classList.toggle("active", k === mode));
-        rackSec.style.display = mode === "rack" ? "" : "none";
-        amsSec.style.display  = mode === "ams"  ? "" : "none";
-        noneSec.style.display = mode === "none" ? "" : "none";
-        if (mode === "rack" && !rackSel.value && racksSorted.length) {
-          rackSel.value = racksSorted[0].id;
-          rackSel.dispatchEvent(new Event("change"));
-        }
-      };
-      Object.entries(modeBtns).forEach(([k, b]) => b.addEventListener("click", () => applyLocMode(k)));
-      applyLocMode(initMode);
-
     // ══════════════════════════════════════════════════════
     // SECTION PROFIL FILAMENT
     // ══════════════════════════════════════════════════════
@@ -5352,19 +5332,24 @@ class TigerTagCard extends HTMLElement {
       </div>`;
     container.appendChild(profileSec);
 
-    // Initialiser la visibilité : rack sélectionné → cacher AMS+profil
-    // On doit le faire après avoir appended les deux sections
-    _toggleAmsSec = (show) => {
-      amsSec.style.display     = show ? "" : "none";
-      profileSec.style.display = show ? "" : "none";
-    };
-    // Si une bobine est déjà dans un rack, on cache l'AMS par défaut
-    _toggleAmsSec(!s.rack_id);
-    // Si rack est changé → relancé via listener déjà posé sur rackSel
-    // (on doit réassigner car _toggleAmsSec était pas encore défini au moment du listener)
-    rackSel.addEventListener("change", () => {
-      _toggleAmsSec(!rackSel.value);
-    });
+      // Seul l'onglet actif compte pour le bouton « Assigner »
+      let locMode = initMode;
+
+      const applyLocMode = (mode) => {
+        Object.entries(modeBtns).forEach(([k, b]) => b.classList.toggle("active", k === mode));
+        rackSec.style.display = mode === "rack" ? "" : "none";
+        amsSec.style.display  = mode === "ams"  ? "" : "none";
+        profileSec.style.display = mode === "ams" ? "" : "none";
+        locMode = mode;
+        noneSec.style.display = mode === "none" ? "" : "none";
+        if (mode === "rack" && !rackSel.value && racksSorted.length) {
+          rackSel.value = racksSorted[0].id;
+          rackSel.dispatchEvent(new Event("change"));
+        }
+        _refreshAssignBtn();
+      };
+      Object.entries(modeBtns).forEach(([k, b]) => b.addEventListener("click", () => applyLocMode(k)));
+      applyLocMode(initMode);
 
     // ══════════════════════════════════════════════════════
     // BOUTON ASSIGNER UNIQUE
@@ -5375,8 +5360,8 @@ class TigerTagCard extends HTMLElement {
     validateBtn.id = "tt-validate-btn";
     validateBtn.textContent = this._t("Assigner");
 
-    const isRackReady = () => rackSel.value && this._rackState.level !== null && this._rackState.position !== null;
-    const isAmsReady  = () => !!this._amsState.tray;
+    const isRackReady = () => locMode === "rack" && rackSel.value && this._rackState.level !== null && this._rackState.position !== null;
+    const isAmsReady  = () => locMode === "ams" && !!this._amsState.tray;
 
     // Indique si le slot rack actuellement sélectionné est occupé par une autre bobine
     const isSlotOccupied = () => {

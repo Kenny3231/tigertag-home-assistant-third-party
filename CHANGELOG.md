@@ -7,6 +7,13 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.1] — 2026-12-22
+
+### Corrections
+- Fiche bobine : le choix du profil filament Bambu réapparaît dans l'onglet AMS/Imprimante, même si la bobine est rangée dans un rack.
+
+---
+
 ## [3.9.0] — 2026-12-22
 
 ### Traductions
