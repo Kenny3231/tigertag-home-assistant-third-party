@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "导入 Bambu Studio 自定义配置",
+      "description": "替换已导入的自定义配置。每个配置仅在兼容的打印机上提供。",
+      "fields": {
+        "profiles": {
+          "name": "Bambu Studio 配置文件的内容"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "保存显示偏好",
       "description": "将货架视图的位置、颜色、传感器和选项保存到 Home Assistant，以便在所有浏览器间共享。",

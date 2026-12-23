@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, REFERENCES_UPDATE_INTERVAL
+from .helpers import filament_code
 
 _LOGGER = logging.getLogger(__name__)
 _STORE_VERSION = 1
@@ -24,18 +25,21 @@ class TigerTagStorage:
     """
     - Références (brand, material…) avec cache 24 h
     - Emplacements AMS  {uid: "sensor.p2s_ams_1_emplacement_1"}
-    - Profils filament  {uid: "GFL96"}
+    - Profils filament  {uid: "GFL96", "uid@imprimante": "Pff33687"}
+    - Profils perso     {"Pff33687": {name, type, printers…}}
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._ref_store     = Store(hass, _STORE_VERSION, f"{DOMAIN}_references.json")
         self._loc_store     = Store(hass, _STORE_VERSION, f"{DOMAIN}_locations.json")
         self._profile_store = Store(hass, _STORE_VERSION, f"{DOMAIN}_spool_profiles.json")
+        self._custom_store  = Store(hass, _STORE_VERSION, f"{DOMAIN}_custom_profiles.json")
         self._ui_store      = Store(hass, _STORE_VERSION, f"{DOMAIN}_ui_settings.json")
 
         self._references:      dict[str, Any] = {}
         self._locations:       dict[str, str] = {}
         self._spool_profiles:  dict[str, str] = {}
+        self.custom_profiles:  dict[str, dict[str, Any]] = {}
         self._ui_settings:     dict[str, Any] = {}
         self._references_fetched_at: datetime | None = None
 
@@ -51,7 +55,11 @@ class TigerTagStorage:
                     pass
 
         self._locations       = _str_map(await self._loc_store.async_load())
-        self._spool_profiles  = _str_map(await self._profile_store.async_load())
+        self._spool_profiles  = {
+            k: filament_code(v) for k, v in _str_map(await self._profile_store.async_load()).items()
+        }
+        custom = await self._custom_store.async_load()
+        self.custom_profiles  = custom if isinstance(custom, dict) else {}
         raw_ui = await self._ui_store.async_load()
         self._ui_settings = dict(raw_ui) if isinstance(raw_ui, dict) else {}
 
@@ -97,15 +105,26 @@ class TigerTagStorage:
         await self._loc_store.async_save(self._locations)
 
     # ── Profils filament ────────────────────────────────────────────────────
-    def get_spool_profile(self, uid: str) -> str | None:
+    def get_spool_profile(self, uid: str, printer_id: str | None = None) -> str | None:
+        """Dernier profil envoyé, toutes imprimantes confondues ou pour une seule."""
+        if printer_id:
+            if own := self._spool_profiles.get(f"{uid}@{printer_id}"):
+                return own
+            if any(key.startswith(f"{uid}@") for key in self._spool_profiles):
+                return None   # choisi pour une autre imprimante
         return self._spool_profiles.get(uid)
 
-    async def async_set_spool_profile(self, uid: str, tray_info_idx: str | None) -> None:
-        if tray_info_idx is None:
-            self._spool_profiles.pop(uid, None)
-        else:
+    async def async_set_spool_profile(self, uids: list[str], tray_info_idx: str, printer_id: str | None) -> None:
+        for uid in uids:
             self._spool_profiles[uid] = tray_info_idx
+            if printer_id:
+                self._spool_profiles[f"{uid}@{printer_id}"] = tray_info_idx
         await self._profile_store.async_save(self._spool_profiles)
+
+    async def async_set_custom_profiles(self, profiles: dict[str, dict[str, Any]]) -> None:
+        if profiles != self.custom_profiles:
+            self.custom_profiles = profiles
+            await self._custom_store.async_save(profiles)
 
     # ── Préférences UI partagées (vue Racks : positions, couleurs, sondes, options) ─
     @property

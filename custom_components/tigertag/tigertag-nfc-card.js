@@ -7,8 +7,8 @@
  *   type: custom:tigertag-nfc-card
  *   title: Scanner NFC        # optionnel
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b4";
-import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b4";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b5";
+import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b5";
 
 const tr = (hass, fr, vars) => ttTranslate(NFC_I18N, hass, fr, vars);
 const DEFAULT_TITLE = "Scanner NFC"; // valeur enregistrée dans les configs : traduite à l'affichage seulement
@@ -2808,18 +2808,9 @@ class TigerTagNfcCard extends HTMLElement {
     }
     container.innerHTML = "";
 
-    // Profil sauvegardé pour cette bobine (persisté sur disque)
-    const savedIdx = s.bambu_profile_idx || null;
-
-    // Réorganiser : profil sauvegardé en premier si présent
-    let ordered = [...profiles];
-    if (savedIdx) {
-      const savedPos = ordered.findIndex(p => p.tray_info_idx === savedIdx);
-      if (savedPos > 0) {
-        const [saved] = ordered.splice(savedPos, 1);
-        ordered.unshift(saved);
-      }
-    }
+    // Trié par HA pour cette imprimante : dernier profil utilisé en tête, puis les recommandés
+    const ordered = profiles;
+    const savedIdx = profiles.find(p => p.saved)?.tray_info_idx || null;
 
     // Dropdown avec idx affiché
     const sel = document.createElement("select");
@@ -2834,7 +2825,7 @@ class TigerTagNfcCard extends HTMLElement {
       const label   = p.name || p.tray_info_idx || this._t("Inconnu");
       const idx     = p.tray_info_idx || "";
       const suffix  = isSaved ? " 💾" : (isTop ? " ★" : "");
-      opt.textContent = `${label} (${idx})${suffix}`;
+      opt.textContent = `${p.custom ? "👤 " : ""}${label} (${idx})${suffix}`;
       sel.appendChild(opt);
     });
     container.appendChild(sel);

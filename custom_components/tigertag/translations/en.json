@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Import custom Bambu Studio profiles",
+      "description": "Replaces the imported custom profiles. Each one is only offered on its compatible printers.",
+      "fields": {
+        "profiles": {
+          "name": "Contents of the Bambu Studio profile files"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Save display preferences",
       "description": "Saves the positions, colors, sensors and options of the Racks view in Home Assistant so they are shared across all browsers.",

@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b4";
-import DICT from "/tigertag_static/i18n/card.js?v=3.9.2b4";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b5";
+import DICT from "/tigertag_static/i18n/card.js?v=3.9.2b5";
 
 const VERSION = "5.0.0";
 
@@ -4637,9 +4637,7 @@ class TigerTagCard extends HTMLElement {
       if (this._amsState?.profile?.tray_info_idx) {
         data.tray_info_idx = this._amsState.profile.tray_info_idx;
         data.profile_name  = this._amsState.profile.name;
-      } else if (s.bambu_profile_idx) {
-        data.tray_info_idx = s.bambu_profile_idx;   // liste pas encore chargée : dernier profil utilisé
-      }
+      }   // sinon HA reprend le dernier profil utilisé sur cette imprimante
       try {
         await this._hass.callService("tigertag", "set_bambu_ams_filament", data);
 
@@ -5550,7 +5548,32 @@ class TigerTagCard extends HTMLElement {
 
   /* ── Profils filament Bambu ─────────────────────────────────────────────── */
 
+  /* Le dossier « user » de Bambu Studio contient un fichier par profil et par imprimante. */
+  _importProfiles(done) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.webkitdirectory = true;
+    input.onchange = async () => {
+      const keys = ["name", "filament_id", "compatible_printers", "filament_type", "filament_vendor",
+        "nozzle_temperature_range_low", "nozzle_temperature_range_high", "hot_plate_temp"];
+      const files = [...input.files].filter(f => f.name.toLowerCase().endsWith(".json") && f.size < 1e6);
+      const read = await Promise.all(files.map(f => f.text().then(JSON.parse).catch(() => null)));
+      // Sans code « P… », c'est une copie d'un profil standard : l'imprimante ne la distingue pas
+      const profiles = read.filter(p => /^P\w{1,7}$/.test(p?.filament_id || ""))
+        .map(p => Object.fromEntries(keys.filter(k => k in p).map(k => [k, p[k]])));
+      if (!profiles.length) { this._toast(this._t("Aucun profil perso avec son propre code dans ce dossier"), "info"); return; }
+      try {
+        await this._hass.callService("tigertag", "import_bambu_profiles", { profiles });
+        this._toast(this._t("Profils perso importés : {n}", { n: new Set(profiles.map(p => p.filament_id)).size }), "ok");
+        done();
+      } catch (e) { this._fail("importProfiles", e); }
+    };
+    input.click();
+  }
+
   async _loadProfilesForPrinter(printerName, s, container) {
+    this._profilePrinter = printerName;
     const profileList = container.querySelector ? container.querySelector("#tt-profile-list") : null;
     if (profileList) profileList.innerHTML = `<span style="color:var(--secondary-text-color)">${this._t("Chargement des profils…")}</span>`;
 
@@ -5630,18 +5653,9 @@ class TigerTagCard extends HTMLElement {
     }
     container.innerHTML = "";
 
-    // Profil sauvegardé pour cette bobine (persisté sur disque)
-    const savedIdx = s.bambu_profile_idx || null;
-
-    // Réorganiser : profil sauvegardé en premier si présent
-    let ordered = [...profiles];
-    if (savedIdx) {
-      const savedPos = ordered.findIndex(p => p.tray_info_idx === savedIdx);
-      if (savedPos > 0) {
-        const [saved] = ordered.splice(savedPos, 1);
-        ordered.unshift(saved);
-      }
-    }
+    // Trié par HA pour cette imprimante : dernier profil utilisé en tête, puis les recommandés
+    const ordered = profiles;
+    const savedIdx = profiles.find(p => p.saved)?.tray_info_idx || null;
 
     // Dropdown avec idx affiché
     const sel = document.createElement("select");
@@ -5656,7 +5670,7 @@ class TigerTagCard extends HTMLElement {
       const label   = p.name || p.tray_info_idx || this._t("Inconnu");
       const idx     = p.tray_info_idx || "";
       const suffix  = isSaved ? " 💾" : (isTop ? " ★" : "");
-      opt.textContent = `${label} (${idx})${suffix}`;
+      opt.textContent = `${p.custom ? "👤 " : ""}${label} (${idx})${suffix}`;
       sel.appendChild(opt);
     });
     container.appendChild(sel);
@@ -5669,6 +5683,16 @@ class TigerTagCard extends HTMLElement {
       : this._t("★ = recommandé pour {name}", { name: `${s.material||""} ${s.series||""}` });
     note.textContent = noteText;
     container.appendChild(note);
+
+    const imp = document.createElement("button");
+    imp.className = "tt-btn-tare";
+    imp.style.marginTop = "6px";
+    imp.textContent = this._t("Importer mes profils Bambu Studio");
+    imp.onclick = () => this._importProfiles(() => this._loadProfilesForPrinter(this._profilePrinter, s, tabContainer));
+    const help = document.createElement("div");
+    help.style.cssText = note.style.cssText;
+    help.textContent = this._t("Dossier à choisir : {path}", { path: "%APPDATA%\\BambuStudio\\user" });
+    container.append(imp, help);
 
     // Listener changement profil
     const onProfileChange = (idx) => {

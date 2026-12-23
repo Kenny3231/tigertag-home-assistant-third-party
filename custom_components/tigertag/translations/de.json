@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Eigene Bambu-Studio-Profile importieren",
+      "description": "Ersetzt die importierten eigenen Profile. Jedes wird nur für kompatible Drucker angeboten.",
+      "fields": {
+        "profiles": {
+          "name": "Inhalt der Bambu-Studio-Profildateien"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Anzeigeeinstellungen speichern",
       "description": "Speichert Positionen, Farben, Sensoren und Optionen der Regalansicht in Home Assistant, damit sie in allen Browsern verfügbar sind.",

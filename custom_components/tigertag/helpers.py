@@ -63,6 +63,58 @@ def is_valid_tray_info_idx(value: Any) -> bool:
     return isinstance(value, str) and bool(_TRAY_IDX_RE.match(value))
 
 
+# ha-bambulab liste aussi des codes de réglage (« setting_id ») : l'imprimante attend le code
+# de filament, et tronque à 8 caractères.
+_SETTING_TO_FILAMENT = {
+    "GFSB98": "GFB98", "GFSB99": "GFB99", "GFSC99": "GFC99", "GFSG99": "GFG99",
+    "GFSL98": "GFL98", "GFSL99": "GFL99", "GFSL99_01": "GFL96", "GFSN98": "GFN99",
+    "GFSN99": "GFN98", "GFSR99": "GFU99", "GFSS99": "GFS99",
+}
+_CUSTOM_IDX_RE = re.compile(r"^P[0-9A-Za-z]{1,7}$")
+
+
+def filament_code(idx: str) -> str:
+    """Code de filament attendu par l'imprimante."""
+    return _SETTING_TO_FILAMENT.get(idx, idx)
+
+
+def is_custom_profile(idx: Any) -> bool:
+    """Code d'un filament personnalisé de Bambu Studio (ex : Pff33687)."""
+    return isinstance(idx, str) and bool(_CUSTOM_IDX_RE.match(idx))
+
+
+def printer_model(name: Any) -> str:
+    """« Bambu Lab P2S 0.4 nozzle » (Bambu Studio) ou « P2S » (ha-bambulab) → « P2S »."""
+    # shortcut: diamètre de buse ignoré, à prendre en compte si des profils diffèrent par buse
+    name = re.sub(r"^Bambu Lab | [\d.]+ nozzle$", "", str(name or ""))
+    model = re.sub(r"[^A-Z0-9]", "", name.upper())
+    return "X1CARBON" if model == "X1C" else model
+
+
+def parse_studio_profile(raw: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """Filament personnalisé d'un fichier Bambu Studio. None sans code propre (copie d'un profil standard)."""
+    code = raw.get("filament_id")
+    if not is_custom_profile(code):
+        return None
+
+    def first(key: str) -> str:
+        value = raw.get(key)
+        value = value[0] if isinstance(value, list) and value else value
+        return str(value)[:80] if isinstance(value, (str, int, float)) else ""
+
+    printers = raw.get("compatible_printers")
+    return code, {
+        "name":            first("name").split(" @")[0].strip() or code,
+        "type":            first("filament_type"),
+        "vendor":          first("filament_vendor"),
+        "nozzle_temp_min": first("nozzle_temperature_range_low"),
+        "nozzle_temp_max": first("nozzle_temperature_range_high"),
+        "bed_temp":        first("hot_plate_temp"),
+        "printers":        sorted({printer_model(p) for p in printers}) if isinstance(printers, list) else [],
+        "imported":        True,
+    }
+
+
 # ── Références ───────────────────────────────────────────────────────────────
 
 def resolve_reference(

@@ -27,6 +27,7 @@ from .const import (
     EVENT_NFC_SCAN,
     SERVICE_BAMBU_AMS,
     SERVICE_FETCH_PROFILES,
+    SERVICE_IMPORT_PROFILES,
     SERVICE_NFC_SCAN,
     SERVICE_REFRESH,
     SERVICE_SAVE_UI_SETTINGS,
@@ -40,10 +41,12 @@ from .coordinator import TigerTagDataUpdateCoordinator
 from .helpers import (
     build_printer_slot_writes,
     container_list,
+    filament_code,
     is_valid_doc_id,
     is_valid_tray_info_idx,
     loaded_link,
     normalize_uid,
+    parse_studio_profile,
     printer_links,
     resolve_reference,
     slot_label,
@@ -90,6 +93,9 @@ BAMBU_AMS_SCHEMA = vol.Schema({
 FETCH_PROFILES_SCHEMA = vol.Schema({
     vol.Required("device_id"): vol.All(cv.string, vol.Length(min=1, max=64)),
     vol.Required("uid"):       _UID,
+})
+IMPORT_PROFILES_SCHEMA = vol.Schema({
+    vol.Required("profiles"): vol.All(cv.ensure_list, [dict], vol.Length(min=1, max=500)),
 })
 NFC_SCAN_SCHEMA = vol.Schema({vol.Required("uid"): _UID})
 SAVE_UI_SETTINGS_SCHEMA = vol.Schema({
@@ -498,9 +504,15 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
 
     ams_id, tray_id = _extract_ams_ids(tray)
     p = build_ams_payload(coordinator=coord, spool_data=spool, ams_id=ams_id, tray_id=tray_id)["print"]
-    if override:
-        p["tray_info_idx"] = override
-    await coord.async_set_spool_profile(uid, p["tray_info_idx"])
+    printer_id = coord.tray_printer(tray)[0]
+    if idx := override or coord.storage.get_spool_profile(uid, printer_id):
+        p["tray_info_idx"] = filament_code(idx)
+    await coord.storage.async_set_spool_profile([s["uid"] for s in own], p["tray_info_idx"], printer_id)
+    # Listes à reconstruire : le dernier profil utilisé y figure en tête
+    coord.data = {**(coord.data or {}), "bambu_profiles": {
+        device: listed for device, listed in ((coord.data or {}).get("bambu_profiles") or {}).items()
+        if listed["uid"] not in own_uids
+    }}
     _push(coord)
 
     if cancel := coord.pending_ams.pop(tray, None):
@@ -559,6 +571,17 @@ async def _handle_fetch_profiles(call: ServiceCall) -> None:
         ]
     else:
         profiles = [p for p in raw if isinstance(p, dict)]
+    printer_id, model = coord.bambu_printer(device_id)
+    await coord.async_learn_custom_profiles()
+    custom = {
+        code: {**p, "tray_info_idx": code, "custom": True}
+        for code, p in coord.storage.custom_profiles.items()
+        if not p["printers"] or model in p["printers"]
+    }
+    profiles = [
+        p for p in profiles
+        if (idx := p.get("tray_info_idx", "")) == filament_code(idx) and idx not in coord.storage.custom_profiles
+    ] + list(custom.values())
     if not profiles:
         raise HomeAssistantError(f"Aucun profil filament pour l'imprimante {device_id}")
 
@@ -568,11 +591,34 @@ async def _handle_fetch_profiles(call: ServiceCall) -> None:
         idx = p.get("tray_info_idx", "")
         if score > -9999 and (idx not in best or score > best[idx]["_score"]):
             best[idx] = {**p, "_score": score}
-    ranked = sorted(best.values(), key=lambda x: -x["_score"])
+    saved = coord.storage.get_spool_profile(uid, printer_id)
+    if saved in best:
+        best[saved]["saved"] = True
+    ranked = sorted(best.values(), key=lambda x: (not x.get("saved"), -x["_score"]))
 
     current = dict(coord.data or {})
     current["bambu_profiles"] = {**current.get("bambu_profiles", {}), device_id: {"uid": uid, "profiles": ranked}}
     coord.async_set_updated_data(current)
+
+
+async def _handle_import_profiles(call: ServiceCall) -> None:
+    """Remplace les profils perso importés par ceux des fichiers Bambu Studio fournis."""
+    coord = get_coordinator(call.hass)
+    imported: dict[str, dict[str, Any]] = {}
+    for raw in call.data["profiles"]:
+        if not (parsed := parse_studio_profile(raw)):
+            continue
+        code, profile = parsed
+        if known := imported.get(code):   # un fichier par imprimante ; liste vide = toutes
+            both = known["printers"] and profile["printers"]
+            known["printers"] = sorted({*known["printers"], *profile["printers"]}) if both else []
+        else:
+            imported[code] = profile
+    if not imported:
+        raise ServiceValidationError("Aucun profil personnalisé avec un code propre")
+    detected = {c: p for c, p in coord.storage.custom_profiles.items() if not p.get("imported")}
+    await coord.storage.async_set_custom_profiles({**detected, **imported})
+    coord.async_set_updated_data({**(coord.data or {}), "bambu_profiles": {}})
 
 
 def score_profile(profile: dict[str, Any], material: str, series: str, brand: str = "", bambu_id: str = "") -> int:
@@ -633,6 +679,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         (SERVICE_SET_TARE,         _handle_set_tare,         SET_TARE_SCHEMA),
         (SERVICE_BAMBU_AMS,        _handle_bambu_ams,        BAMBU_AMS_SCHEMA),
         (SERVICE_FETCH_PROFILES,   _handle_fetch_profiles,   FETCH_PROFILES_SCHEMA),
+        (SERVICE_IMPORT_PROFILES,  _handle_import_profiles,  IMPORT_PROFILES_SCHEMA),
         (SERVICE_REFRESH,          _handle_refresh,          None),
         (SERVICE_SET_CONTAINER,    _handle_set_container,    SET_CONTAINER_SCHEMA),
         (SERVICE_NFC_SCAN,         _handle_nfc_scan,         NFC_SCAN_SCHEMA),

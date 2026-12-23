@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b4";
-import DICT from "/tigertag_static/i18n/small.js?v=3.9.2b4";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b5";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.2b5";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Social TigerTag (lecture seule) : profil, TigerSquad, amis avec avatars, demandes et notifications + éditeur visuel.
 class TigerTagSocialCard extends HTMLElement {

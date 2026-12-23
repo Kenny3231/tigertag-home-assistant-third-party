@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Importer les profils perso Bambu Studio",
+      "description": "Remplace les profils personnalisés importés. Chacun n'est proposé que sur ses imprimantes compatibles.",
+      "fields": {
+        "profiles": {
+          "name": "Contenu des fichiers de profil Bambu Studio"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Enregistrer les préférences d'affichage",
       "description": "Sauvegarde dans Home Assistant les positions, couleurs, sondes et options de la vue Racks pour les partager entre tous les navigateurs.",

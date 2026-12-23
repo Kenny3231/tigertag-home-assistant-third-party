@@ -23,7 +23,13 @@ from .api import (
     parse_rack_doc,
 )
 from . import live
-from .helpers import find_firestore_printer_slot, printer_links, printer_slot_names
+from .helpers import (
+    find_firestore_printer_slot,
+    is_custom_profile,
+    printer_links,
+    printer_model,
+    printer_slot_names,
+)
 from .const import (
     ACCOUNT_INTERVAL,
     LISTEN_RETRY_MAX,
@@ -116,8 +122,40 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def get_spool_profile(self, uid: str) -> str | None:
         return self.storage.get_spool_profile(uid)
 
-    async def async_set_spool_profile(self, uid: str, tray_info_idx: str | None) -> None:
-        await self.storage.async_set_spool_profile(uid, tray_info_idx)
+    def bambu_printer(self, device_id: str | None) -> tuple[str | None, str]:
+        """Imprimante `(device_id, modèle)` d'un appareil ha-bambulab : AMS, bobine externe ou elle-même."""
+        registry = dr.async_get(self.hass)
+        device = registry.async_get(device_id) if device_id else None
+        while device and device.via_device_id and (parent := registry.async_get(device.via_device_id)):
+            device = parent
+        return (device.id, printer_model(device.model)) if device else (None, "")
+
+    def tray_printer(self, tray_eid: str) -> tuple[str | None, str]:
+        entry = er.async_get(self.hass).async_get(tray_eid)
+        return self.bambu_printer(entry.device_id if entry else None)
+
+    async def async_learn_custom_profiles(self) -> None:
+        """Retient les profils perso vus dans un emplacement mais jamais importés."""
+        profiles = dict(self.storage.custom_profiles)
+        for state in self.hass.states.async_all("sensor"):
+            attrs = state.attributes
+            code = attrs.get("filament_id")
+            if "tray_uuid" not in attrs or not is_custom_profile(code):
+                continue
+            model = self.tray_printer(state.entity_id)[1]
+            known = profiles.get(code) or {}
+            if not model or known.get("imported") or model in known.get("printers", []):
+                continue
+            profiles[code] = {
+                "name":            str(attrs.get("name") or attrs.get("type") or code),
+                "type":            str(attrs.get("type") or ""),
+                "vendor":          "",
+                "nozzle_temp_min": str(attrs.get("nozzle_temp_min") or ""),
+                "nozzle_temp_max": str(attrs.get("nozzle_temp_max") or ""),
+                "bed_temp":        "",
+                "printers":        [*known.get("printers", []), model],
+            }
+        await self.storage.async_set_custom_profiles(profiles)
 
     def push_local_state(self) -> None:
         """Pousse immédiatement l'état local (emplacements AMS) vers les entités."""
@@ -205,6 +243,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self._persist_rotated_token()
         self._align_twins(inventory)
+        await self.async_learn_custom_profiles()
         extras["printer_slots"] = await self._sync_studio_printer_locations(inventory, printers_list)
 
         data: dict[str, Any] = {

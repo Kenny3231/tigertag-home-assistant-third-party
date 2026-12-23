@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Eigen Bambu Studio-profielen importeren",
+      "description": "Vervangt de geïmporteerde eigen profielen. Elk profiel wordt alleen op compatibele printers aangeboden.",
+      "fields": {
+        "profiles": {
+          "name": "Inhoud van de Bambu Studio-profielbestanden"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Weergavevoorkeuren opslaan",
       "description": "Slaat de posities, kleuren, sensoren en opties van de rekkenweergave op in Home Assistant, zodat ze in alle browsers worden gedeeld.",

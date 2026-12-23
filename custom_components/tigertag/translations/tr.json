@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Özel Bambu Studio profillerini içe aktar",
+      "description": "İçe aktarılan özel profilleri değiştirir. Her biri yalnızca uyumlu yazıcılarda sunulur.",
+      "fields": {
+        "profiles": {
+          "name": "Bambu Studio profil dosyalarının içeriği"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Görünüm tercihlerini kaydet",
       "description": "Raflar görünümünün konumlarını, renklerini, sensörlerini ve seçeneklerini tüm tarayıcılar arasında paylaşmak için Home Assistant'a kaydeder.",

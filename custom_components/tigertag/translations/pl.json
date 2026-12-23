@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Importuj własne profile Bambu Studio",
+      "description": "Zastępuje zaimportowane profile własne. Każdy jest proponowany tylko na zgodnych drukarkach.",
+      "fields": {
+        "profiles": {
+          "name": "Zawartość plików profili Bambu Studio"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Zapisz preferencje wyświetlania",
       "description": "Zapisuje w Home Assistant pozycje, kolory, czujniki i opcje widoku Regały, aby były wspólne dla wszystkich przeglądarek.",

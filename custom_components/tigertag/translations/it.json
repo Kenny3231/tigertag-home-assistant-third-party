@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Importa i profili personalizzati di Bambu Studio",
+      "description": "Sostituisce i profili personalizzati importati. Ognuno è proposto solo sulle stampanti compatibili.",
+      "fields": {
+        "profiles": {
+          "name": "Contenuto dei file di profilo di Bambu Studio"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Salva le preferenze di visualizzazione",
       "description": "Salva in Home Assistant le posizioni, i colori, i sensori e le opzioni della vista Scaffali per condividerle tra tutti i browser.",

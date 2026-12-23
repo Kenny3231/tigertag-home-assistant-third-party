@@ -7,6 +7,18 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.2b5] — 2026-12-23 (beta)
+
+### Ajouts
+- Profils filament personnalisés : import du dossier `user` de Bambu Studio depuis la carte (nom, code, températures, imprimantes compatibles). Un profil n'est proposé que sur ses imprimantes ; ceux vus dans un emplacement sans avoir été importés sont retenus aussi.
+- Service `tigertag.import_bambu_profiles`.
+- Le dernier profil utilisé est mémorisé par bobine et par imprimante.
+
+### Corrections
+- Les codes de réglage internes (`GFSL99_01`…), tronqués par l'imprimante, ne sont plus proposés ; ceux déjà enregistrés sont convertis vers le bon code de filament.
+
+---
+
 ## [3.9.2b4] — 2026-12-23 (beta)
 
 ### Ajouts

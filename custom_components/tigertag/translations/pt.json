@@ -206,6 +206,15 @@
         }
       }
     },
+    "import_bambu_profiles": {
+      "name": "Importar perfis personalizados do Bambu Studio",
+      "description": "Substitui os perfis personalizados importados. Cada um só é proposto nas impressoras compatíveis.",
+      "fields": {
+        "profiles": {
+          "name": "Conteúdo dos ficheiros de perfil do Bambu Studio"
+        }
+      }
+    },
     "save_ui_settings": {
       "name": "Guardar as preferências de apresentação",
       "description": "Guarda no Home Assistant as posições, cores, sensores e opções da vista Estantes para as partilhar entre todos os navegadores.",

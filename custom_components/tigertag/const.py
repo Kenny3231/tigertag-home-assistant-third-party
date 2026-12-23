@@ -65,6 +65,7 @@ SERVICE_SET_TARE       = "set_spool_tare"
 SERVICE_SET_CONTAINER  = "set_spool_container"
 SERVICE_REFRESH        = "refresh"
 SERVICE_FETCH_PROFILES   = "fetch_bambu_profiles"
+SERVICE_IMPORT_PROFILES  = "import_bambu_profiles"
 SERVICE_NFC_SCAN         = "nfc_scan"
 SERVICE_SAVE_UI_SETTINGS = "save_ui_settings"
 
