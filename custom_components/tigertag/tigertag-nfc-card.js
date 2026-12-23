@@ -7,8 +7,8 @@
  *   type: custom:tigertag-nfc-card
  *   title: Scanner NFC        # optionnel
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.1";
-import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.1";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b1";
+import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b1";
 
 const tr = (hass, fr, vars) => ttTranslate(NFC_I18N, hass, fr, vars);
 const DEFAULT_TITLE = "Scanner NFC"; // valeur enregistrée dans les configs : traduite à l'affichage seulement
@@ -1947,6 +1947,8 @@ class TigerTagNfcCard extends HTMLElement {
         data.profile_name  = this._amsState.profile.name;
       }
       try {
+        await this._hass.callService("tigertag", "set_bambu_ams_filament", data);
+
         // Éjecter l'occupant actuel de ce slot AMS
         const amsOccupant = this._allSpools().find(
           sp => sp.ams_entity === newAms && sp.uid !== s.uid && sp.uid !== s.twin_uid
@@ -1960,15 +1962,11 @@ class TigerTagNfcCard extends HTMLElement {
           }
         }
 
-        await this._hass.callService("tigertag", "set_bambu_ams_filament", data);
         s.ams_entity = newAms;
 
-        // Assigner AMS → effacer rack (règle métier)
-        if (s.rack_id) {
-          await this._hass.callService("tigertag", "set_spool_rack", { uid: s.uid, rack_id: null });
-          s.rack_id = null; s.rack_name = null;
-          s.rack_level = null; s.rack_position = null;
-        }
+        // Le service a déjà retiré la bobine du rack : rappeler set_spool_rack effacerait l'AMS
+        s.rack_id = null; s.rack_name = null;
+        s.rack_level = null; s.rack_position = null;
 
         // Propagation twin
         if (s.twin_uid) {

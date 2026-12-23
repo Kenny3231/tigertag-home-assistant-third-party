@@ -1,6 +1,6 @@
 // Dictionnaire de tigertag-card.js. Une ligne par texte, colonnes :
 // [fr, en, de, es, it, nl, pl, pt-BR, pt (0 = comme pt-BR), ru, tr, zh-Hans]
-import { LANGS } from "./i18n.js?v=3.9.1";
+import { LANGS } from "./i18n.js?v=3.9.2b1";
 
 const rows = [
 ["Bobine {uid} absente de l'inventaire TigerTag","Spool {uid} is not in the TigerTag inventory","Spule {uid} ist nicht im TigerTag-Bestand","La bobina {uid} no está en el inventario TigerTag","La bobina {uid} non è nell'inventario TigerTag","Spoel {uid} staat niet in de TigerTag-voorraad","Szpuli {uid} nie ma w magazynie TigerTag","O carretel {uid} não está no inventário TigerTag","A bobina {uid} não está no inventário TigerTag","Катушки {uid} нет в инвентаре TigerTag","{uid} makarası TigerTag envanterinde yok","TigerTag 库存中没有料盘 {uid}"],

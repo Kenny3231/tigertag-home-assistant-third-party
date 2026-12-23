@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.1";
-import DICT from "/tigertag_static/i18n/card.js?v=3.9.1";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b1";
+import DICT from "/tigertag_static/i18n/card.js?v=3.9.2b1";
 
 const VERSION = "5.0.0";
 
@@ -4577,6 +4577,8 @@ class TigerTagCard extends HTMLElement {
         data.profile_name  = this._amsState.profile.name;
       }
       try {
+        await this._hass.callService("tigertag", "set_bambu_ams_filament", data);
+
         // Éjecter l'occupant actuel de ce slot AMS
         const amsOccupant = this._allSpools().find(
           sp => sp.ams_entity === newAms && sp.uid !== s.uid && sp.uid !== s.twin_uid
@@ -4590,15 +4592,11 @@ class TigerTagCard extends HTMLElement {
           }
         }
 
-        await this._hass.callService("tigertag", "set_bambu_ams_filament", data);
         s.ams_entity = newAms;
 
-        // Assigner AMS → effacer rack (règle métier)
-        if (s.rack_id) {
-          await this._hass.callService("tigertag", "set_spool_rack", { uid: s.uid, rack_id: null });
-          s.rack_id = null; s.rack_name = null;
-          s.rack_level = null; s.rack_position = null;
-        }
+        // Le service a déjà retiré la bobine du rack : rappeler set_spool_rack effacerait l'AMS
+        s.rack_id = null; s.rack_name = null;
+        s.rack_level = null; s.rack_position = null;
 
         // Propagation twin
         if (s.twin_uid) {

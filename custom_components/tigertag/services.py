@@ -393,6 +393,12 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
     state = hass.states.get(tray)
     if state is None or ("tray_uuid" not in state.attributes and "external" not in tray.lower()):
         raise ServiceValidationError(f"{tray} n'est pas un emplacement AMS Bambu Lab")
+    # ha-bambulab ignore l'envoi vers un slot vide sans lever d'erreur. Sans `state`
+    # (ancien firmware), `empty` n'est pas fiable : on laisse ha-bambulab décider.
+    if state.attributes.get("empty") is True and state.attributes.get("state") is not None:
+        raise ServiceValidationError(
+            "Emplacement vide selon l'imprimante : insérez la bobine, puis assignez-la"
+        )
 
     override = call.data.get("tray_info_idx")
     if override and not is_valid_tray_info_idx(override):

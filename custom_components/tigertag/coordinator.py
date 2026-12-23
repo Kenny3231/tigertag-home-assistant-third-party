@@ -316,7 +316,8 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for st in self.hass.states.async_all("sensor"):
             eid = st.entity_id
             if "tray_uuid" in st.attributes or "externalspool" in eid.lower() or "external_spool" in eid.lower():
-                tray_by_key[parse_ha_bambu_tray(eid)] = eid
+                if key := parse_ha_bambu_tray(eid):
+                    tray_by_key[key] = eid
         if not tray_by_key:
             return
 

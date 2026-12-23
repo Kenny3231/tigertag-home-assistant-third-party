@@ -317,11 +317,12 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
 
 
-def parse_ha_bambu_tray(tray_entity_id: str) -> tuple[str, str, int, int]:
+def parse_ha_bambu_tray(tray_entity_id: str) -> tuple[str, str, int, int] | None:
     """
     Extrait `(printer_slug, kind, unit_index, slot_index)` d'une entité Bambu Lab HA.
     Ex. `sensor.p2s_ams_1_emplacement_4` → `("p2s", "ams", 0, 3)`
         `sensor.p2s_externalspool_bobine_externe` → `("p2s", "ext", 0, 0)`
+    None si l'entité n'est pas un slot physique (ex. `sensor.p2s_emplacement_actif`).
     """
     obj = tray_entity_id.split(".", 1)[-1].lower()
     m = re.match(r"^(.+?)_ams_(\d+).*?(?:emplacement|slot|tray)_(\d+)$", obj)
@@ -330,7 +331,7 @@ def parse_ha_bambu_tray(tray_entity_id: str) -> tuple[str, str, int, int]:
     m_ext = re.match(r"^(.+?)_(?:external(?:_?spool)?|bobine_externe)", obj)
     if m_ext:
         return _slug(m_ext.group(1)), "ext", 0, 0
-    return _slug(obj.split("_", 1)[0]), "ams", 0, 0
+    return None
 
 
 def find_firestore_printer_slot(
@@ -341,7 +342,10 @@ def find_firestore_printer_slot(
     bambu = [p for p in (printers or []) if p.get("brand") == "bambulab"]
     if not bambu:
         return None
-    p_slug, kind, unit_idx, slot_idx = parse_ha_bambu_tray(tray_entity_id)
+    parsed = parse_ha_bambu_tray(tray_entity_id)
+    if parsed is None:
+        return None
+    p_slug, kind, unit_idx, slot_idx = parsed
     printer = next((p for p in bambu if _slug(p.get("printerName") or "") == p_slug), None)
     if printer is None and len(bambu) == 1:
         printer = bambu[0]

@@ -7,6 +7,15 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.2b1] — 2026-12-23 (beta)
+
+### Corrections
+- Fiche bobine : assigner à l'AMS une bobine rangée dans un rack n'efface plus aussitôt l'assignation.
+- Synchronisation Studio : le capteur « Emplacement actif » n'est plus confondu avec l'emplacement 1 de l'AMS 1.
+- Assigner une bobine à un emplacement que l'imprimante voit vide affiche une erreur au lieu d'une fausse réussite.
+
+---
+
 ## [3.9.1] — 2026-12-22
 
 ### Corrections
