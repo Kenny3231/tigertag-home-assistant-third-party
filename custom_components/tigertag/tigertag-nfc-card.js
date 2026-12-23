@@ -7,8 +7,8 @@
  *   type: custom:tigertag-nfc-card
  *   title: Scanner NFC        # optionnel
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b2";
-import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.10.0b2";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b3";
+import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.10.0b3";
 
 const tr = (hass, fr, vars) => ttTranslate(NFC_I18N, hass, fr, vars);
 const DEFAULT_TITLE = "Scanner NFC"; // valeur enregistrée dans les configs : traduite à l'affichage seulement

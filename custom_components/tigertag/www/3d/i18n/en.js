@@ -316,4 +316,11 @@ export default {
   "Atelier": "Workshop",
   "Préparation de l’atelier…": "Preparing the workshop…",
   "TigerTag · Stock 3D": "TigerTag · 3D Stock",
+  "Porte-bobines latéral": "Side spool holder",
+  "Porte-bobines latéraux": "Side spool holders",
+  "Porte-bobines haut": "Top spool holder",
+  "XL 2 têtes": "XL 2 toolheads",
+  "XL 5 têtes": "XL 5 toolheads",
+  "Module": "Module",
+  "Non reliée": "Not linked",
 };

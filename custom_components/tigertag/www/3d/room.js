@@ -37,17 +37,13 @@ const ground = plane(131, 60, WALL, 51.3, 0, 26, -Math.PI / 2, 0);
 // ── Objets déplaçables : chacun a son groupe et sa place (rest) ; il y glisse au lieu d'y sauter ──
 const Y = new THREE.Vector3(0, 1, 0), rad = o => (o.turn || 0) * Math.PI / 180;
 const facing = (out, a) => { const v = out.clone().applyAxisAngle(Y, a); if (v.z < 0 && out.z > 0) v.z = -v.z; return v; }; // une bobine se présente vers la pièce, jamais dans le mur
-const onWall = t => { const a = t.group.rotation.y; t.plug.rotation.y = -a; t.plug.position.set(0, 0, t.plug.userData.z - t.group.position.z).applyAxisAngle(Y, -a);
-  const { cord, half: [hw, hd] } = t.plug.userData; if (!cord) return; // série A
-  const end = new THREE.Vector3(-3.6, 1.7, 0.1).applyAxisAngle(Y, -a).add(t.plug.position), s = Math.sign(end.x), P = (x, y, z) => new THREE.Vector3(x, y, z), side = end.z > -hd - 0.3; // la prise est sur le flanc ou devant : le cordon contourne la machine
-  cord.geometry.dispose(); cord.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([P(-1.3, 0.6, -hd + 0.03), P(-1.5, 0.25, -hd - 0.32), ...(side ? [P(s * (hw + 0.3), 0.08, -hd - 0.35), P(s * (hw + 0.45), 0.08, Math.min(end.z, hd) - 0.3)] : [P(-1.5, 0.25, -hd - 0.32).lerp(end, 0.5).setY(0.75)]), end], false, 'centripetal'), 60, 0.045, 10); }; // la prise reste au mur, même si l'imprimante tourne
 export const things = new Map(); // id -> { id, kind, group, rest, goal }
 const seat = (id, kind, group, x, y, z) => { const t = things.get(id), rest = new THREE.Vector3(x, y, z), shown = t?.kind === kind ? t.group.position.clone() : null; group.userData.thing = id; group.position.copy(rest); group.updateMatrixWorld(true); things.set(id, { id, kind, group, rest, goal: rest, shown, live: true }); };
 // place les objets selon p sans rien reconstruire : aperçu pendant un déplacement
 export function preview(p) { const to = (id, x, y, z) => { const t = things.get(id); if (t) t.goal = new THREE.Vector3(x, y, z); }; p.furniture.forEach(f => to(f.id, f.x, 0, 0)); p.printers.forEach(q => to(q.id, q.x, DESK, q.z)); p.racks.forEach(q => to(q.id, q.x, q.y, q.z)); p.gear.forEach(o => to(o.id, o.x, o.y ?? DESK, o.on === 'mur' ? -4 : o.z)); to('sign', p.signX, p.signY, SIGN_AT[2]); to('decor', p.shift, 0, 0); }
 export function glide(dt) { // vrai tant que quelque chose bouge
   let on = false; const k = 1 - Math.exp(-dt * 16);
-  for (const t of things.values()) { const d = t.group.position.distanceTo(t.goal); if (d > 0) { if (d < 0.004) t.group.position.copy(t.goal); else t.group.position.lerp(t.goal, k); on = true; } if (t.plug) onWall(t); }
+  for (const t of things.values()) { const d = t.group.position.distanceTo(t.goal); if (d > 0) { if (d < 0.004) t.group.position.copy(t.goal); else t.group.position.lerp(t.goal, k); on = true; } }
   for (const g of gear.values()) if (g.wire) { const t = things.get(g.o.id); g.wire.visible = t.group.position.distanceToSquared(t.rest) < 1e-4; } return on;
 }
 export const slide = sl => { const t = things.get(sl.own); return t ? t.group.position.clone().sub(t.rest) : new THREE.Vector3(); }; // écart entre l'objet qui porte cet emplacement et sa place
@@ -93,9 +89,7 @@ function placeMachines(p) {
     const key = JSON.stringify([d.printer, d.ams, d.mount, !!d.ext]), k = old.findIndex(m => m.id === d.id && m.key === key); // inchangée : l'impression continue
     const m = k >= 0 ? old.splice(k, 1)[0] : Object.assign(new Machine({ ...d, progress: 0.62 - 0.13 * (machines.length % 4) }), { id: d.id, key }); m.name = d.name; machines.push(m);
     const g = m.group; scene.add(g); g.rotation.y = rad(d); seat(d.id, 'printer', g, d.x, DESK, d.z); m.foot = d.foot;
-    if (k < 0) { const w = m.plug = new THREE.Group(), x = -3.6, y = 1.7; g.add(w); w.userData.z = -3.95; w.userData.half = [m.printer.t.W / 2, m.printer.t.D / 2]; w.userData.loose = true; const cord = w.userData.cord = g.getObjectByName('cordon'); if (cord) { g.add(cord); cord.userData.loose = true; } box(w, M.white, 0.85, 0.85, 0.1, x, y, 0, 0.05); rod(w, M.inner, 0.24, 0.03, 'z', x, y, 0.06); } // prise murale : elle reste au mur
-    things.get(d.id).plug = m.plug; onWall(things.get(d.id));
-    m.slots.forEach(s => slots.push({ ...s, id: `ams:${d.id}:${s.unit}:${s.tray}`, label: s.ext ? `${d.name} · ${tl('Bobine externe')}` : `${d.name} · AMS ${s.unit + 1} · T${s.tray + 1}`, zone: `ams:${d.id}:${s.unit}`, own: d.id, ams: true, base: g.localToWorld(s.base.clone()), out: facing(s.out || new THREE.Vector3(0, 2, 1.3), rad(d)), yaw: rad(d), locked: false }));
+    m.slots.forEach(s => slots.push({ ...s, id: `ams:${d.id}:${s.unit}:${s.tray}`, label: s.ext ? `${d.name} · ${tl('Bobine externe')}` : `${d.name} · ${m.printer.t.build ? m.units[s.unit].t.name + (m.units.length > 1 ? ` ${s.unit + 1}` : '') : `AMS ${s.unit + 1}`} · T${s.tray + 1}`, zone: `ams:${d.id}:${s.unit}`, own: d.id, ams: true, base: g.localToWorld(s.base.clone()), out: facing(s.out || new THREE.Vector3(0, 2, 1.3), rad(d)), yaw: rad(d), locked: false }));
     m.units.forEach((u, i) => { if (u.pivot) pivots[`ams:${d.id}:${i}`] = u.pivot; });
   }
   old.forEach(m => { scene.remove(m.group); forget(m.group); });

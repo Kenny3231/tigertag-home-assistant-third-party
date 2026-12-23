@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b2";
-import DICT from "/tigertag_static/i18n/card.js?v=3.10.0b2";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b3";
+import DICT from "/tigertag_static/i18n/card.js?v=3.10.0b3";
 
 const STUDIO_PROFILES_DIR = "%APPDATA%\\BambuStudio\\user";
 const VERSION = "5.0.0";

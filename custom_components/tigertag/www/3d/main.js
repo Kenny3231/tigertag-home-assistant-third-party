@@ -13,9 +13,9 @@ import { WORLDS } from './worlds.js';
 import { TIERS } from './squad.js';
 import { scene, racks, slots, pivots, machines, gear, things, preview, glide, slide, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace } from './room.js';
 import { GEAR, bandAt, onReset } from './gear.js';
-import { PRINTERS } from './printers.js';
+import { PRINTERS, BRANDS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
-import { DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
+import { fixed as hung, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
 import { TYPES, flatTop } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
 import { hass, printers as readPrinters, match, duration, working, trays, stock, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
@@ -375,13 +375,13 @@ const rackHint = o => o.depths > 1 ? tl`${ETAGE(o.levels)} × ${PLACE(o.position
 
 // Catalogue : tout ce qui peut entrer dans l'atelier
 const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], ofGear = keep => Object.entries(GEAR).filter(([k]) => TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
-const CATALOG = [[tl('Imprimantes'), Object.entries(PRINTERS).map(([k, t]) => ['printer', k, t.name])], [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Objets'), ofGear(false)]];
+const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Objets'), ofGear(false)]];
 const LISTS = { furniture: 'furniture', printer: 'printers', rack: 'racks', gear: 'gear' }, LIMIT = { furniture: n => tl`Maximum atteint : ${n} meubles`, printer: n => tl`Maximum atteint : ${n} imprimantes`, rack: n => tl`Maximum atteint : ${n} rangements ajoutés`, gear: n => tl`Maximum atteint : ${n} appareils et objets` };
 function add(kind, key) { // pose l'objet à la première place libre, sans rien pousser ; ajoute une table s'il n'y en a plus
   const list = LISTS[kind], n0 = draft(); if (n0[list].filter(o => !o.tt).length >= MAX[list]) { toast(LIMIT[kind](MAX[list])); return null; }
   const id = newId(kind === 'rack' ? [...n0.racks, ...n0.furniture] : n0[list], { furniture: 'f', printer: 'm', rack: 'r', gear: 'g' }[kind]), desk = n0.furniture.map(f => f.id), t = kind === 'rack' ? TYPES[key] : GEAR[key]; let o, ons = [null];
   if (kind === 'furniture') o = { id, type: key };
-  if (kind === 'printer') { o = { id, printer: key, ams: PRINTERS[key].ams.slice(0, 1), mount: 'cote' }; ons = desk; }
+  if (kind === 'printer') { o = { id, printer: key, ams: PRINTERS[key].solo ? [] : PRINTERS[key].ams.slice(0, 1), ext: !!PRINTERS[key].solo, mount: 'cote' }; ons = desk; }
   if (kind === 'rack') { const [levels, positions, depths] = t.def; let k = 1; while (n0.racks.some(r => r.name === tl`Rangement ${k}`)) k++; o = { id, name: tl`Rangement ${k}`, type: key, levels, positions, depths, mine: true }; ons = t.wall ? ['mur'] : t.table ? [...desk, 'sol'] : ['sol']; }
   if (kind === 'gear') { o = t.wall ? { id, type: key, x: 0, y: 21, w: 6 } : { id, type: key, x: 0, z: 1.2, turn: t.turn }; ons = t.wall ? ['mur'] : desk; }
   const put = (n, on) => { n[list].push(on ? { ...o, on } : { ...o }); const p = plan(n); return !p.error && (kind !== 'gear' || p.gear.some(g => g.id === id)) && arrange(n); };
@@ -410,12 +410,12 @@ function drawItems() { // tout l'atelier, meuble par meuble
 function drawItem() {
   const id = pick3d, it = id && itemOf(layout, id); $('#p-item').hidden = !it; if (!it) return; const { kind, o } = it, set = fn => change(n => fn(itemOf(n, id).o, n), null, id), form = [], T = k => [k, AMS_TYPES[k].name], desks = layout.furniture.map(f => [f.id, nameOf(f.id)]);
   if (kind === 'printer') {
-    const P = PRINTERS[o.printer], more = second(o);
-    form.push(choice(tl('Modèle'), Object.entries(PRINTERS).map(([k, t]) => [k, t.name]), o.printer, v => set(o => { o.printer = v; const ok = PRINTERS[v].ams, had = o.ams.length; o.ams = o.ams.filter(a => ok.includes(a)); if (had && !o.ams.length) o.ams = [ok[0]]; })), choice(tl('Posée sur'), desks, o.on, v => set(o => rehome(o, v))),
-      choice('AMS 1', [['', tl('Aucun')], ...P.ams.map(T)], o.ams[0] || '', v => set(o => { if (v) o.ams[0] = v; else o.ams.shift(); if (!second(o).length) o.ams.splice(1); })));
-    if (more.length) form.push(choice('AMS 2', [['', tl('Aucun')], ...more.map(T)], o.ams[1] || '', v => set((o, n) => { o.ams = v ? [o.ams[0], v] : [o.ams[0]]; if (v && plan(n, id).error) o.mount = 'etagere'; })));
+    const P = PRINTERS[o.printer], more = second(o), unit = P.build ? tl('Module') : 'AMS', unhang = o => { if (hung(o)) o.ext = false; };
+    form.push(choice(tl('Modèle'), Object.entries(BRANDS).flatMap(([b, list]) => Object.entries(list).map(([k, t]) => [k, `${b} ${t.name}`])), o.printer, v => set(o => { o.printer = v; const ok = PRINTERS[v].ams, had = o.ams.length; o.ams = o.ams.filter(a => ok.includes(a)); if (had && !o.ams.length) o.ams = ok.slice(0, 1); unhang(o); })), choice(tl('Posée sur'), desks, o.on, v => set(o => rehome(o, v))),
+      ...(P.ams.length ? [choice(`${unit} 1`, [['', tl('Aucun')], ...P.ams.map(T)], o.ams[0] || '', v => set(o => { if (v) o.ams[0] = v; else o.ams.shift(); if (!second(o).length) o.ams.splice(1); unhang(o); }))] : []));
+    if (more.length) form.push(choice(`${unit} 2`, [['', tl('Aucun')], ...more.map(T)], o.ams[1] || '', v => set((o, n) => { o.ams = v ? [o.ams[0], v] : [o.ams[0]]; if (v && plan(n, id).error) o.mount = 'etagere'; })));
     if (canShelf(o)) form.push(choice(tl('Pose'), [['cote', o.ams[1] ? tl('Côte à côte') : P.open ? tl('À côté') : tl('Sur l’imprimante')], ['etagere', tl('Sur une étagère')]], o.mount, v => set(o => { o.mount = v; })));
-    form.push(choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; })), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })));
+    form.push(...(hung(o) ? [] : [choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; }))]), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })));
   }
   if (kind === 'rack') {
     const wall = o.type === 'mural', t = TYPES[o.type], max = t.max, over = q => { while (q) { if (q.id === id) return true; q = below(layout, q); } return false; };
@@ -697,6 +697,7 @@ function readStock(h, found) {
   }
   refresh();
 }
+const UNLINKED = { status: 'Non reliée', pct: null, left: null }; // imprimante absente de Home Assistant : pas de fausse impression en cours
 let sensed = '';
 function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de démonstration
   const envs = h && real ? probes(h, layout.racks) : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
@@ -709,7 +710,7 @@ function readHa() {
   const found = h && match(placed.printers.map(p => PRINTERS[p.printer].name), readPrinters(h)); let changed = false;
   if (h && real) { const now = placed; readStock(h, found); if (placed !== now) return; }
   machines.forEach(m => { const i = placed.printers.findIndex(p => p.id === m.id), t = h && found[i] && trays(h, found[i].id), k = t && Object.keys(t).find(k => t[k].active); m.real = t ? k || '' : null; });
-  placed.printers.forEach((p, i) => { const l = found?.[i] || null, set = layout.printers.find(o => o.id === p.id).state, hs = set === 'hs' ? 'Hors service' : set === 'ok' || !l ? '' : l.off ? 'Hors ligne' : l.error ? 'Erreur' : ''; changed = machines.find(m => m.id === p.id).status(l, hs) || changed; });
+  placed.printers.forEach((p, i) => { const l = found?.[i] || (h && real ? UNLINKED : null), set = layout.printers.find(o => o.id === p.id).state, hs = set === 'hs' ? 'Hors service' : set === 'ok' || !l ? '' : l.off ? 'Hors ligne' : l.error ? 'Erreur' : ''; changed = machines.find(m => m.id === p.id).status(l, hs) || changed; });
   if (!changed) return;
   stale = true; $('#note').hidden = !!h;
   $('#prints').replaceChildren(...machines.filter(m => m.live || m.hs).map(m => { const l = m.live, on = working(l) && !m.hs; return el('li', { className: m.hs ? 'hs' : '' }, el('b', { textContent: m.name }), el('span', { textContent: [tl(m.hs || l.status), on && l.pct !== null && `${Math.round(l.pct)} %`, on && l.left !== null && tl`reste ${duration(l.left)}`, l && !l.off && l.nozzle && tl`buse ${l.nozzle}`, l && !l.off && l.bed && tl`plateau ${l.bed}`, l && !l.off && l.chamber && tl`chambre ${l.chamber}`, l?.alert && tl('alerte en cours')].filter(Boolean).join(' · ') })); }));

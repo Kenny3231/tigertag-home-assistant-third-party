@@ -316,4 +316,11 @@ export default {
   "Atelier": "Werkstatt",
   "Préparation de l’atelier…": "Werkstatt wird vorbereitet…",
   "TigerTag · Stock 3D": "TigerTag · 3D-Bestand",
+  "Porte-bobines latéral": "Seitlicher Spulenhalter",
+  "Porte-bobines latéraux": "Seitliche Spulenhalter",
+  "Porte-bobines haut": "Oberer Spulenhalter",
+  "XL 2 têtes": "XL 2 Druckköpfe",
+  "XL 5 têtes": "XL 5 Druckköpfe",
+  "Module": "Modul",
+  "Non reliée": "Nicht verbunden",
 };

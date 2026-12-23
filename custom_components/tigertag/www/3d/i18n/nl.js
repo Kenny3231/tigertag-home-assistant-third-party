@@ -316,4 +316,11 @@ export default {
   "Atelier": "Werkplaats",
   "Préparation de l’atelier…": "Werkplaats voorbereiden…",
   "TigerTag · Stock 3D": "TigerTag · 3D-voorraad",
+  "Porte-bobines latéral": "Spoelhouder opzij",
+  "Porte-bobines latéraux": "Spoelhouders opzij",
+  "Porte-bobines haut": "Spoelhouder bovenop",
+  "XL 2 têtes": "XL 2 printkoppen",
+  "XL 5 têtes": "XL 5 printkoppen",
+  "Module": "Module",
+  "Non reliée": "Niet gekoppeld",
 };

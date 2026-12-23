@@ -1,11 +1,17 @@
 // Imprimantes Bambu Lab paramétrées, origine au centre de la base. Aspect relevé sur les photos officielles, cotes : CATALOGUE.md.
 import * as THREE from 'three';
 import { M, phys, glass, glow, reg, box, rod, extr, rr, plate, cut as cutOut, FONT } from './parts.js';
+import { CREALITY } from './marques/creality.js';
+import { ELEGOO } from './marques/elegoo.js';
+import { ANYCUBIC } from './marques/anycubic.js';
+import { FLASHFORGE } from './marques/flashforge.js';
+import { SNAPMAKER } from './marques/snapmaker.js';
+import { PRUSA } from './marques/prusa.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), BOX = ['ams2', 'ams1', 'ht', 'sunlu'];
 const GREY = 0x7c7e7d, DARK = 0x46484b, SILVER = 0xd2d4d5;
 // face : 'cadre' (porte encadrée par la coque) ou 'verre' (façade tout en verre) ; win : fenêtre latérale [hauteur, largeur, distance au toit] ; dark : plateau sombre et lisse au lieu du doré texturé
-export const PRINTERS = {
+const BAMBU = {
   p2s:    { name: 'P2S', W: 3.92, D: 4.06, H: 4.78, shell: GREY, face: 'cadre', logo: true, ams: BOX },
   x2d:    { name: 'X2D', W: 3.92, D: 4.06, H: 4.78, shell: DARK, face: 'cadre', win: [1.05, 3.1, 0.3], nozzles: 2, ams: BOX },
   p1s:    { name: 'P1S', W: 3.89, D: 3.89, H: 4.57, shell: DARK, face: 'cadre', logo: true, lcd: true, ams: BOX },
@@ -19,6 +25,8 @@ export const PRINTERS = {
   a2l:    { name: 'A2L', W: 5.44, D: 5.29, H: 5.05, col: [0.27, 0.3], bed: 3.3, open: true, brace: true, ams: ['lite', 'ams2', 'ht'] },
   a1mini: { name: 'A1 mini', W: 3.47, D: 3.15, H: 3.65, rise: 0.4, col: [0.27, 0.3], bed: 1.8, open: true, dark: true, mono: true, ams: ['lite', 'ams2', 'ht'] },
 };
+export const BRANDS = { 'Bambu Lab': BAMBU, Creality: CREALITY, Elegoo: ELEGOO, Anycubic: ANYCUBIC, FlashForge: FLASHFORGE, Snapmaker: SNAPMAKER, Prusa: PRUSA };
+export const PRINTERS = Object.assign({}, ...Object.values(BRANDS));
 
 const shellMat = color => { const m = M.shell.clone(); m.color.set(color); m.metalness = 0.4; m.roughness = 0.5; return m; };
 const CAB = phys({ color: 0x0d0e0f, roughness: 0.6 }), PEI = M.gold.clone(), FLAT = phys({ color: 0x26282b, roughness: 0.55 }), STONE = phys({ color: 0x8b8f93, roughness: 0.42 }); PEI.color.set(0x6f5a35); PEI.metalness = 0.35;
@@ -99,8 +107,6 @@ function closed(t, g) {
   }
   box(g, glow(0xf4f8ff, 9), 0.03, 0.06, D * 0.54, -iw / 2 + 0.03, gy + 0.3, 0.2, 0); box(g, glow(0xf4f8ff, 9), W * 0.6, 0.05, 0.03, 0, gy + 0.42, hd - 0.28, 0);
   const pl = new THREE.PointLight(0xeef4ff, 14, W * 0.95, 1.7); pl.position.set(-0.9, gy + 0.05, hd - 0.58); g.add(pl);
-  // câble secteur
-  const cord = reg(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-1.3, 0.6, -hd + 0.03), V(-1.7, 0.25, -hd - 0.32), V(-2.8, 0.9, -hd - 0.47), V(-3.6, 1.5, -hd - 0.57)]), 60, 0.045, 10), M.rubber)); cord.name = 'cordon'; g.add(cord);
   return Object.assign(out, {
     top, bed, seat: V(0, top + (t.tools ? -0.3 : 0.06), t.tools ? 0 : -0.35),
     // du dos de l'AMS au dos de l'imprimante, puis à l'intérieur
@@ -145,6 +151,6 @@ function opened(t, g) { // série A : le plateau avance et recule, la poutre mon
 }
 
 export function buildPrinter(id) {
-  const t = PRINTERS[id], group = new THREE.Group(), r = (t.open ? opened : closed)(t, group); r.pose(0, 0, 0);
+  const t = PRINTERS[id], group = new THREE.Group(), r = (t.build || (t.open ? opened : closed))(t, group); r.pose(0, 0, 0);
   return { group, t, ...r };
 }

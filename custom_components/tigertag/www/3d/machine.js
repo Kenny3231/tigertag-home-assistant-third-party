@@ -40,7 +40,7 @@ function drawScreen(m) {
 }
 // rubalise jaune et noire : une seule bande fusionnée qui épouse la machine (façade en croix puis flancs, ou colonnes et portique pour la série A), plus un panneau d'état
 function barrier(p, why) {
-  const g = new THREE.Group(), { W, D, H, open, mono, bed: bs, name, tools, face, col = [0.2, 0.23] } = p.t, TW = 0.34, P = 3 * TW, cz = -D * 0.17, L = { pos: [], uv: [], idx: [] };
+  const g = new THREE.Group(), { W, D, H, open, mono, bed: bs, name, tools, face, cx = W * 0.33, col = [0.2, 0.23] } = p.t, TW = 0.34, P = 3 * TW, cz = -D * 0.17, L = { pos: [], uv: [], idx: [] };
   const strip = (pts, ns, w = TW, off = 0) => { // ruban de largeur w le long de pts ; bouts relevés, légère ondulation
     const n = pts.length, s = [0], i0 = L.pos.length / 3; for (let i = 1; i < n; i++) s[i] = s[i - 1] + pts[i].distanceTo(pts[i - 1]);
     for (let i = 0; i < n; i++) {
@@ -66,7 +66,7 @@ function barrier(p, why) {
     [0, 1].forEach(k => { const pts = [], ns = []; for (let s = -tot; s <= tot + 1e-6; s += 0.1) { const [q, n] = at(s), f = Math.min(1, Math.max(0, (s + Lf) / (2 * Lf))); q.y = (k ? yhi : ylo) + (k ? ylo - yhi : yhi - ylo) * f; pts.push(q); ns.push(n); } strip(pts, ns, TW, k * 0.02); });
     panel(0, (ylo + yhi) / 2, b + 0.05, Math.min(2.4, W * 0.5));
   } else { // série A : tours enroulées, croix tendue entre colonnes (derrière la tête), ceinture sur le plateau
-    const xs = mono ? [W * 0.36] : [-W * 0.33, W * 0.33], lo = 0.95, hi = H - 0.95, hb = bs + 0.06;
+    const xs = mono ? [W * 0.36] : [-cx, cx], lo = 0.95, hi = H - 0.95, hb = bs + 0.06;
     xs.forEach(x => [lo, hi].forEach(y => wrap(x, cz, ...col, y - 0.12, 1.6, 0.25, TW)));
     if (mono) { line(V(xs[0], hi, cz - 0.12), V(-0.75, 0.5, cz - 0.34), 0, 0.03); line(V(xs[0], lo + 0.4, cz - 0.12), V(0.1, 0.5, cz - 0.34), 0.02, 0.03); }
     else { line(V(xs[0], lo, cz - 0.02), V(xs[1], hi, cz - 0.02), 0); line(V(xs[0], hi, cz - 0.02), V(xs[1], lo, cz - 0.02), 0.02); }
@@ -86,7 +86,7 @@ export class Machine {
   // ams : un modèle ou une liste (deux au plus) ; mount : 'cote' ou 'etagere' ; seconds : durée d'une impression complète à l'écran
   constructor({ printer, ams, mount = 'cote', ext = false, seconds = 900, progress = 0.62 }) {
     this.group = new THREE.Group(); this.printer = buildPrinter(printer); this.units = [ams].flat().map(buildAms); this.ams = this.units[0] || {}; this.seconds = seconds; this.progress = progress;
-    const p = this.printer, a = this.ams, foot = footprint({ printer, ams: [ams].flat(), mount, ext }); this.group.add(p.group, ...this.units.map(u => u.group));
+    const p = this.printer, a = this.ams, foot = footprint({ printer, ams: [ams].flat(), mount, ext }); this.group.add(p.group, ...this.units.map(u => u.group)); if (p.lid && a.t?.kind === 'fixe') p.lid.visible = false; // les tubes passent par le dessus
     this.units.forEach((u, k) => { const q = foot.ams[k]; u.on = q.on; if (q.on === 'dessus') u.group.position.copy(p.seat); else u.group.position.set(q.x, q.y, q.z); });
     if (foot.shelf) { // tablette murale au-dessus de l'imprimante, un jour derrière pour les tubes
       const { w, y } = foot.shelf, z = p.t.D / 2 - 1.2, back = -p.t.D / 2 - 0.72; box(this.group, M.oak, w, 0.12, 3.05, 0, y - 0.06, z, 0.03);

@@ -7,6 +7,18 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b3] — 2026-12-23 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : 41 imprimantes de plus avec leurs modules et leurs logos (Creality, Elegoo, Anycubic, FlashForge, Snapmaker et Prusa), rangées par marque dans le menu « Ajouter ». Les données en direct restent réservées aux imprimantes Bambu Lab ; les autres affichent « Non reliée ».
+
+### Modifications
+- Atelier 3D : les prises et les câbles derrière les imprimantes ont disparu.
+
+---
+
 ## [3.10.0b2] — 2026-12-23 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

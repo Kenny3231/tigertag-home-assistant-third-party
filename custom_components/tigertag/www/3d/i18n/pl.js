@@ -316,4 +316,11 @@ export default {
   "Atelier": "Warsztat",
   "Préparation de l’atelier…": "Przygotowanie warsztatu…",
   "TigerTag · Stock 3D": "TigerTag · Zapasy 3D",
+  "Porte-bobines latéral": "Boczny uchwyt na szpule",
+  "Porte-bobines latéraux": "Boczne uchwyty na szpule",
+  "Porte-bobines haut": "Górny uchwyt na szpule",
+  "XL 2 têtes": "XL 2 głowice",
+  "XL 5 têtes": "XL 5 głowic",
+  "Module": "Moduł",
+  "Non reliée": "Niepołączona",
 };

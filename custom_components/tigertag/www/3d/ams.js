@@ -2,6 +2,12 @@
 import * as THREE from 'three';
 import { M, phys, glass, glow, reg, box, rod, extr, rr, side, plate, cut as cutOut, text, FONT } from './parts.js';
 import { tl } from './i18n.js';
+import { CREALITY_AMS } from './marques/creality.js';
+import { ELEGOO_AMS } from './marques/elegoo.js';
+import { ANYCUBIC_AMS } from './marques/anycubic.js';
+import { FLASHFORGE_AMS } from './marques/flashforge.js';
+import { SNAPMAKER_AMS } from './marques/snapmaker.js';
+import { PRUSA_AMS } from './marques/prusa.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // yl : hauteur du bas du couvercle ; yr : axe des rouleaux ; rows : bobines par rangée, de l'avant vers l'arrière
@@ -13,6 +19,7 @@ export const AMS_TYPES = {
   lite:  { name: 'AMS lite', kind: 'lite', W: 3.97, D: 3.2, H: 3.6, n: 4 },
   p3:    { name: 'AMS 3P', kind: 'tour', W: 4.05, D: 5.05, H: 4.25, n: 7, rows: [4, 3], badge: 'AMS 3P' },
   h3:    { name: 'AMS 3H', kind: 'tour', W: 4.80, D: 5.62, H: 4.60, n: 9, rows: [5, 4], badge: 'AMS 3H' },
+  ...CREALITY_AMS, ...ELEGOO_AMS, ...ANYCUBIC_AMS, ...FLASHFORGE_AMS, ...SNAPMAKER_AMS, ...PRUSA_AMS,
 };
 const cut = (...a) => { const m = cutOut(...a); m.material.alphaTest = 0.15; return m; };
 const smoke = (c = 0x15181b, o = 0.34) => glass(c, o, 0.05);
@@ -135,7 +142,7 @@ function tour(t, g) {
 }
 
 export function buildAms(type) {
-  const t = AMS_TYPES[type], group = new THREE.Group(), r = { caisse, lite, tour }[t.kind](t, group);
+  const t = AMS_TYPES[type], group = new THREE.Group(), r = (t.build || { caisse, lite, tour }[t.kind])(t, group);
   console.assert(r.slots.length === t.n, type, 'nombre de bobines');
   return { group, t, ...r };
 }

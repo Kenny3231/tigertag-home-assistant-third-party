@@ -1,7 +1,7 @@
 // Lecture de Home Assistant, et déplacement des bobines par les services de l'intégration TigerTag : imprimantes Bambu Lab (intégration bambu_lab), racks, bobines et TigerSquad (intégration TigerTag).
 // La page doit être affichée dans HA (carte « Page web ») : elle lit les états déjà chargés par HA, sans jeton ni requête.
 import { tl, num } from './i18n.js';
-// tl-dynamique: Impression | En pause | Préparation | Terminée | Échec | Prête | Hors ligne | Hors service | Erreur
+// tl-dynamique: Impression | En pause | Préparation | Terminée | Échec | Prête | Hors ligne | Hors service | Erreur | Non reliée
 const plain = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const BUSY = { running: 'Impression', pause: 'En pause', prepare: 'Préparation', init: 'Préparation', slicing: 'Préparation', finish: 'Terminée', failed: 'Échec', idle: 'Prête' };
 

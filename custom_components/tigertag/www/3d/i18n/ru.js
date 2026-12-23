@@ -316,4 +316,11 @@ export default {
   "Atelier": "Мастерская",
   "Préparation de l’atelier…": "Подготовка мастерской…",
   "TigerTag · Stock 3D": "TigerTag · 3D-запас",
+  "Porte-bobines latéral": "Боковой держатель катушек",
+  "Porte-bobines latéraux": "Боковые держатели катушек",
+  "Porte-bobines haut": "Верхний держатель катушек",
+  "XL 2 têtes": "XL 2 головки",
+  "XL 5 têtes": "XL 5 головок",
+  "Module": "Модуль",
+  "Non reliée": "Не подключён",
 };

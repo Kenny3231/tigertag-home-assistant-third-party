@@ -316,4 +316,11 @@ export default {
   "Atelier": "Atölye",
   "Préparation de l’atelier…": "Atölye hazırlanıyor…",
   "TigerTag · Stock 3D": "TigerTag · 3D Stok",
+  "Porte-bobines latéral": "Yan makara tutucu",
+  "Porte-bobines latéraux": "Yan makara tutucular",
+  "Porte-bobines haut": "Üst makara tutucu",
+  "XL 2 têtes": "XL 2 kafalı",
+  "XL 5 têtes": "XL 5 kafalı",
+  "Module": "Modül",
+  "Non reliée": "Bağlı değil",
 };

@@ -316,4 +316,11 @@ export default {
   "Atelier": "工作室",
   "Préparation de l’atelier…": "正在准备工作室…",
   "TigerTag · Stock 3D": "TigerTag · 3D 库存",
+  "Porte-bobines latéral": "侧面料盘架",
+  "Porte-bobines latéraux": "两侧料盘架",
+  "Porte-bobines haut": "顶部料盘架",
+  "XL 2 têtes": "XL 2 工具头",
+  "XL 5 têtes": "XL 5 工具头",
+  "Module": "模块",
+  "Non reliée": "未关联",
 };

@@ -316,4 +316,11 @@ export default {
   "Atelier": "Oficina",
   "Préparation de l’atelier…": "A preparar a oficina…",
   "TigerTag · Stock 3D": "TigerTag · Stock 3D",
+  "Porte-bobines latéral": "Suporte lateral de bobinas",
+  "Porte-bobines latéraux": "Suportes laterais de bobinas",
+  "Porte-bobines haut": "Suporte superior de bobinas",
+  "XL 2 têtes": "XL 2 cabeças",
+  "XL 5 têtes": "XL 5 cabeças",
+  "Module": "Módulo",
+  "Non reliée": "Não ligada",
 };
