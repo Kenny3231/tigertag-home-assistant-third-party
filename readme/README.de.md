@@ -24,12 +24,12 @@ Sie enthält:
 
 ## Funktionen
 
-- 📦 **Synchronisierter Bestand** — alle Ihre TigerTag-Spulen in HA (Aktualisierung alle 5 Min. + manuelle Schaltfläche)
+- 📦 **Synchronisierter Bestand** — alle Ihre TigerTag-Spulen in HA, live aktualisiert (vollständiger Abgleich alle 5 Min. zur Sicherheit + manuelle Schaltfläche)
 - ⚖️ **Gewicht ändern** — ändern Sie das Restgewicht direkt in der Karte oder über einen HA-Dienst
 - 🔗 **Twin Tag** — automatische Deduplizierung von Spulen mit 2 RFID-Chips, Regal/Gewicht werden auf beide UIDs übertragen
 - 🖼️ **Produktbilder** — offizielles Foto für TigerTag+, dynamisches farbiges SVG für klassische TigerTags
 - 🗄️ **Lagerregale** — weisen Sie jeder Spule ein Regal, eine Ebene (A, B, C…) und eine Position (1, 2, 3…) zu
-- 🏭 **Bambu-Lab-Integration** — Senden der Filamentkonfiguration an das AMS Ihres Druckers
+- 🏭 **Bambu-Lab-Integration** — Senden der Filamentkonfiguration an das AMS Ihres Druckers, einschließlich Ihrer eigenen Bambu-Studio-Profile, die nur bei kompatiblen Druckern angeboten werden
 - 🧱 **Regalansicht** — visuelle Regale und AMS, Drag-and-drop, sperrbare Plätze, Temperatur-/Feuchtesensoren mit Alarmen
 - 🔄 **Geteilte Einstellungen** — das Layout der Regalansicht wird in Home Assistant gespeichert und ist auf allen Geräten identisch
 - 🏆 **Social-Funktionen (Option)** — Quests, TigerSquad, Trophäen, Freunde
@@ -92,7 +92,7 @@ Fügen Sie das Firebase-Refresh-Token ein, das Sie mit der Anwendung [TigerTag-T
 
 | Option | Standard | Beschreibung |
 |--------|----------|--------------|
-| Aktualisierungsintervall | 5 min | Mindestens 5 Min. (Empfehlung von TigerTag, um die Firestore-Last zu begrenzen) |
+| Aktualisierungsintervall | 5 min | Vollständiger Sicherheitsabgleich, da Änderungen live eintreffen. Mindestens 5 Min. (Empfehlung von TigerTag, um die Firestore-Last zu begrenzen) |
 | Schwelle für niedrigen Bestand | 250 g | Wird vom Statistiksensor und den Karten verwendet |
 | Social & Gamification aktivieren | deaktiviert | Quests, TigerSquad, XP, Chips, Unterstützung, Trophäen, Freunde, Benachrichtigungen (Gerät „TigerTag Social“) |
 
@@ -240,6 +240,7 @@ Ereignisse für Ihre Automatisierungen (Social-Option): `tigertag_new_trophy`, `
 | `count_digital` | TigerData-Spulen (ohne Chip) |
 | `racks` | Vollständiges Regalraster mit der Position jeder Spule |
 | `ui_settings` | Geteilte Einstellungen der Regalansicht |
+| `live` | `true`, wenn TigerTag-Änderungen live eintreffen |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Sendet die Filamentkonfiguration an einen Bambu-Lab-AMS-Slot. Entfernt die Spule automatisch aus ihrem Regal.
+Sendet die Filamentkonfiguration an einen Bambu-Lab-AMS-Slot. Entfernt die Spule automatisch aus ihrem Regal. Ist der Steckplatz leer, werden die Einstellungen gesendet, sobald der Drucker die Spule erkennt.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Sperrt oder entsperrt einen Platz. Felder: `rack_id`, `level` (0 = A), `position
 
 ### `tigertag.fetch_bambu_profiles`
 Ruft die vom Bambu-Lab-Drucker für eine Spule angebotenen Filamentprofile ab. Felder: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Importiert benutzerdefinierte Filamente aus Bambu Studio (von der Karte verwendet) und ersetzt die zuvor importierten. Feld: `profiles` (Inhalt der `.json`-Dateien im `user`-Ordner von Bambu Studio).
 
 ### `tigertag.save_ui_settings`
 Speichert die Einstellungen der Regalansicht (von der Karte verwendet). Optionale Felder: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` oder `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # Übersetzung TigerTag → Bambu-Lab-AMS-Protokoll
 ├── config_flow.py       # HA-Konfigurationsoberfläche (E-Mail/Passwort oder Token)
 ├── const.py             # Konstanten
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Gemeinsame Funktionen
 ├── number.py            # Änderbare Gewichtsentitäten

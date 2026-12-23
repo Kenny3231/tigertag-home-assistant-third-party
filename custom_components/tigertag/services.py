@@ -7,6 +7,7 @@ de croire à un succès silencieux.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -521,10 +522,11 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
         _send_when_loaded(coord, uid, tray, p)
         return
     try:
-        await _send_filament(hass, tray, p)
+        async with asyncio.timeout(15):   # imprimante muette : ne pas retenir l'écoute directe
+            await _send_filament(hass, tray, p)
     except Exception as err:  # noqa: BLE001 — l'emplacement reste persisté
         raise HomeAssistantError(
-            f"Emplacement enregistré, mais l'envoi à l'imprimante a échoué : {err}"
+            f"Emplacement enregistré, mais l'envoi à l'imprimante a échoué : {err or 'imprimante sans réponse'}"
         ) from err
 
 

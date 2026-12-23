@@ -24,12 +24,12 @@ Inclui:
 
 ## Funcionalidades
 
-- 📦 **Inventário sincronizado** — todas as suas bobinas TigerTag no HA (atualização a cada 5 min + botão manual)
+- 📦 **Inventário sincronizado** — todas as suas bobinas TigerTag no HA, atualizadas em direto (atualização completa a cada 5 min por segurança + botão manual)
 - ⚖️ **Alteração do peso** — altere o peso restante diretamente no cartão ou através de um serviço HA
 - 🔗 **Twin Tag** — desduplicação automática das bobinas com 2 chips RFID, propagação de estante/peso aos dois UID
 - 🖼️ **Imagens de produto** — foto oficial para as TigerTag+, SVG colorido dinâmico para as TigerTag clássicas
 - 🗄️ **Estantes de armazenamento** — atribua cada bobina a uma estante, um nível (A, B, C…) e uma posição (1, 2, 3…)
-- 🏭 **Integração Bambu Lab** — envio da configuração do filamento para o AMS da sua impressora
+- 🏭 **Integração Bambu Lab** — envio da configuração do filamento para o AMS da sua impressora, incluindo os seus perfis personalizados do Bambu Studio, propostos apenas nas impressoras compatíveis
 - 🧱 **Vista de estantes** — estantes e AMS visuais, arrastar e largar, slots bloqueáveis, sensores de temperatura / humidade com alertas
 - 🔄 **Definições partilhadas** — a disposição da vista de estantes é guardada no Home Assistant e é idêntica em todos os seus dispositivos
 - 🏆 **Parte social (opção)** — missões, TigerSquad, troféus, amigos
@@ -92,7 +92,7 @@ Cole o refresh token Firebase obtido com a aplicação [TigerTag-Token 1.1.0.exe
 
 | Opção | Predefinição | Descrição |
 |-------|--------------|-----------|
-| Intervalo de atualização | 5 min | Mínimo 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
+| Intervalo de atualização | 5 min | Atualização completa de segurança, uma vez que as alterações chegam em direto. Mínimo 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
 | Limite de stock baixo | 250 g | Utilizado pelo sensor de estatísticas e pelos cartões |
 | Ativar as funções sociais e de gamificação | desativada | Missões, TigerSquad, XP, chips, apoio, troféus, amigos, notificações (dispositivo «TigerTag Social») |
 
@@ -240,6 +240,7 @@ Eventos para as suas automatizações (opção social): `tigertag_new_trophy`, `
 | `count_digital` | Bobinas TigerData (sem chip) |
 | `racks` | Grelha completa das estantes com a posição de cada bobina |
 | `ui_settings` | Preferências partilhadas da vista de estantes |
+| `live` | `true` quando as alterações da TigerTag chegam em direto |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Envia a configuração do filamento para uma posição do AMS Bambu Lab. Retira automaticamente a bobina da sua estante.
+Envia a configuração do filamento para uma posição do AMS Bambu Lab. Retira automaticamente a bobina da sua estante. Se a ranhura estiver vazia, as definições são enviadas assim que a impressora detetar a bobina.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Bloqueia ou desbloqueia um slot. Campos: `rack_id`, `level` (0 = A), `position` 
 
 ### `tigertag.fetch_bambu_profiles`
 Obtém os perfis de filamento propostos pela impressora Bambu Lab para uma bobina. Campos: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Importa os filamentos personalizados do Bambu Studio (usados pelo cartão) e substitui os importados anteriormente. Campo: `profiles` (conteúdo dos ficheiros `.json` da pasta `user` do Bambu Studio).
 
 ### `tigertag.save_ui_settings`
 Guarda as preferências da vista de estantes (utilizado pelo cartão). Campos opcionais: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` ou `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # Tradução TigerTag → protocolo AMS Bambu Lab
 ├── config_flow.py       # Interface de configuração HA (email/password ou token)
 ├── const.py             # Constantes
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Funções partilhadas
 ├── number.py            # Entidades de peso alteráveis

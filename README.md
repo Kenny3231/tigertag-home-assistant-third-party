@@ -24,12 +24,12 @@ It includes:
 
 ## Features
 
-- 📦 **Synchronised inventory** — all your TigerTag spools in HA (refresh every 5 min + manual button)
+- 📦 **Synchronised inventory** — all your TigerTag spools in HA, updated live (full refresh every 5 min as a safety net + manual button)
 - ⚖️ **Weight editing** — change the remaining weight directly from the card or via an HA service
 - 🔗 **Twin Tag** — automatic deduplication of spools with 2 RFID chips, rack/weight propagated to both UIDs
 - 🖼️ **Product images** — official photo for TigerTag+, dynamic coloured SVG for classic TigerTags
 - 🗄️ **Storage racks** — assign each spool to a rack, a level (A, B, C…) and a position (1, 2, 3…)
-- 🏭 **Bambu Lab integration** — send the filament configuration to your printer's AMS
+- 🏭 **Bambu Lab integration** — sends the filament configuration to your printer's AMS, including your custom Bambu Studio profiles, offered only on compatible printers
 - 🧱 **Rack view** — visual racks and AMS, drag and drop, lockable slots, temperature / humidity sensors with alerts
 - 🔄 **Shared settings** — the Rack view layout is stored in Home Assistant and is identical on all your devices
 - 🏆 **Social features (option)** — quests, TigerSquad, trophies, friends
@@ -92,7 +92,7 @@ Paste the Firebase refresh token obtained with the [TigerTag-Token 1.1.0.exe](Ti
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| Refresh interval | 5 min | Minimum 5 min (TigerTag recommendation to limit the Firestore load) |
+| Refresh interval | 5 min | Full safety refresh, as changes arrive live. Minimum 5 min (TigerTag recommendation to limit the Firestore load) |
 | Low stock threshold | 250 g | Used by the statistics sensor and the cards |
 | Enable social & gamification features | disabled | Quests, TigerSquad, XP, chips, support, trophies, friends, notifications (“TigerTag Social” device) |
 
@@ -240,6 +240,7 @@ Events for your automations (social option): `tigertag_new_trophy`, `tigertag_fr
 | `count_digital` | TigerData spools (without chip) |
 | `racks` | Complete rack grid with the position of each spool |
 | `ui_settings` | Shared preferences of the Rack view |
+| `live` | `true` when TigerTag changes arrive live |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Sends the filament configuration to a Bambu Lab AMS slot. Automatically removes the spool from its rack.
+Sends the filament configuration to a Bambu Lab AMS slot. Automatically removes the spool from its rack. If the slot is empty, the settings are sent as soon as the printer detects the spool.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Locks or unlocks a slot. Fields: `rack_id`, `level` (0 = A), `position` (0 = 1),
 
 ### `tigertag.fetch_bambu_profiles`
 Retrieves the filament profiles offered by the Bambu Lab printer for a spool. Fields: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Imports custom filaments from Bambu Studio (used by the card) and replaces those imported before. Field: `profiles` (contents of the `.json` files in the Bambu Studio `user` folder).
 
 ### `tigertag.save_ui_settings`
 Saves the Rack view preferences (used by the card). Optional fields: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` or `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # TigerTag → Bambu Lab AMS protocol translation
 ├── config_flow.py       # HA configuration interface (email/password or token)
 ├── const.py             # Constants
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Shared functions
 ├── number.py            # Editable weight entities

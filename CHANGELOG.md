@@ -7,61 +7,29 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [3.9.2b6] — 2026-12-23 (beta)
+## [3.9.2] — 2026-12-23
 
-### Améliorations
-- Fiche bobine : les emplacements de l'imprimante s'affichent comme dans la vue Racks (photo, couleur, matière).
-- Import des profils : le chemin du dossier Bambu Studio est copié au clic, prêt à coller.
-
-### Corrections
-- Fiche bobine : un filament sans puce connu de l'imprimante n'apparaît plus comme « Vide ».
-
----
-
-## [3.9.2b5] — 2026-12-23 (beta)
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
 
 ### Ajouts
-- Profils filament personnalisés : import du dossier `user` de Bambu Studio depuis la carte (nom, code, températures, imprimantes compatibles). Un profil n'est proposé que sur ses imprimantes ; ceux vus dans un emplacement sans avoir été importés sont retenus aussi.
-- Service `tigertag.import_bambu_profiles`.
+- Mise à jour en direct : une bobine, un rack ou un emplacement d'imprimante modifié dans Tiger Studio ou l'app mobile apparaît presque aussitôt dans Home Assistant. Seuls les éléments modifiés sont reçus. La lecture périodique reste active et prend le relais en cas de coupure ; l'attribut `live` de `sensor.tigertag_statistiques` indique si le direct est établi.
+- Profils filament personnalisés : import des filaments Bambu Studio depuis la carte principale (service `tigertag.import_bambu_profiles`). Un profil n'est proposé que sur ses imprimantes compatibles.
 - Le dernier profil utilisé est mémorisé par bobine et par imprimante.
-
-### Corrections
-- Les codes de réglage internes (`GFSL99_01`…), tronqués par l'imprimante, ne sont plus proposés ; ceux déjà enregistrés sont convertis vers le bon code de filament.
-
----
-
-## [3.9.2b4] — 2026-12-23 (beta)
-
-### Ajouts
-- Écoute en direct de TigerTag : une bobine, un rack ou un slot d'imprimante modifié dans Tiger Studio apparaît aussitôt dans Home Assistant. Seuls les documents modifiés sont reçus. La lecture périodique reste active et prend le relais en cas de coupure.
-- `sensor.tigertag_statistiques` : attribut `live`, vrai quand l'écoute est établie.
-
----
-
-## [3.9.2b3] — 2026-12-23 (beta)
-
-### Corrections
-- Vue Racks : enchaîner deux déplacements ne fige plus l'affichage (défaut de la 3.9.2b2).
-- Vue Racks : un seul redessin par action, photos conservées, et les sondes mettent à jour leurs pastilles sans tout redessiner.
-- Une action faite pendant une lecture de TigerTag n'est plus annulée à l'écran jusqu'à la lecture suivante.
+- Vue Racks : la place quittée par une bobine chargée dans une imprimante reste visible en fantôme, comme dans Tiger Studio.
+- Fiche bobine : bouton « Renvoyer le profil » quand la bobine est déjà dans l'emplacement, et remise à sa place d'origine depuis l'onglet « Retirer ».
 
 ### Modifications
-- Imprimantes HA et Tiger Studio reliées par numéro de série, plus par leur nom ; une imprimante absente de Studio n'est plus confondue avec une autre.
-- Les cartes affichent les noms de Tiger Studio (« Garage P2S · AMS 1 · A1 »).
-- Fiche bobine : le bouton « Assigner » devient « Renvoyer le profil » quand la bobine est déjà dans l'emplacement. L'onglet « Retirer » propose aussi de la remettre à sa place d'origine. Le bouton « Retirer de l'AMS », en double, est supprimé.
-
----
-
-## [3.9.2b2] — 2026-12-23 (beta)
+- Imprimantes HA et Tiger Studio reliées par numéro de série, plus par leur nom ; les cartes affichent les noms de Tiger Studio (« Garage P2S · AMS 1 · A1 »).
+- Assigner une bobine à un emplacement AMS vide est accepté : les réglages partent dès que l'imprimante voit la bobine (attente perdue si HA redémarre).
+- Fiche bobine : les emplacements de l'imprimante s'affichent comme dans la vue Racks (photo, couleur, matière). Le bouton « Retirer de l'AMS », en double, est supprimé de la carte principale.
 
 ### Corrections
-- Fiche bobine : assigner à l'AMS une bobine rangée dans un rack n'efface plus aussitôt l'assignation.
-- Synchronisation Studio : le capteur « Emplacement actif » n'est plus confondu avec l'emplacement 1 de l'AMS 1.
-- Assigner une bobine à un emplacement AMS vide est accepté : les réglages partent dès que l'imprimante voit la bobine (attente perdue si HA redémarre).
-- Vue Racks : les emplacements AMS se mettent à jour, le glisser-déposer n'est plus interrompu par un redessin et les photos ne sont plus rechargées en différé.
-
-### Ajouts
-- Vue Racks : la place quittée par une bobine chargée dans une imprimante reste visible en fantôme, comme dans Tiger Studio.
+- Assigner à l'AMS une bobine rangée dans un rack n'efface plus aussitôt l'assignation.
+- Le capteur « Emplacement actif » n'est plus confondu avec l'emplacement 1 de l'AMS 1.
+- Un filament sans puce connu de l'imprimante n'apparaît plus comme « Vide » dans la fiche bobine.
+- Les codes de profil internes (`GFSL99_01`…), tronqués par l'imprimante, ne sont plus proposés ; ceux déjà enregistrés sont convertis.
+- Vue Racks : les emplacements AMS se mettent à jour, le glisser-déposer n'est plus interrompu et les photos ne sont plus rechargées à chaque changement.
+- Une action faite pendant une lecture de TigerTag n'est plus annulée à l'écran jusqu'à la lecture suivante.
 
 ---
 

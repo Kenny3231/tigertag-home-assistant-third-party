@@ -24,12 +24,12 @@
 
 ## 功能
 
-- 📦 **库存同步** — 您的所有 TigerTag 料盘都在 HA 中（每 5 分钟刷新 + 手动按钮）
+- 📦 **库存同步** — 您的所有 TigerTag 料盘都在 HA 中，实时更新（为安全起见每 5 分钟完整刷新一次 + 手动按钮）
 - ⚖️ **修改重量** — 直接在卡片中或通过 HA 服务修改剩余重量
 - 🔗 **Twin Tag** — 自动合并带 2 个 RFID 芯片的料盘，货架/重量同步到两个 UID
 - 🖼️ **产品图片** — TigerTag+ 使用官方照片，普通 TigerTag 使用动态彩色 SVG
 - 🗄️ **存放货架** — 为每个料盘指定货架、层（A、B、C…）和位置（1、2、3…）
-- 🏭 **Bambu Lab 集成** — 将耗材配置发送到打印机的 AMS
+- 🏭 **Bambu Lab 集成** — 将耗材配置发送到打印机的 AMS，包括您的自定义 Bambu Studio 配置文件，仅在兼容的打印机上提供
 - 🧱 **货架视图** — 可视化货架和 AMS、拖放、可锁定的槽位、带警报的温度/湿度传感器
 - 🔄 **设置共享** — 货架视图的布局保存在 Home Assistant 中，所有设备保持一致
 - 🏆 **社交功能（可选）** — 任务、TigerSquad、奖杯、好友
@@ -92,7 +92,7 @@ Firebase 会话令牌：它**从不保存**在 Home Assistant 中（自 v3 起�
 
 | 选项 | 默认值 | 说明 |
 |------|--------|------|
-| 刷新间隔 | 5 min | 最少 5 分钟（TigerTag 的建议，以限制 Firestore 负载） |
+| 刷新间隔 | 5 min | 完整的安全刷新，因为更改会实时到达。最少 5 分钟（TigerTag 的建议，以限制 Firestore 负载） |
 | 库存不足阈值 | 250 g | 供统计传感器和卡片使用 |
 | 启用社交和游戏化功能 | 停用 | 任务、TigerSquad、XP、芯片、支持、奖杯、好友、通知（“TigerTag Social”设备） |
 
@@ -240,6 +240,7 @@ TigerHome NFC Flutter 应用（≥ 1.6.0）在一个私有本地仓库中维护�
 | `count_digital` | TigerData 料盘（无芯片） |
 | `racks` | 完整的货架网格及每个料盘的位置 |
 | `ui_settings` | 货架视图的共享偏好设置 |
+| `live` | TigerTag 更改实时到达时为 `true` |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-将耗材配置发送到 Bambu Lab AMS 槽位。自动将料盘从其货架上移除。
+将耗材配置发送到 Bambu Lab AMS 槽位。自动将料盘从其货架上移除。如果插槽为空，打印机一检测到料盘就会发送设置。
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ data:
 
 ### `tigertag.fetch_bambu_profiles`
 获取 Bambu Lab 打印机为某料盘提供的耗材配置文件。字段：`device_id`、`uid`。
+
+### `tigertag.import_bambu_profiles`
+导入 Bambu Studio 的自定义耗材（供卡片使用），并替换之前导入的耗材。字段：`profiles`（Bambu Studio `user` 文件夹中 `.json` 文件的内容）。
 
 ### `tigertag.save_ui_settings`
 保存货架视图的偏好设置（由卡片使用）。可选字段：`rack_layout`、`env_sensors`、`rack_prefs`、`rack_style`（`gauge` 或 `photo`）。
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # TigerTag → Bambu Lab AMS 协议转换
 ├── config_flow.py       # HA 配置界面（email/password 或 token）
 ├── const.py             # 常量
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # 公共函数
 ├── number.py            # 可修改的重量实体

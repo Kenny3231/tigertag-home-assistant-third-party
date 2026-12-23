@@ -24,12 +24,12 @@ Incluye:
 
 ## Funcionalidades
 
-- 📦 **Inventario sincronizado** — todas sus bobinas TigerTag en HA (actualización cada 5 min + botón manual)
+- 📦 **Inventario sincronizado** — todas sus bobinas TigerTag en HA, actualizadas en directo (actualización completa cada 5 min por seguridad + botón manual)
 - ⚖️ **Modificación del peso** — modifique el peso restante directamente desde la tarjeta o mediante un servicio HA
 - 🔗 **Twin Tag** — deduplicación automática de las bobinas con 2 chips RFID, propagación de estantería/peso a ambos UID
 - 🖼️ **Imágenes de producto** — foto oficial para los TigerTag+, SVG coloreado dinámico para los TigerTag clásicos
 - 🗄️ **Estanterías de almacenamiento** — asigne cada bobina a una estantería, un nivel (A, B, C…) y una posición (1, 2, 3…)
-- 🏭 **Integración Bambu Lab** — envío de la configuración de filamento al AMS de su impresora
+- 🏭 **Integración Bambu Lab** — envío de la configuración de filamento al AMS de su impresora, incluidos sus perfiles personalizados de Bambu Studio, ofrecidos solo en las impresoras compatibles
 - 🧱 **Vista de estanterías** — estanterías y AMS visuales, arrastrar y soltar, huecos bloqueables, sondas de temperatura / humedad con alertas
 - 🔄 **Ajustes compartidos** — la disposición de la vista de estanterías se guarda en Home Assistant y es idéntica en todos sus dispositivos
 - 🏆 **Parte social (opción)** — misiones, TigerSquad, trofeos, amigos
@@ -92,7 +92,7 @@ Pegue el refresh token de Firebase obtenido con la aplicación [TigerTag-Token 1
 
 | Opción | Por defecto | Descripción |
 |--------|-------------|-------------|
-| Intervalo de actualización | 5 min | Mínimo 5 min (recomendación de TigerTag para limitar la carga de Firestore) |
+| Intervalo de actualización | 5 min | Actualización completa de seguridad, ya que los cambios llegan en directo. Mínimo 5 min (recomendación de TigerTag para limitar la carga de Firestore) |
 | Umbral de stock bajo | 250 g | Utilizado por el sensor de estadísticas y las tarjetas |
 | Activar funciones sociales y gamificación | desactivada | Misiones, TigerSquad, XP, chips, apoyo, trofeos, amigos, notificaciones (dispositivo «TigerTag Social») |
 
@@ -240,6 +240,7 @@ Eventos para sus automatizaciones (opción social): `tigertag_new_trophy`, `tige
 | `count_digital` | Bobinas TigerData (sin chip) |
 | `racks` | Cuadrícula completa de las estanterías con la posición de cada bobina |
 | `ui_settings` | Preferencias compartidas de la vista de estanterías |
+| `live` | `true` cuando los cambios de TigerTag llegan en directo |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Envía la configuración de filamento a una ubicación del AMS de Bambu Lab. Retira automáticamente la bobina de su estantería.
+Envía la configuración de filamento a una ubicación del AMS de Bambu Lab. Retira automáticamente la bobina de su estantería. Si la ranura está vacía, los ajustes se envían en cuanto la impresora detecta la bobina.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Bloquea o desbloquea un hueco. Campos: `rack_id`, `level` (0 = A), `position` (0
 
 ### `tigertag.fetch_bambu_profiles`
 Obtiene los perfiles de filamento propuestos por la impresora Bambu Lab para una bobina. Campos: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Importa los filamentos personalizados de Bambu Studio (utilizados por la tarjeta) y sustituye los importados anteriormente. Campo: `profiles` (contenido de los archivos `.json` de la carpeta `user` de Bambu Studio).
 
 ### `tigertag.save_ui_settings`
 Guarda las preferencias de la vista de estanterías (utilizado por la tarjeta). Campos opcionales: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` o `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # Traducción TigerTag → protocolo AMS de Bambu Lab
 ├── config_flow.py       # Interfaz de configuración HA (email/password o token)
 ├── const.py             # Constantes
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Funciones compartidas
 ├── number.py            # Entidades de peso modificables

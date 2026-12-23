@@ -24,12 +24,12 @@ Ela inclui:
 
 ## Funcionalidades
 
-- 📦 **Inventário sincronizado** — todos os seus carretéis TigerTag no HA (atualização a cada 5 min + botão manual)
+- 📦 **Inventário sincronizado** — todos os seus carretéis TigerTag no HA, atualizados ao vivo (atualização completa a cada 5 min por segurança + botão manual)
 - ⚖️ **Alteração de peso** — altere o peso restante diretamente pelo cartão ou por um serviço HA
 - 🔗 **Twin Tag** — desduplicação automática dos carretéis com 2 chips RFID, propagação de estante/peso para os dois UIDs
 - 🖼️ **Imagens de produto** — foto oficial para os TigerTag+, SVG colorido dinâmico para os TigerTag clássicos
 - 🗄️ **Estantes de armazenamento** — atribua cada carretel a uma estante, um nível (A, B, C…) e uma posição (1, 2, 3…)
-- 🏭 **Integração Bambu Lab** — envio da configuração do filamento para o AMS da sua impressora
+- 🏭 **Integração Bambu Lab** — envio da configuração do filamento para o AMS da sua impressora, incluindo seus perfis personalizados do Bambu Studio, oferecidos apenas em impressoras compatíveis
 - 🧱 **Visualização de estantes** — estantes e AMS visuais, arrastar e soltar, slots bloqueáveis, sensores de temperatura / umidade com alertas
 - 🔄 **Configurações compartilhadas** — o layout da visualização de estantes é salvo no Home Assistant e é idêntico em todos os seus dispositivos
 - 🏆 **Parte social (opção)** — missões, TigerSquad, troféus, amigos
@@ -92,7 +92,7 @@ Cole o refresh token do Firebase obtido com o aplicativo [TigerTag-Token 1.1.0.e
 
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
-| Intervalo de atualização | 5 min | Mínimo de 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
+| Intervalo de atualização | 5 min | Atualização completa de segurança, já que as alterações chegam ao vivo. Mínimo de 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
 | Limite de estoque baixo | 250 g | Usado pelo sensor de estatísticas e pelos cartões |
 | Ativar recursos sociais e de gamificação | desativada | Missões, TigerSquad, XP, chips, apoio, troféus, amigos, notificações (dispositivo “TigerTag Social”) |
 
@@ -240,6 +240,7 @@ Eventos para as suas automações (opção social): `tigertag_new_trophy`, `tige
 | `count_digital` | Carretéis TigerData (sem chip) |
 | `racks` | Grade completa das estantes com a posição de cada carretel |
 | `ui_settings` | Preferências compartilhadas da visualização de estantes |
+| `live` | `true` quando as alterações da TigerTag chegam ao vivo |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Envia a configuração do filamento para uma posição do AMS Bambu Lab. Retira automaticamente o carretel da sua estante.
+Envia a configuração do filamento para uma posição do AMS Bambu Lab. Retira automaticamente o carretel da sua estante. Se o slot estiver vazio, as configurações são enviadas assim que a impressora detectar o carretel.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Bloqueia ou desbloqueia um slot. Campos: `rack_id`, `level` (0 = A), `position` 
 
 ### `tigertag.fetch_bambu_profiles`
 Obtém os perfis de filamento oferecidos pela impressora Bambu Lab para um carretel. Campos: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Importa os filamentos personalizados do Bambu Studio (usados pelo cartão) e substitui os importados anteriormente. Campo: `profiles` (conteúdo dos arquivos `.json` da pasta `user` do Bambu Studio).
 
 ### `tigertag.save_ui_settings`
 Salva as preferências da visualização de estantes (usado pelo cartão). Campos opcionais: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` ou `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # Tradução TigerTag → protocolo AMS Bambu Lab
 ├── config_flow.py       # Interface de configuração HA (email/password ou token)
 ├── const.py             # Constantes
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Funções compartilhadas
 ├── number.py            # Entidades de peso editáveis

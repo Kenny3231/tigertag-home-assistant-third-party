@@ -24,12 +24,12 @@ Ze bevat:
 
 ## Functies
 
-- 📦 **Gesynchroniseerde voorraad** — al uw TigerTag-spoelen in HA (verversing om de 5 min + handmatige knop)
+- 📦 **Gesynchroniseerde voorraad** — al uw TigerTag-spoelen in HA, live bijgewerkt (volledige verversing om de 5 min als vangnet + handmatige knop)
 - ⚖️ **Gewicht aanpassen** — pas het resterende gewicht rechtstreeks in de kaart of via een HA-service aan
 - 🔗 **Twin Tag** — automatische ontdubbeling van spoelen met 2 RFID-chips, rek/gewicht wordt op beide UID's doorgevoerd
 - 🖼️ **Productafbeeldingen** — officiële foto voor TigerTag+, dynamische gekleurde SVG voor klassieke TigerTags
 - 🗄️ **Opslagrekken** — wijs elke spoel toe aan een rek, een niveau (A, B, C…) en een positie (1, 2, 3…)
-- 🏭 **Bambu Lab-integratie** — de filamentconfiguratie naar de AMS van uw printer sturen
+- 🏭 **Bambu Lab-integratie** — de filamentconfiguratie naar de AMS van uw printer sturen, inclusief uw eigen Bambu Studio-profielen, die alleen op compatibele printers worden aangeboden
 - 🧱 **Rekweergave** — visuele rekken en AMS, slepen en neerzetten, vergrendelbare slots, temperatuur-/vochtigheidssensoren met alarmen
 - 🔄 **Gedeelde instellingen** — de indeling van de rekweergave wordt in Home Assistant opgeslagen en is op al uw apparaten gelijk
 - 🏆 **Sociale functies (optie)** — quests, TigerSquad, trofeeën, vrienden
@@ -92,7 +92,7 @@ Plak het Firebase-refreshtoken dat u verkrijgt met de toepassing [TigerTag-Token
 
 | Optie | Standaard | Beschrijving |
 |-------|-----------|--------------|
-| Verversingsinterval | 5 min | Minimaal 5 min (aanbeveling van TigerTag om de Firestore-belasting te beperken) |
+| Verversingsinterval | 5 min | Volledige veiligheidsverversing, aangezien wijzigingen live binnenkomen. Minimaal 5 min (aanbeveling van TigerTag om de Firestore-belasting te beperken) |
 | Drempel lage voorraad | 250 g | Gebruikt door de statistiekensensor en de kaarten |
 | Sociale functies & gamification inschakelen | uitgeschakeld | Quests, TigerSquad, XP, chips, steun, trofeeën, vrienden, meldingen (apparaat ‘TigerTag Social’) |
 
@@ -240,6 +240,7 @@ Gebeurtenissen voor uw automatiseringen (sociale optie): `tigertag_new_trophy`, 
 | `count_digital` | TigerData-spoelen (zonder chip) |
 | `racks` | Volledig rekkenraster met de positie van elke spoel |
 | `ui_settings` | Gedeelde voorkeuren van de rekweergave |
+| `live` | `true` wanneer TigerTag-wijzigingen live binnenkomen |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Stuurt de filamentconfiguratie naar een Bambu Lab AMS-slot. Haalt de spoel automatisch uit het rek.
+Stuurt de filamentconfiguratie naar een Bambu Lab AMS-slot. Haalt de spoel automatisch uit het rek. Als de sleuf leeg is, worden de instellingen verzonden zodra de printer de spoel detecteert.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Vergrendelt of ontgrendelt een slot. Velden: `rack_id`, `level` (0 = A), `positi
 
 ### `tigertag.fetch_bambu_profiles`
 Haalt de filamentprofielen op die de Bambu Lab-printer voor een spoel aanbiedt. Velden: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Importeert de eigen filamenten uit Bambu Studio (gebruikt door de kaart) en vervangt de eerder geïmporteerde. Veld: `profiles` (inhoud van de `.json`-bestanden in de map `user` van Bambu Studio).
 
 ### `tigertag.save_ui_settings`
 Slaat de voorkeuren van de rekweergave op (gebruikt door de kaart). Optionele velden: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` of `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # Vertaling TigerTag → Bambu Lab AMS-protocol
 ├── config_flow.py       # HA-configuratie-interface (email/password of token)
 ├── const.py             # Constanten
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Gedeelde functies
 ├── number.py            # Aanpasbare gewichtsentiteiten

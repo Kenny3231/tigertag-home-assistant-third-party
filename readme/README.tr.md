@@ -24,12 +24,12 @@ Bu Home Assistant entegrasyonu, [TigerTag](https://tigertag.io) filament makaras
 
 ## Özellikler
 
-- 📦 **Eşitlenen envanter** — tüm TigerTag makaralarınız HA'da (5 dakikada bir yenileme + elle yenileme düğmesi)
+- 📦 **Eşitlenen envanter** — tüm TigerTag makaralarınız HA'da, canlı olarak güncellenir (güvenlik için 5 dakikada bir tam yenileme + elle yenileme düğmesi)
 - ⚖️ **Ağırlık değiştirme** — kalan ağırlığı doğrudan karttan veya bir HA hizmetiyle değiştirin
 - 🔗 **Twin Tag** — 2 RFID çipli makaraların otomatik tekilleştirilmesi, raf/ağırlık her iki UID'ye de aktarılır
 - 🖼️ **Ürün görselleri** — TigerTag+ için resmi fotoğraf, klasik TigerTag için dinamik renkli SVG
 - 🗄️ **Depolama rafları** — her makarayı bir rafa, bir kata (A, B, C…) ve bir konuma (1, 2, 3…) atayın
-- 🏭 **Bambu Lab entegrasyonu** — filament yapılandırmasını yazıcınızın AMS'ine gönderme
+- 🏭 **Bambu Lab entegrasyonu** — filament yapılandırmasını yazıcınızın AMS'ine gönderme; yalnızca uyumlu yazıcılarda sunulan özel Bambu Studio profilleriniz de dahil
 - 🧱 **Raf görünümü** — görsel raflar ve AMS, sürükle bırak, kilitlenebilir yuvalar, uyarılı sıcaklık / nem sensörleri
 - 🔄 **Paylaşılan ayarlar** — Raf görünümünün düzeni Home Assistant'a kaydedilir ve tüm cihazlarınızda aynıdır
 - 🏆 **Sosyal bölüm (isteğe bağlı)** — görevler, TigerSquad, kupalar, arkadaşlar
@@ -92,7 +92,7 @@ GitHub'da bulunan [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) uygu
 
 | Seçenek | Varsayılan | Açıklama |
 |---------|------------|----------|
-| Yenileme aralığı | 5 dk | En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi) |
+| Yenileme aralığı | 5 dk | Değişiklikler canlı geldiği için güvenlik amaçlı tam yenileme. En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi) |
 | Düşük stok eşiği | 250 g | İstatistik sensörü ve kartlar tarafından kullanılır |
 | Sosyal ve oyunlaştırma özelliklerini etkinleştir | devre dışı | Görevler, TigerSquad, XP, çipler, destek, kupalar, arkadaşlar, bildirimler (“TigerTag Social” cihazı) |
 
@@ -240,6 +240,7 @@ Otomasyonlarınız için olaylar (sosyal seçenek): `tigertag_new_trophy`, `tige
 | `count_digital` | TigerData makaraları (çipsiz) |
 | `racks` | Her makaranın konumuyla tam raf ızgarası |
 | `ui_settings` | Raf görünümünün paylaşılan tercihleri |
+| `live` | TigerTag değişiklikleri canlı geldiğinde `true` |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Filament yapılandırmasını bir Bambu Lab AMS yuvasına gönderir. Makarayı rafından otomatik olarak çıkarır.
+Filament yapılandırmasını bir Bambu Lab AMS yuvasına gönderir. Makarayı rafından otomatik olarak çıkarır. Yuva boşsa, ayarlar yazıcı makarayı algıladığı anda gönderilir.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Bir yuvayı kilitler veya kilidini açar. Alanlar: `rack_id`, `level` (0 = A), `
 
 ### `tigertag.fetch_bambu_profiles`
 Bambu Lab yazıcının bir makara için sunduğu filament profillerini alır. Alanlar: `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Bambu Studio'daki özel filamentleri içe aktarır (kart tarafından kullanılır) ve daha önce içe aktarılanların yerine geçer. Alan: `profiles` (Bambu Studio `user` klasöründeki `.json` dosyalarının içeriği).
 
 ### `tigertag.save_ui_settings`
 Raf görünümü tercihlerini kaydeder (kart tarafından kullanılır). İsteğe bağlı alanlar: `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` veya `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # TigerTag → Bambu Lab AMS protokolü çevirisi
 ├── config_flow.py       # HA yapılandırma arayüzü (email/password veya token)
 ├── const.py             # Sabitler
+├── live.py             # Firestore live updates
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Ortak işlevler
 ├── number.py            # Değiştirilebilir ağırlık varlıkları

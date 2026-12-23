@@ -24,12 +24,12 @@ Elle inclut :
 
 ## Fonctionnalités
 
-- 📦 **Inventaire synchronisé** — toutes vos bobines TigerTag dans HA (rafraîchissement toutes les 5 min + bouton manuel)
+- 📦 **Inventaire synchronisé** — toutes vos bobines TigerTag dans HA, mises à jour en direct (relecture complète toutes les 5 min par sécurité + bouton manuel)
 - ⚖️ **Modification du poids** — modifiez le poids restant directement depuis la carte ou via service HA
 - 🔗 **Twin Tag** — déduplication automatique des bobines avec 2 puces RFID, propagation rack/poids sur les deux UIDs
 - 🖼️ **Images produit** — photo officielle pour les TigerTag+, SVG coloré dynamique pour les TigerTag classiques
 - 🗄️ **Racks de stockage** — assignez chaque bobine à un rack, un niveau (A, B, C…) et une position (1, 2, 3…)
-- 🏭 **Intégration Bambu Lab** — envoi de la configuration filament vers l'AMS de votre imprimante
+- 🏭 **Intégration Bambu Lab** — envoi de la configuration filament vers l'AMS de votre imprimante, y compris vos profils personnalisés Bambu Studio, proposés seulement sur les imprimantes compatibles
 - 🧱 **Vue Racks** — racks et AMS visuels, glisser-déposer, emplacements bloquables, sondes température / humidité avec alertes
 - 🔄 **Réglages partagés** — la disposition de la vue Racks est enregistrée dans Home Assistant et identique sur tous vos appareils
 - 🏆 **Partie sociale (option)** — quêtes, TigerSquad, trophées, amis
@@ -92,7 +92,7 @@ Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.1.0.
 
 | Option | Défaut | Description |
 |--------|--------|-------------|
-| Intervalle de rafraîchissement | 5 min | Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
+| Intervalle de rafraîchissement | 5 min | Relecture complète de sécurité, les changements arrivant en direct. Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
 | Seuil de stock faible | 250 g | Utilisé par le capteur statistiques et les cartes |
 | Activer la partie sociale et gamification | désactivée | Quêtes, TigerSquad, XP, puces, soutien, trophées, amis, notifications (appareil « TigerTag Social ») |
 
@@ -240,6 +240,7 @@ Pour chaque bobine TigerTag :
 | `count_digital` | Bobines TigerData (sans puce) |
 | `racks` | Grille complète des racks avec position de chaque bobine |
 | `ui_settings` | Préférences partagées de la vue Racks |
+| `live` | `true` quand les changements TigerTag arrivent en direct |
 
 ---
 
@@ -277,7 +278,7 @@ data:
 ```
 
 ### `tigertag.set_bambu_ams_filament`
-Envoie la configuration filament vers un emplacement AMS Bambu Lab. Retire automatiquement la bobine de son rack.
+Envoie la configuration filament vers un emplacement AMS Bambu Lab. Retire automatiquement la bobine de son rack. Si l'emplacement est vide, les réglages partent dès que l'imprimante détecte la bobine.
 
 ```yaml
 service: tigertag.set_bambu_ams_filament
@@ -304,6 +305,9 @@ Bloque ou débloque un emplacement. Champs : `rack_id`, `level` (0 = A), `positi
 
 ### `tigertag.fetch_bambu_profiles`
 Récupère les profils filament proposés par l'imprimante Bambu Lab pour une bobine. Champs : `device_id`, `uid`.
+
+### `tigertag.import_bambu_profiles`
+Importe les filaments personnalisés de Bambu Studio (utilisé par la carte) et remplace ceux importés auparavant. Champ : `profiles` (contenu des fichiers `.json` du dossier `user` de Bambu Studio).
 
 ### `tigertag.save_ui_settings`
 Enregistre les préférences de la vue Racks (utilisé par la carte). Champs facultatifs : `rack_layout`, `env_sensors`, `rack_prefs`, `rack_style` (`gauge` ou `photo`).
@@ -426,6 +430,7 @@ custom_components/tigertag/
 ├── bambu.py             # Traduction TigerTag → protocole AMS Bambu Lab
 ├── config_flow.py       # Interface de configuration HA (email/password ou token)
 ├── const.py             # Constantes
+├── live.py             # Écoute Firestore en direct
 ├── coordinator.py       # DataUpdateCoordinator
 ├── helpers.py           # Fonctions partagées
 ├── number.py            # Entités poids modifiables
