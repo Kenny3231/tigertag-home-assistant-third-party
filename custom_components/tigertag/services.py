@@ -14,9 +14,10 @@ import time
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.event import async_track_state_change_event
 
 from .api import TigerTagApiClientError
 from .bambu import build_ams_payload
@@ -41,6 +42,7 @@ from .helpers import (
     find_firestore_printer_slot,
     is_valid_doc_id,
     is_valid_tray_info_idx,
+    loaded_link,
     normalize_uid,
     printer_links,
     resolve_reference,
@@ -378,6 +380,49 @@ def _extract_ams_ids(tray_entity_id: str) -> tuple[int, int]:
     return 0, 0
 
 
+def _tray_is_empty(state: State) -> bool:
+    # Sans `state` (ancien firmware), `empty` n'est pas fiable : ha-bambulab décide.
+    return state.attributes.get("empty") is True and state.attributes.get("state") is not None
+
+
+async def _send_filament(hass: HomeAssistant, tray: str, p: dict[str, Any]) -> None:
+    await hass.services.async_call(
+        "bambu_lab", "set_filament",
+        {k: p[k] for k in ("tray_info_idx", "tray_color", "tray_type", "nozzle_temp_min", "nozzle_temp_max")},
+        target={"entity_id": tray},
+        blocking=True,
+    )
+
+
+def _send_when_loaded(
+    coord: TigerTagDataUpdateCoordinator, uid: str, tray: str, p: dict[str, Any],
+) -> None:
+    """
+    ha-bambulab refuse d'écrire dans un slot vide : les réglages partent dès que
+    l'imprimante y voit une bobine.
+    shortcut: attente en mémoire, perdue au redémarrage de HA ; à persister si cela gêne.
+    """
+    hass = coord.hass
+
+    async def _send() -> None:
+        try:
+            await _send_filament(hass, tray, p)
+        except Exception as err:  # noqa: BLE001 — l'emplacement reste persisté
+            _LOGGER.warning("Réglages de %s non envoyés à %s : %s", uid, tray, err)
+
+    @callback
+    def _changed(event: Event[EventStateChangedData]) -> None:
+        new = event.data["new_state"]
+        if new is None or "empty" not in new.attributes or _tray_is_empty(new):
+            return   # indisponible ou toujours vide
+        coord.pending_ams.pop(tray)()
+        # Bobine réassignée entre-temps, ou puce Bambu lue par l'AMS : ne rien écraser
+        if coord.get_location(uid) == tray and not str(new.attributes.get("tag_uid") or "").strip("0"):
+            coord.config_entry.async_create_task(hass, _send())
+
+    coord.pending_ams[tray] = async_track_state_change_event(hass, [tray], _changed)
+
+
 async def _handle_bambu_ams(call: ServiceCall) -> None:
     """
     1. libère l'ancien occupant du tray ; 2. persiste l'emplacement AMS (bobine + twin) ;
@@ -393,12 +438,6 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
     state = hass.states.get(tray)
     if state is None or ("tray_uuid" not in state.attributes and "external" not in tray.lower()):
         raise ServiceValidationError(f"{tray} n'est pas un emplacement AMS Bambu Lab")
-    # ha-bambulab ignore l'envoi vers un slot vide sans lever d'erreur. Sans `state`
-    # (ancien firmware), `empty` n'est pas fiable : on laisse ha-bambulab décider.
-    if state.attributes.get("empty") is True and state.attributes.get("state") is not None:
-        raise ServiceValidationError(
-            "Emplacement vide selon l'imprimante : insérez la bobine, puis assignez-la"
-        )
 
     override = call.data.get("tray_info_idx")
     if override and not is_valid_tray_info_idx(override):
@@ -413,7 +452,9 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
             "position": spool.get("spool_position"),
             "depth":    spool.get("spool_depth") or 0,
         }
-        if spool.get("rack_id") else None
+        if spool.get("rack_id")
+        # Déjà dans une imprimante : sa place d'origine est conservée d'un slot à l'autre
+        else loaded_link(spool, (coord.data or {}).get("printer_links") or []).get("from_rack")
     )
 
     for other in (coord.data or {}).get("inventory", {}).values():
@@ -450,13 +491,13 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
     await coord.async_set_spool_profile(uid, p["tray_info_idx"])
     _push(coord)
 
+    if cancel := coord.pending_ams.pop(tray, None):
+        cancel()
+    if _tray_is_empty(state):
+        _send_when_loaded(coord, uid, tray, p)
+        return
     try:
-        await hass.services.async_call(
-            "bambu_lab", "set_filament",
-            {k: p[k] for k in ("tray_info_idx", "tray_color", "tray_type", "nozzle_temp_min", "nozzle_temp_max")},
-            target={"entity_id": tray},
-            blocking=True,
-        )
+        await _send_filament(hass, tray, p)
     except Exception as err:  # noqa: BLE001 — l'emplacement reste persisté
         raise HomeAssistantError(
             f"Emplacement enregistré, mais l'envoi à l'imprimante a échoué : {err}"

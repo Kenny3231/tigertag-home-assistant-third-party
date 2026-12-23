@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -57,6 +57,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client  = client
         self.storage = TigerTagStorage(hass)
         self._failed_optional: set[str] = set()
+        self.pending_ams: dict[str, CALLBACK_TYPE] = {}   # slot vide → annule l'envoi en attente
         self._account_at = 0.0
         self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore (rack)
         self._twins_weight_fixed: set[str] = set()   # twins déjà réalignés (poids)

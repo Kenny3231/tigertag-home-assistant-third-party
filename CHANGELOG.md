@@ -7,12 +7,16 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
-## [3.9.2b1] — 2026-12-23 (beta)
+## [3.9.2b2] — 2026-12-23 (beta)
 
 ### Corrections
 - Fiche bobine : assigner à l'AMS une bobine rangée dans un rack n'efface plus aussitôt l'assignation.
 - Synchronisation Studio : le capteur « Emplacement actif » n'est plus confondu avec l'emplacement 1 de l'AMS 1.
-- Assigner une bobine à un emplacement que l'imprimante voit vide affiche une erreur au lieu d'une fausse réussite.
+- Assigner une bobine à un emplacement AMS vide est accepté : les réglages partent dès que l'imprimante voit la bobine (attente perdue si HA redémarre).
+- Vue Racks : les emplacements AMS se mettent à jour, le glisser-déposer n'est plus interrompu par un redessin et les photos ne sont plus rechargées en différé.
+
+### Ajouts
+- Vue Racks : la place quittée par une bobine chargée dans une imprimante reste visible en fantôme, comme dans Tiger Studio.
 
 ---
 

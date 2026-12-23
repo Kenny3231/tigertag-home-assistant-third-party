@@ -11,7 +11,7 @@ from custom_components.tigertag.helpers import (
     container_list,
     is_valid_doc_id,
     quest_state,
-    loaded_in,
+    loaded_link,
     printer_links,
     reorder_list,
     slot_label,
@@ -133,8 +133,8 @@ def test_printer_links_and_reorder() -> None:
         "ams_0": {"kind": "ams", "index": 0, "slots": [{"label": "A2", "loadedTagUid": "ab12"}]},
         "off": {"kind": "ams", "present": False, "slots": [{"loadedSpoolId": "ZZ"}]},
     }})
-    assert loaded_in({"uid": "AB12", "_doc_id": "AB12"}, links) == "P1S \u00b7 AMS 1 \u00b7 A2"
-    assert loaded_in({"uid": "ZZ", "_doc_id": "ZZ"}, links) is None
+    assert loaded_link({"uid": "AB12", "_doc_id": "AB12"}, links)["label"] == "P1S \u00b7 AMS 1 \u00b7 A2"
+    assert loaded_link({"uid": "ZZ", "_doc_id": "ZZ"}, links) == {}
     inv = {"A": {"productKey": "k", "twin_tag_uid": "B"}, "B": {"productKey": "k", "twin_tag_uid": "A"}}
     products = {"k": {"minStockSpools": 3, "onOrder": 1}, "ok": {"minStockSpools": 0}}
     assert [(r["in_stock"], r["missing"]) for r in reorder_list(inv, products)] == [(1, 1)]

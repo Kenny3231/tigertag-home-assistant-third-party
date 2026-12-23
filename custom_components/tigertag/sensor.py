@@ -27,7 +27,7 @@ from .coordinator import TigerTagDataUpdateCoordinator
 from .helpers import (
     clean_value,
     container_list,
-    loaded_in,
+    loaded_link,
     quest_state,
     reorder_list,
     resolve_reference,
@@ -42,7 +42,7 @@ from .helpers import (
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.9.2b1"
+INTEGRATION_VERSION = "3.9.2b2"
 
 _DIAGNOSTIC_ACCOUNT_SENSORS = frozenset({"balances", "puces", "puces_certifiees", "soutien"})
 
@@ -175,6 +175,7 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
 
         rack = ((self.coordinator.data or {}).get("racks") or {}).get(d.get("rack_id") or "", {})
         level, position = d.get("spool_level"), d.get("spool_position")
+        link = loaded_link(d, (self.coordinator.data or {}).get("printer_links") or [])
 
         attrs: dict[str, Any] = {
             # Identification
@@ -247,7 +248,9 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             "rack_slot":     slot_label(rack, level, position, d.get("spool_depth") or 0)
                              if rack and level is not None and position is not None else None,
             # Imprimante déclarée dans Studio (lecture seule)
-            "loaded_in":     loaded_in(d, (self.coordinator.data or {}).get("printer_links") or []),
+            "loaded_in":     link.get("label"),
+            # Place de rack quittée pour l'imprimante : la carte y dessine un fantôme
+            "loaded_from":   None if d.get("rack_id") else link.get("from_rack"),
         }
         # None exclu ; 0 et False conservés (rack_level=0 est valide)
         self._attr_extra_state_attributes = {k: v for k, v in attrs.items() if v is not None}

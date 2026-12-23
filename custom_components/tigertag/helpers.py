@@ -290,18 +290,19 @@ def printer_links(brand: str, printer: dict) -> list[dict]:
                 "spool_id": str(slot.get("loadedSpoolId") or ""),
                 "tag_uid":  str(slot.get("loadedTagUid") or "").upper(),
                 "label":    " · ".join(str(part) for part in where if part),
+                "from_rack": slot.get("loadedFromRack"),
             })
     return links
 
 
-def loaded_in(spool: dict, links: list[dict]) -> str | None:
-    """Où la bobine (ou sa jumelle) est chargée d'après Studio."""
+def loaded_link(spool: dict, links: list[dict]) -> dict:
+    """Lien imprimante de la bobine (ou de sa jumelle) d'après Studio, {} si aucun."""
     uids = {str(u).upper() for u in (spool.get("uid"), spool.get("twin_tag_uid")) if u}
     ids  = {u for u in (spool.get("_doc_id"), spool.get("twin_tag_uid")) if u}
     for link in links:
         if link["spool_id"] in ids or link["tag_uid"] in uids:
-            return link["label"]
-    return None
+            return link
+    return {}
 
 
 _NO_SLOT_LINK = {

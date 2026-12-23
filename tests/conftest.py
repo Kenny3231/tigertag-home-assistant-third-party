@@ -116,7 +116,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch(f"{base}.get_printers", new=AsyncMock(return_value=[
             {"brand": "bambulab", "doc_id": "p1s", "printerName": "P1S", "units": {"0": {
                 "kind": "ams", "index": 0, "label": "AMS 1",
-                "slots": [{"label": "A2", "loadedSpoolId": "04AABBCCDDEE11"}]}}}])),
+                "slots": [{"label": "A2", "loadedSpoolId": "04AABBCCDDEE11"}]}}}])) as printers,
         patch(f"{base}.get_products", new=AsyncMock(return_value={
             "k1": {"minStockSpools": 2, "label": {"brand": "Rosa3D", "material": "PLA"}}})),
         patch(f"{base}.get_stats", new=AsyncMock(return_value={"valueHt": 42.5, "currency": "EUR"})),
@@ -136,7 +136,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
         patch(f"{base}.set_rack_assignments", new=AsyncMock()) as set_racks,
         patch(f"{base}.set_container_weight", new=AsyncMock()) as set_tare,
     ):
-        mocks.update(refresh=refresh, inventory=inv, racks=racks, references=refs,
+        mocks.update(refresh=refresh, printers=printers, inventory=inv, racks=racks, references=refs,
                      set_weight=set_weight, set_rack_assignments=set_racks, set_tare=set_tare, set_container=set_container, account=account)
         yield mocks
 
