@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from custom_components.tigertag.api import TigerTagApiClient, TigerTagApiClientCommunicationError
 from custom_components.tigertag.const import DOMAIN
 from custom_components.tigertag.helpers import find_firestore_printer_slot, parse_ha_bambu_tray
 
+REAL_ASSIGNMENTS = TigerTagApiClient.set_rack_assignments   # remplacé par mock_api dans les tests
 WHITE = "04AABBCCDDEE11"   # chargée dans l'AMS 1 côté Studio (voir conftest)
 RED = "1D01FDF60D1080"     # rangée dans un rack
 SLOT_1 = "sensor.p2s_ams_1_emplacement_1"
@@ -166,3 +170,58 @@ async def test_action_during_refresh_is_not_undone(hass: HomeAssistant, mock_api
     coord._async_fetch = slow
     await coord.async_refresh()
     assert len(reads) == 2
+
+
+@pytest.mark.parametrize("service", ["set_bambu_ams_filament", "set_spool_rack"])
+async def test_refused_write_changes_nothing(hass: HomeAssistant, mock_api, config_entry, service) -> None:
+    """TigerTag refuse : erreur visible, la bobine reste à sa place et rien ne part à l'imprimante."""
+    hass.states.async_set(SLOT_1, "PLA", LOADED)
+    hass.states.async_set(SLOT_2, "PLA", LOADED)
+    await _setup(hass, config_entry)
+    sent = async_mock_service(hass, "bambu_lab", "set_filament")
+    coord = config_entry.runtime_data
+    uid, data = (RED, {"tray_entity_id": SLOT_1}) if service == "set_bambu_ams_filament" else (WHITE, {"rack_id": None})
+
+    def places() -> str:
+        spools = {u: (s.get("rack_id"), s.get("spool_position")) for u, s in coord.data["inventory"].items()}
+        return repr((spools, coord.storage.locations, coord.data["printers"]))
+
+    before = places()
+    mock_api["set_rack_assignments"].side_effect = TigerTagApiClientCommunicationError("refus")
+    with pytest.raises(HomeAssistantError, match="refus"):
+        await hass.services.async_call(DOMAIN, service, {"uid": uid, **data}, blocking=True)
+    assert places() == before and not sent
+
+    mock_api["set_rack_assignments"].side_effect = None
+    await hass.services.async_call(DOMAIN, service, {"uid": uid, **data}, blocking=True)
+    rack_writes, slot_writes = mock_api["set_rack_assignments"].call_args.args
+    assert rack_writes and slot_writes   # rack et imprimante dans la même écriture
+    if service == "set_bambu_ams_filament":
+        assert coord.data["inventory"][RED]["rack_id"] is None and coord.get_location(RED) == SLOT_1
+        assert coord.get_location(WHITE) is None   # remplacée
+
+
+async def test_slot_unknown_to_studio_releases_the_old_one(hass: HomeAssistant, mock_api, config_entry) -> None:
+    """Vers un AMS absent de Studio : l'ancien slot est libéré, sinon la synchro y ramène la bobine."""
+    other = "sensor.p2s_ams_3_emplacement_1"
+    hass.states.async_set(SLOT_1, "PLA", LOADED)
+    hass.states.async_set(other, "PLA", LOADED)
+    await _setup(hass, config_entry)
+    async_mock_service(hass, "bambu_lab", "set_filament")
+    coord = config_entry.runtime_data
+    assert coord.match_tray(other) is None
+    await _assign(hass, WHITE, other)
+    assert mock_api["set_rack_assignments"].call_args.args[1]
+    assert coord.get_location(WHITE) == other
+
+
+async def test_rack_and_printer_share_one_commit(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    client = config_entry.runtime_data.client
+    client._project_id, client._firebase_uid = "p", "u"
+    with patch.object(client, "_commit") as commit:
+        await REAL_ASSIGNMENTS(client, [("doc", None, None, None, None)], [("bambulab", "p1s", "0", [{"label": "A1"}])])
+    (writes,), _ = commit.call_args
+    assert [w["update"]["name"].split("/documents/users/u/")[1] for w in writes] == [
+        "inventory/doc", "printers/bambulab/devices/p1s"]
+    assert writes[1]["updateMask"] == {"fieldPaths": ["units.0.slots"]} and commit.call_count == 1

@@ -159,31 +159,29 @@ async def _firestore(coro) -> None:
         raise ServiceValidationError(str(err)) from err
 
 
-async def _sync_firestore_printer_slots(
+async def _commit_places(
     coord: TigerTagDataUpdateCoordinator,
     own: list[dict[str, Any]],
+    assignments: list[tuple],
     target: tuple[dict[str, Any], str, int] | None = None,
     link: dict[str, Any] | None = None,
 ) -> None:
     """
-    Met à jour `printers/{brand}/devices/{doc_id}.units.{unitId}.slots` dans Firestore
-    pour refléter le chargement / déchargement d'une bobine dans TigerTag Studio.
-    Best-effort : un échec n'empêche pas le fonctionnement local HA / ha-bambulab.
+    Enregistre dans TigerTag, en une seule écriture, les places de rack et les slots
+    d'imprimante de la bobine `own`. En cas de refus, lève l'erreur sans rien changer.
     """
     data = coord.data or {}
     printers = data.get("printers") or []
-    if not printers or not hasattr(coord.client, "set_printer_unit_slots"):
-        return
     own_ids  = {str(s.get("_doc_id") or "") for s in own if s.get("_doc_id")}
     own_uids = {str(s.get("uid") or "").upper() for s in own if s.get("uid")}
     writes, pending = build_printer_slot_writes(printers, own_ids, own_uids, target=target, link=link)
-    if not writes:
-        return
-    try:
-        await coord.client.set_printer_unit_slots(writes)
-    except (TigerTagApiClientError, ValueError) as err:
-        _LOGGER.warning("Synchro slot imprimante Firestore ignorée : %s", err)
-        return
+    await _firestore(coord.client.set_rack_assignments(assignments, writes))
+
+    # Mise à jour mémoire immédiate
+    by_doc = {s["_doc_id"]: s for s in data.get("inventory", {}).values()}
+    for doc_id, r, lvl, pos, dep in assignments:
+        if doc_id in by_doc:
+            by_doc[doc_id].update({"rack_id": r, "spool_level": lvl, "spool_position": pos, "spool_depth": dep})
     for p in printers:
         for unit_id, unit in (p.get("units") or {}).items():
             key = (p["brand"], p["doc_id"], unit_id)
@@ -278,16 +276,9 @@ async def async_set_rack(
         rack_id = level = position = depth = None
 
     assignments += [(s["_doc_id"], rack_id, level, position, depth) for s in own]
-    await _firestore(coord.client.set_rack_assignments(assignments))
-
-    # Mise à jour mémoire immédiate
-    by_doc = {s["_doc_id"]: s for s in inventory.values()}
-    for doc_id, r, lvl, pos, dep in assignments:
-        if doc_id in by_doc:
-            by_doc[doc_id].update({"rack_id": r, "spool_level": lvl, "spool_position": pos, "spool_depth": dep})
+    await _commit_places(coord, own, assignments)
     for s in own:
         await coord.async_set_location(s["uid"], None)
-    await _sync_firestore_printer_slots(coord, own, target=None)
     _push(coord)
 
 
@@ -444,9 +435,9 @@ def _send_when_loaded(
 @_exclusive
 async def _handle_bambu_ams(call: ServiceCall) -> None:
     """
-    1. libère l'ancien occupant du tray ; 2. persiste l'emplacement AMS (bobine + twin) ;
-    3. retire du rack dans Firestore (exclusion rack ↔ imprimante) ; 4. persiste le profil ;
-    5. envoie la config filament à l'imprimante (best effort, après persistance).
+    1. enregistre dans TigerTag la sortie du rack et le slot d'imprimante (tout ou rien) ;
+    2. persiste l'emplacement AMS (bobine + twin) et le profil, libère l'ancien occupant ;
+    3. envoie la config filament à l'imprimante (best effort, après persistance).
     """
     hass  = call.hass
     coord = get_coordinator(hass)
@@ -476,6 +467,19 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
         else loaded_link(spool, (coord.data or {}).get("printer_links") or []).get("from_rack")
     )
 
+    matched = coord.match_tray(tray)
+    await _commit_places(
+        coord, own,
+        [(s["_doc_id"], None, None, None, None) for s in own if s.get("rack_id")],
+        target=matched,
+        link={
+            "loadedSpoolId":  spool["_doc_id"],
+            "loadedTagUid":   spool["uid"].upper(),
+            "loadedAt":       int(time.time() * 1000),
+            "loadedFromRack": prev_rack,
+        } if matched else None,
+    )
+
     for other in (coord.data or {}).get("inventory", {}).values():
         if other["uid"] not in own_uids and coord.get_location(other["uid"]) == tray:
             for ev in _with_twin(coord, other):
@@ -483,25 +487,6 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
             break
     for s in own:
         await coord.async_set_location(s["uid"], tray)
-
-    in_rack = [s for s in own if s.get("rack_id")]
-    if in_rack:
-        try:
-            await coord.client.set_racks([s["_doc_id"] for s in in_rack], None)
-            for s in in_rack:
-                s.update({"rack_id": None, "spool_level": None, "spool_position": None, "spool_depth": None})
-        except (TigerTagApiClientError, ValueError) as err:
-            _LOGGER.warning("Retrait du rack échoué pour %s (non bloquant) : %s", uid, err)
-
-    matched = coord.match_tray(tray)
-    if matched:
-        slot_link = {
-            "loadedSpoolId":  spool["_doc_id"],
-            "loadedTagUid":   spool["uid"].upper(),
-            "loadedAt":       int(time.time() * 1000),
-            "loadedFromRack": prev_rack,
-        }
-        await _sync_firestore_printer_slots(coord, own, target=matched, link=slot_link)
 
     ams_id, tray_id = _extract_ams_ids(tray)
     p = build_ams_payload(coordinator=coord, spool_data=spool, ams_id=ams_id, tray_id=tray_id)["print"]

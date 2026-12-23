@@ -1,6 +1,6 @@
 // Dictionnaire de tigertag-card.js. Une ligne par texte, colonnes :
 // [fr, en, de, es, it, nl, pl, pt-BR, pt (0 = comme pt-BR), ru, tr, zh-Hans]
-import { LANGS } from "./i18n.js?v=3.9.2";
+import { LANGS } from "./i18n.js?v=3.9.3b1";
 
 const rows = [
 ["Importer mes profils Bambu Studio","Import my Bambu Studio profiles","Meine Bambu-Studio-Profile importieren","Importar mis perfiles de Bambu Studio","Importa i miei profili Bambu Studio","Mijn Bambu Studio-profielen importeren","Importuj moje profile Bambu Studio","Importar meus perfis do Bambu Studio","Importar os meus perfis do Bambu Studio","Импортировать мои профили Bambu Studio","Bambu Studio profillerimi içe aktar","导入我的 Bambu Studio 配置"],

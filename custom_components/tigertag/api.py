@@ -14,6 +14,7 @@ import logging
 import re
 import socket
 import time
+from collections.abc import Iterable
 from typing import Any
 
 import aiohttp
@@ -763,15 +764,16 @@ class TigerTagApiClient:
     async def set_rack_assignments(
         self,
         assignments: list[tuple],
+        unit_writes: Iterable[tuple[str, str, str, list[dict[str, Any]]]] = (),
     ) -> None:
         """
         Applique plusieurs affectations (doc_id, rack_id|None, level, position[, depth])
-        dans un seul commit : libération de l'occupant + placement + twins
-        réussissent ou échouent ensemble.
+        et les slots d'imprimante `(brand, doc_id, unit_id, slots)` concernés dans un
+        seul commit : une bobine n'est jamais enregistrée au rack et dans l'imprimante.
         """
         await self._commit([
-            self._inventory_write(doc_id, self._rack_fields(*place))
-            for doc_id, *place in assignments
+            *(self._inventory_write(doc_id, self._rack_fields(*place)) for doc_id, *place in assignments),
+            *(self._unit_slots_write(*unit) for unit in unit_writes),
         ])
 
     async def set_racks(
@@ -794,34 +796,29 @@ class TigerTagApiClient:
         }
         await self._commit([self._update_write(self._user_path("racks", rack_id), fields)])
 
-    async def set_printer_unit_slots(
-        self,
-        unit_writes: list[tuple[str, str, str, list[dict[str, Any]]]],
-    ) -> None:
+    def _unit_slots_write(
+        self, brand: str, doc_id: str, unit_id: str, slots: list[dict[str, Any]],
+    ) -> dict[str, Any]:
         """
-        Met à jour `units.{unitId}.slots` sur un ou plusieurs documents imprimantes
-        existant dans Firestore (`printers/{brand}/devices/{doc_id}`), sans toucher
+        Écriture de `units.{unitId}.slots` sur une imprimante existante, sans toucher
         aux autres champs ni aux secrets de l'imprimante.
         """
-        writes: list[dict[str, Any]] = []
-        for brand, doc_id, unit_id, slots in unit_writes:
-            doc_path = self._user_path("printers", brand, "devices", doc_id)
-            safe_unit = unit_id if re.fullmatch(r"[A-Za-z0-9_]+", unit_id) else f"`{unit_id}`"
-            writes.append({
-                "update": {
-                    "name": f"{self._db_root()}/{doc_path}",
-                    "fields": {
-                        "units": {"mapValue": {"fields": {
-                            unit_id: {"mapValue": {"fields": {
-                                "slots": _to_fs_val(slots),
-                            }}},
+        doc_path = self._user_path("printers", brand, "devices", doc_id)
+        safe_unit = unit_id if re.fullmatch(r"[A-Za-z0-9_]+", unit_id) else f"`{unit_id}`"
+        return {
+            "update": {
+                "name": f"{self._db_root()}/{doc_path}",
+                "fields": {
+                    "units": {"mapValue": {"fields": {
+                        unit_id: {"mapValue": {"fields": {
+                            "slots": _to_fs_val(slots),
                         }}},
-                    },
+                    }}},
                 },
-                "updateMask": {"fieldPaths": [f"units.{safe_unit}.slots"]},
-                "currentDocument": {"exists": True},
-            })
-        await self._commit(writes)
+            },
+            "updateMask": {"fieldPaths": [f"units.{safe_unit}.slots"]},
+            "currentDocument": {"exists": True},
+        }
 
     async def set_weight(self, doc_ids: list[str], weight: int) -> None:
         """Poids net disponible (g) — bobine + twin dans le même commit."""

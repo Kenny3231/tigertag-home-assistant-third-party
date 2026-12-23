@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2";
-import DICT from "/tigertag_static/i18n/small.js?v=3.9.2";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.3b1";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.3b1";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Album des trophées TigerTag (lecture seule) avec filtres obtenus/manquants + éditeur visuel.
 const DEFAULT_TITLE = "Trophées";

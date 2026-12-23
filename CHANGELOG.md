@@ -7,6 +7,14 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.3b1] — 2026-12-23 (beta)
+
+### Corrections
+- Bobine placée dans un AMS ou un rack : si TigerTag refuse l'écriture, la carte affiche l'erreur et rien ne change. L'assignation ne disparaît plus sans message, et la bobine ne reste plus notée aux deux endroits.
+- Bobine déplacée vers une imprimante absente de Tiger Studio : elle ne revient plus à son ancien emplacement.
+
+---
+
 ## [3.9.2] — 2026-12-23
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
