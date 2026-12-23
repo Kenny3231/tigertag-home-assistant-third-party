@@ -25,7 +25,7 @@ const CAB = phys({ color: 0x0d0e0f, roughness: 0.6 }), PEI = M.gold.clone(), FLA
 const cut = (...a) => { const m = cutOut(...a); m.material.alphaTest = 0.15; return m; }; // seuil bas : les petits textes restent lisibles de loin
 const plateMat = t => t.dark ? FLAT : PEI;
 // logo et nom sous le logo, comme sur les flancs
-const SIDE_LOGO = (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#121315'; const u = h * 0.5, x = w / 2 - u / 2; c.font = `600 ${h * 0.21}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Bambu Lab', w / 2, h * 0.88); };
+const SIDE_LOGO = (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#121315'; const u = h * 0.5, x = w / 2 - u / 2; for (const p of [[[0, 0], [0.46, 0], [0.46, 0.62], [0, 0.82]], [[0, 0.93], [0.46, 0.73], [0.46, 1.45], [0, 1.45]], [[0.54, 0], [1, 0], [1, 0.72], [0.54, 0.52]], [[0.54, 0.63], [1, 0.83], [1, 1.45], [0.54, 1.45]]]) { c.beginPath(); p.forEach(([a, b]) => c.lineTo(x + a * u, 4 + b * u)); c.fill(); } c.font = `600 ${h * 0.21}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Bambu Lab', w / 2, h * 0.88); };
 const BADGE = (name, color) => (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = color; c.textBaseline = 'middle'; c.textAlign = 'right'; c.font = `700 ${h * 0.92}px ${FONT}`; c.fillText(name, w - 2, h * 0.54); }; // sans le petit « Bambu Lab » : illisible à distance normale
 const HANDLE = (c, w, h) => { c.fillStyle = '#e9e9e6'; c.fillRect(0, 0, w, h); c.fillStyle = '#3c3f42'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${h * 0.62}px ${FONT}`; c.fillText('Bambu Lab', w / 2, h * 0.54); };
 // ce qu'on devine derrière la vitre d'un flanc : poutre ajourée en haut, filtre à ailettes en bas

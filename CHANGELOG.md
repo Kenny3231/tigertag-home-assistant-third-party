@@ -7,6 +7,15 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b2] — 2026-12-23 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : la mascotte TigerTag se pose partout dans la pièce et change de taille. L'affiche TigerSquad montre le tigre quand le compte n'a pas de photo, et les imprimantes portent leur logo.
+
+---
+
 ## [3.10.0b1] — 2026-12-23 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

@@ -39,4 +39,4 @@ export const SPOOLS = [
 export const CAPACITY = 1000, LOW_STOCK = 350;
 
 // Profil TigerSquad fictif. tier : bronze, silver, gold ou platinum ; photo : fichier ou adresse, null pour l'initiale du pseudo
-export const SQUAD = { name: 'Demo', tier: 'gold', xp: 1280 };
+export const SQUAD = { name: 'Demo', tier: 'gold', xp: 1280, photo: 'assets/profil-demo.webp' };

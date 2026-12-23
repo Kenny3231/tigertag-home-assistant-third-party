@@ -2,6 +2,7 @@
 // Formes d'après les photos et plans du wiki officiel ; origine : centre de l'appareil, posé sur y = 0, face vers +z.
 import * as THREE from 'three';
 import * as T from './textures.js';
+import { MASCOTTE } from './mascotte.js';
 import { M, phys, glow, printed, box, rod, extr, rr, side, plate, cut, drawLogo, cable, FONT } from './parts.js';
 import { tl } from './i18n.js';
 
@@ -169,6 +170,7 @@ export const GEAR = {
   pod: { name: 'TigerPOD', build: pod, rect: [-0.7, 0.7, -1.32, 1.12], h: 2.26, c: ['#3a3d41'], names: [tl('Couleur')], turn: -45 },
   spool: { name: 'TigerSpool', build: tigerSpool, rect: o => o.hand === 'droite' ? [-0.36, 1.18, -1.02, 1.02] : [-1.18, 0.36, -1.02, 1.02], h: 2.14, c: ['#0b57c4', '#1b1c1f'], names: [tl('Coque'), tl('Socle')], turn: -20 },
   touch: { name: 'Tiger Touch', build: tigerTouch, rect: [-0.72, 0.72, -0.5, 0.34], h: 1.03, c: ['#e8e8e4'], names: [tl('Coque')], turn: -15 },
+  mascotte: { ...MASCOTTE, h: 1.2, free: true, grow: [0.4, 4] }, // free : se pose aussi par terre et sur un rangement ; grow : tailles possibles
   nuancier: { name: tl('Nuancier'), build: swatch, wall: true, size: o => [(+o.w || 8) + 0.4, (+o.w || 8) * 0.17 + 0.4], c: ['#17181a'], names: [tl('Cadre')] },
   lampe: { name: tl('Lampe'), build: lamp, rect: [-0.65, 0.65, -0.65, 0.65], h: 4.1, c: ['#c8401f'], names: [tl('Couleur')], turn: 0 },
   tapis: { name: tl('Tapis de découpe'), build: cuttingMat, rect: [-1.52, 1.52, -1.07, 1.07], h: 0.2, c: ['#1d5a45'], names: [tl('Couleur')], turn: 0 },
