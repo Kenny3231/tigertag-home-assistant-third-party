@@ -18,10 +18,16 @@ from .api import (
     TigerTagApiClient,
     TigerTagApiClientAuthenticationError,
     TigerTagApiClientError,
+    parse_inventory_doc,
+    parse_printer_doc,
+    parse_rack_doc,
 )
+from . import live
 from .helpers import find_firestore_printer_slot, printer_links, printer_slot_names
 from .const import (
     ACCOUNT_INTERVAL,
+    LISTEN_RETRY_MAX,
+    LISTEN_RETRY_MIN,
     CONF_ENABLE_SOCIAL,
     CONF_LOW_STOCK_THRESHOLD,
     CONF_REFRESH_TOKEN,
@@ -59,6 +65,8 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.storage = TigerTagStorage(hass)
         self._failed_optional: set[str] = set()
         self._local_rev = 0
+        self.live = False                 # écoute directe de TigerTag établie
+        self.write_lock = asyncio.Lock()  # une action HA en plusieurs écritures ne se mêle pas à l'écoute
         self.pending_ams: dict[str, CALLBACK_TYPE] = {}   # slot vide → annule l'envoi en attente
         self._account_at = 0.0
         self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore (rack)
@@ -311,6 +319,75 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.config_entry.async_create_background_task(
             self.hass, _apply(), f"{DOMAIN}_align_twins",
         )
+
+    # ── Écoute en direct ────────────────────────────────────────────────────
+
+    async def async_listen(self) -> None:
+        """
+        Reçoit les changements faits ailleurs (Studio, app mobile, balance) dès qu'ils arrivent.
+        La lecture périodique continue : elle couvre les coupures et les données non écoutées.
+        """
+        delay, warned = LISTEN_RETRY_MIN, False
+        while True:
+            started = time.monotonic()
+            try:
+                collections = ["inventory", "racks", *(f"printers/{b}/devices" for b in self.client.printer_brands)]
+                async for changes in live.stream(self.client, collections):
+                    await self._apply_live(changes)
+                    self._set_live(True)
+                    warned = False
+            except Exception as err:  # noqa: BLE001
+                # Format ou réseau inattendu : la lecture périodique prend le relais
+                (_LOGGER.debug if warned else _LOGGER.info)("Écoute TigerTag interrompue, reprise prévue : %r", err)
+                warned = True
+                self._set_live(False)
+            if time.monotonic() - started > LISTEN_RETRY_MAX:
+                delay = LISTEN_RETRY_MIN   # la session a tenu : ce n'est pas un échec répété
+            await asyncio.sleep(delay)
+            delay = min(delay * 2, LISTEN_RETRY_MAX)
+
+    def _set_live(self, value: bool) -> None:
+        if value != self.live:
+            self.live = value
+            self.async_update_listeners()
+
+    async def _apply_live(self, changes: list[live.Change]) -> None:
+        """Applique les seuls documents modifiés, sans relire le reste."""
+        async with self.write_lock:
+            data = self.data or {}
+            inventory = dict(data.get("inventory") or {})
+            racks     = dict(data.get("racks") or {})
+            printers  = list(data.get("printers") or [])
+            for path, doc in changes:
+                collection, _, doc_id = path.rpartition("/")
+                if collection == "inventory":
+                    spool = parse_inventory_doc(doc) if doc else None
+                    old = next((uid for uid, s in inventory.items() if s.get("_doc_id") == doc_id), None)
+                    if old and (not spool or spool["uid"] != old):
+                        del inventory[old]
+                    if spool:
+                        inventory[spool["uid"]] = spool
+                elif collection == "racks":
+                    if doc:
+                        racks[doc_id] = parse_rack_doc(doc)
+                    else:
+                        racks.pop(doc_id, None)
+                elif collection.startswith("printers/"):
+                    brand = collection.split("/")[1]
+                    printer = parse_printer_doc(brand, doc) if doc else None
+                    at = next((i for i, p in enumerate(printers)
+                               if (p.get("brand"), p.get("doc_id")) == (brand, doc_id)), len(printers))
+                    printers[at:at + 1] = [printer] if printer else []
+            # Pas de réalignement des jumelles ici : Studio peut les écrire l'une après l'autre
+            slots = await self._sync_studio_printer_locations(inventory, printers)
+            self._local_rev += 1
+            self.data = {
+                **data, "inventory": inventory, "racks": racks, "printers": printers, "printer_slots": slots,
+                "printer_links": [link for p in printers for link in printer_links(p["brand"], p)],
+                "locations": dict(self.storage.locations),
+            }
+            # async_set_updated_data repousserait sans fin la lecture périodique
+            self.async_update_listeners()
 
     def match_tray(
         self, tray_eid: str, printers: list[dict[str, Any]] | None = None,

@@ -11,6 +11,7 @@ import json
 import logging
 import re
 import time
+from functools import wraps
 from typing import Any
 
 import voluptuous as vol
@@ -127,6 +128,16 @@ def _with_twin(coord: TigerTagDataUpdateCoordinator, spool: dict[str, Any]) -> l
     return [spool, twin] if twin else [spool]
 
 
+def _exclusive(action):
+    """Suspend l'écoute directe pendant une action à plusieurs écritures : pas d'état intermédiaire."""
+    @wraps(action)
+    async def run(first: TigerTagDataUpdateCoordinator | ServiceCall, *args, **kwargs):
+        coord = get_coordinator(first.hass) if isinstance(first, ServiceCall) else first
+        async with coord.write_lock:
+            return await action(first, *args, **kwargs)
+    return run
+
+
 def _push(coord: TigerTagDataUpdateCoordinator) -> None:
     """Rafraîchit immédiatement les entités après une modification locale."""
     coord.async_set_updated_data({**(coord.data or {}), "locations": dict(coord.storage.locations)})
@@ -205,6 +216,7 @@ async def async_set_container(coord: TigerTagDataUpdateCoordinator, uid: str, co
     _push(coord)
 
 
+@_exclusive
 async def async_set_rack(
     coord: TigerTagDataUpdateCoordinator,
     uid: str,
@@ -422,6 +434,7 @@ def _send_when_loaded(
     coord.pending_ams[tray] = async_track_state_change_event(hass, [tray], _changed)
 
 
+@_exclusive
 async def _handle_bambu_ams(call: ServiceCall) -> None:
     """
     1. libère l'ancien occupant du tray ; 2. persiste l'emplacement AMS (bobine + twin) ;

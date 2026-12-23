@@ -150,6 +150,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> 
     _cleanup_orphan_entities(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_lovelace_resources(hass)
+    entry.async_create_background_task(hass, coordinator.async_listen(), f"{DOMAIN}_listen")
     return True
 
 

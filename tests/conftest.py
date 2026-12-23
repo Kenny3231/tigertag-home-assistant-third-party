@@ -1,6 +1,7 @@
 """Fixtures communes aux tests de l'intégration TigerTag."""
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 
 import sys
@@ -93,6 +94,12 @@ def make_racks() -> dict[str, dict[str, Any]]:
     return {r["id"]: r}
 
 
+async def _silent_stream(*_):
+    """Écoute ouverte où rien ne change."""
+    await asyncio.Event().wait()
+    yield []
+
+
 @pytest.fixture
 def mock_api() -> Generator[dict[str, AsyncMock]]:
     """Remplace tous les appels réseau du client Firebase."""
@@ -117,6 +124,7 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             {"brand": "bambulab", "doc_id": "p1s", "printerName": "P1S", "units": {"0": {
                 "kind": "ams", "index": 0, "label": "AMS 1",
                 "slots": [{"label": "A2", "loadedSpoolId": "04AABBCCDDEE11"}]}}}])) as printers,
+        patch("custom_components.tigertag.live.stream", new=_silent_stream),
         patch(f"{base}.get_products", new=AsyncMock(return_value={
             "k1": {"minStockSpools": 2, "label": {"brand": "Rosa3D", "material": "PLA"}}})),
         patch(f"{base}.get_stats", new=AsyncMock(return_value={"valueHt": 42.5, "currency": "EUR"})),

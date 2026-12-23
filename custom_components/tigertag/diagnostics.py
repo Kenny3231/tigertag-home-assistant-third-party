@@ -26,6 +26,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         ),
         "coordinator": {
             "last_update_success": coord.last_update_success,
+            "live":                coord.live,
             "update_interval_s":   coord.update_interval.total_seconds() if coord.update_interval else None,
             "low_stock_threshold": coord.low_stock_threshold,
         },

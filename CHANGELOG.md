@@ -7,6 +7,14 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.2b4] — 2026-12-23 (beta)
+
+### Ajouts
+- Écoute en direct de TigerTag : une bobine, un rack ou un slot d'imprimante modifié dans Tiger Studio apparaît aussitôt dans Home Assistant. Seuls les documents modifiés sont reçus. La lecture périodique reste active et prend le relais en cas de coupure.
+- `sensor.tigertag_statistiques` : attribut `live`, vrai quand l'écoute est établie.
+
+---
+
 ## [3.9.2b3] — 2026-12-23 (beta)
 
 ### Corrections

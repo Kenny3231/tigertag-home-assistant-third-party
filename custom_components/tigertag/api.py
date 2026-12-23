@@ -39,6 +39,7 @@ _LOGGER = logging.getLogger(__name__)
 _RETRY_STATUSES = (429, 500, 502, 503, 504)
 _MAX_ATTEMPTS   = 3
 _TIMEOUT_S      = 20
+PRINTER_FIELDS  = ("printerName", "serialNumber", "units")
 
 # Codes d'erreur Firebase Auth qui signifient « identifiants refusés »
 # (renvoyés en HTTP 400 par identitytoolkit / securetoken).
@@ -210,6 +211,22 @@ def parse_rack_doc(doc: dict) -> dict[str, Any]:
     }
 
 
+def parse_printer_doc(brand: str, doc: dict) -> dict[str, Any] | None:
+    """Imprimante Studio, sans ses secrets (codes, mots de passe). None si l'id est inattendu."""
+    doc_id = doc.get("name", "").rsplit("/", 1)[-1]
+    if not is_valid_doc_id(doc_id):
+        return None
+    fields = doc.get("fields", {})
+    parsed = {k: _fs_val(fields[k]) for k in PRINTER_FIELDS if k in fields}
+    return {
+        "brand":       brand,
+        "doc_id":      doc_id,
+        "printerName": parsed.get("printerName") or brand,
+        "serial":      str(parsed.get("serialNumber") or ""),
+        "units":       parsed.get("units") or {},
+    }
+
+
 def _int_or_none(val: Any) -> int | None:
     try:
         return int(val)
@@ -261,6 +278,16 @@ class TigerTagApiClient:
     @property
     def id_token(self) -> str:
         return self._id_token
+
+    @property
+    def printer_brands(self) -> list[str]:
+        """Marques d'imprimantes que TigerTag autorise à lire."""
+        return [b for b in PRINTER_BRANDS if b not in self._denied_brands]
+
+    def listen_context(self) -> tuple[aiohttp.ClientSession, str, str]:
+        """Session HTTP, base Firestore et racine des documents de l'utilisateur (voir live.py)."""
+        root = self._db_root()
+        return self._session, root.removesuffix("/documents"), f"{root}/{self._user_path()}"
 
     def restore_tokens(self, refresh_token: str, id_token: str = "") -> None:
         """Restaure des tokens persistés (l'idToken sera renouvelé si expiré)."""
@@ -515,12 +542,10 @@ class TigerTagApiClient:
         Le masque évite de rapatrier les secrets des imprimantes (codes, mots de passe).
         Les requêtes sont parallélisées et une marque refusée (403) n'est plus ré-interrogée.
         """
-        brands = [b for b in PRINTER_BRANDS if b not in self._denied_brands]
-
         async def _fetch_brand(brand: str) -> list[dict[str, Any]]:
             try:
                 docs = await self._list_documents(
-                    f"printers/{brand}/devices", RACKS_PAGE_SIZE, ("printerName", "serialNumber", "units"),
+                    f"printers/{brand}/devices", RACKS_PAGE_SIZE, PRINTER_FIELDS,
                 )
             except TigerTagApiClientPermissionError as err:
                 self._denied_brands.add(brand)
@@ -533,22 +558,9 @@ class TigerTagApiClient:
                     self._failed_brands.add(brand)
                     _LOGGER.warning("Imprimantes %s illisibles : %s", brand, err)
                 return []
-            out: list[dict[str, Any]] = []
-            for doc in docs:
-                doc_id = doc.get("name", "").rsplit("/", 1)[-1]
-                if not is_valid_doc_id(doc_id):
-                    continue
-                parsed = _parse_doc(doc)
-                out.append({
-                    "brand":       brand,
-                    "doc_id":      doc_id,
-                    "printerName": parsed.get("printerName") or brand,
-                    "serial":      str(parsed.get("serialNumber") or ""),
-                    "units":       parsed.get("units") or {},
-                })
-            return out
+            return [p for doc in docs if (p := parse_printer_doc(brand, doc))]
 
-        results = await asyncio.gather(*(_fetch_brand(b) for b in brands))
+        results = await asyncio.gather(*(_fetch_brand(b) for b in self.printer_brands))
         return [p for batch in results for p in batch]
 
     async def get_printer_links(self) -> list[dict[str, Any]]:

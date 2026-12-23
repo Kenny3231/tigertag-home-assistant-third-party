@@ -42,7 +42,7 @@ from .helpers import (
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.9.2b3"
+INTEGRATION_VERSION = "3.9.2b4"
 
 _DIAGNOSTIC_ACCOUNT_SENSORS = frozenset({"balances", "puces", "puces_certifiees", "soutien"})
 
@@ -367,6 +367,7 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             attrs["bambu_profiles"] = data["bambu_profiles"]
         # Noms Studio de chaque slot ha-bambulab, pour que les cartes parlent comme Studio
         attrs["printer_slots"] = data.get("printer_slots") or {}
+        attrs["live"] = self.coordinator.live
         attrs["ui_settings"] = dict(self.coordinator.storage.ui_settings)
         self._attr_extra_state_attributes = attrs
 

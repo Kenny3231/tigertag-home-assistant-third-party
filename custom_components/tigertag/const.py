@@ -17,6 +17,8 @@ CONF_ENABLE_SOCIAL       = "enable_social"        # quêtes, TigerSquad, trophé
 DEFAULT_SCAN_INTERVAL       = 5    # minutes — minimum recommandé par TigerTag (docs/05-rate-limiting)
 MIN_SCAN_INTERVAL           = 5
 MAX_SCAN_INTERVAL           = 120
+LISTEN_RETRY_MIN            = 5    # secondes avant de rouvrir l'écoute directe
+LISTEN_RETRY_MAX            = 300
 DEFAULT_LOW_STOCK_THRESHOLD = 250
 DEFAULT_ENABLE_SOCIAL       = False
 
@@ -38,6 +40,7 @@ FIREBASE_CONFIG_URL   = "https://tigertag-cdn.web.app/__/firebase/init.json"
 FIREBASE_AUTH_URL     = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
 FIREBASE_REFRESH_URL  = "https://securetoken.googleapis.com/v1/token"
 FIRESTORE_BASE_URL    = "https://firestore.googleapis.com/v1"
+FIRESTORE_LISTEN_URL  = "https://firestore.googleapis.com/google.firestore.v1.Firestore/Listen/channel"
 REFERENCES_BASE_URL   = "https://api.tigertag.io/api:tigertag"
 
 # Catalogue des supports de bobine (Masterspools), publié avec Tiger Studio Manager
