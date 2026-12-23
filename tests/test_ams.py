@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import async_mock_service
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.tigertag.const import DOMAIN
 from custom_components.tigertag.helpers import find_firestore_printer_slot, parse_ha_bambu_tray
@@ -115,3 +116,53 @@ def test_cards_do_not_undo_ams_assignment(card: str) -> None:
     source = (Path(__file__).parents[1] / "custom_components/tigertag" / card).read_text("utf-8")
     assign = source.split("async _setAms(", 1)[1].split("} else {", 1)[0]
     assert "set_bambu_ams_filament" in assign and '"set_spool_rack"' not in assign
+
+
+def _registered(hass: HomeAssistant, serial: str, model: str, part: str, tail: str, entity_id: str) -> str:
+    """Slot ha-bambulab tel qu'inscrit dans le registre, entité renommée par l'utilisateur."""
+    entry = MockConfigEntry(domain="bambu_lab")
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("bambu_lab", serial + part)}, name=f"{model}_{serial}_{part}")
+    reg = er.async_get(hass).async_get_or_create(
+        "sensor", "bambu_lab", f"{model}_{serial}_{part}_{tail}", config_entry=entry, device_id=device.id,
+        suggested_object_id=entity_id, translation_key="tray" if tail.startswith("tray") else "external_spool")
+    return reg.entity_id
+
+
+async def test_printers_are_linked_by_serial(hass: HomeAssistant, mock_api, config_entry) -> None:
+    """Deux P2S aux noms différents dans HA et Studio : seul le numéro de série les départage."""
+    def printer(serial: str, name: str, **slot) -> dict:
+        return {"brand": "bambulab", "doc_id": serial, "serial": serial, "printerName": name, "units": {
+            "ams_0": {"kind": "ams", "index": 0, "slots": [{"label": "A1"}, {"label": "A2", **slot}]},
+            "ext_0": {"kind": "ext", "slots": [{"label": "Ext."}]}}}
+    mock_api["printers"].return_value = [printer("SER1", "Garage P2S"), printer("SER2", "Bureau", loadedSpoolId=WHITE)]
+    first  = _registered(hass, "SER1", "P2S", "AMS_1", "tray_2", "p2s_ams_1_emplacement_2")
+    second = _registered(hass, "SER2", "P2S", "AMS_1", "tray_2", "mon_slot_prefere")
+    ext    = _registered(hass, "SER1", "P2S", "ExternalSpool", "external_spool", "p2s_externalspool_bobine_externe")
+    other  = _registered(hass, "SER9", "A1", "ExternalSpool", "external_spool", "a1_externalspool_bobine_externe")
+    await _setup(hass, config_entry)
+
+    slots = hass.states.get("sensor.tigertag_statistiques").attributes["printer_slots"]
+    assert slots[first]["label"] == "Garage P2S \u00b7 AMS 1 \u00b7 A2"
+    assert slots[second]["label"] == "Bureau \u00b7 AMS 1 \u00b7 A2"
+    assert slots[ext]["label"] == "Garage P2S \u00b7 Ext."
+    assert other not in slots   # imprimante absente de Studio
+    assert config_entry.runtime_data.get_location(WHITE) == second
+
+
+async def test_action_during_refresh_is_not_undone(hass: HomeAssistant, mock_api, config_entry) -> None:
+    await _setup(hass, config_entry)
+    coord, reads = config_entry.runtime_data, []
+    fetch = coord._async_fetch
+
+    async def slow() -> dict:
+        data = await fetch()
+        reads.append(1)
+        if len(reads) == 1:
+            coord.push_local_state()   # déplacement fait pendant la lecture
+        return data
+
+    coord._async_fetch = slow
+    await coord.async_refresh()
+    assert len(reads) == 2

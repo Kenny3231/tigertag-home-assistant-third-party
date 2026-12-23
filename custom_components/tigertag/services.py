@@ -39,7 +39,6 @@ from .coordinator import TigerTagDataUpdateCoordinator
 from .helpers import (
     build_printer_slot_writes,
     container_list,
-    find_firestore_printer_slot,
     is_valid_doc_id,
     is_valid_tray_info_idx,
     loaded_link,
@@ -474,7 +473,7 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
         except (TigerTagApiClientError, ValueError) as err:
             _LOGGER.warning("Retrait du rack échoué pour %s (non bloquant) : %s", uid, err)
 
-    matched = find_firestore_printer_slot((coord.data or {}).get("printers") or [], tray)
+    matched = coord.match_tray(tray)
     if matched:
         slot_link = {
             "loadedSpoolId":  spool["_doc_id"],

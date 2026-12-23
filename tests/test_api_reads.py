@@ -45,7 +45,7 @@ async def test_reads_paginate_mask_and_isolate_brands() -> None:
     assert calls[0][0].endswith("/users/userUID123/inventory") and ("pageSize", 200) in calls[0][1]
     assert [link["label"] for link in await client.get_printer_links()] == ["P1S \u00b7 AMS 1 \u00b7 A2"]
     bambu = next(params for url, params in calls if url.endswith("/printers/bambulab/devices"))
-    assert [v for k, v in bambu if k == "mask.fieldPaths"] == ["printerName", "units"]
+    assert [v for k, v in bambu if k == "mask.fieldPaths"] == ["printerName", "serialNumber", "units"]
     assert await client.get_stats() == {}
 
 

@@ -520,7 +520,7 @@ class TigerTagApiClient:
         async def _fetch_brand(brand: str) -> list[dict[str, Any]]:
             try:
                 docs = await self._list_documents(
-                    f"printers/{brand}/devices", RACKS_PAGE_SIZE, ("printerName", "units"),
+                    f"printers/{brand}/devices", RACKS_PAGE_SIZE, ("printerName", "serialNumber", "units"),
                 )
             except TigerTagApiClientPermissionError as err:
                 self._denied_brands.add(brand)
@@ -543,6 +543,7 @@ class TigerTagApiClient:
                     "brand":       brand,
                     "doc_id":      doc_id,
                     "printerName": parsed.get("printerName") or brand,
+                    "serial":      str(parsed.get("serialNumber") or ""),
                     "units":       parsed.get("units") or {},
                 })
             return out

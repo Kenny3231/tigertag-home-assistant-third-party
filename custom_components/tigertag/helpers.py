@@ -272,24 +272,34 @@ def slot_locked(rack: dict, level: int, position: int, depth: int = 0) -> bool:
     return [level, position] in locked or [level, position, depth] in locked
 
 
+def printer_slot_names(printer: dict, unit: dict, slot: dict) -> dict[str, str]:
+    """Noms affichés par Studio : imprimante, unité, emplacement et libellé complet."""
+    kind = unit.get("kind")
+    word = _UNIT_WORD.get(kind, "")
+    if word and kind not in ("ext", "ams3h", "ams3p"):
+        word = f"{word} {int(unit.get('index') or 0) + 1}"
+    names = {
+        "printer": str(printer.get("printerName") or printer.get("brand") or ""),
+        "unit":    str(unit.get("label") or word),
+        "slot":    str(slot.get("label") or ""),
+    }
+    # dict.fromkeys : « Ext. » nomme à la fois l'unité et son seul emplacement
+    return {**names, "label": " · ".join(part for part in dict.fromkeys(names.values()) if part)}
+
+
 def printer_links(brand: str, printer: dict) -> list[dict]:
     """Liens « bobine chargée » d'un document imprimante."""
     links: list[dict] = []
     for unit in (printer.get("units") or {}).values():
         if not isinstance(unit, dict) or unit.get("present") is False:
             continue
-        kind = unit.get("kind")
-        word = _UNIT_WORD.get(kind, "")
-        if word and kind not in ("ext", "ams3h", "ams3p"):
-            word = f"{word} {int(unit.get('index') or 0) + 1}"
         for slot in unit.get("slots") or []:
             if not isinstance(slot, dict) or not (slot.get("loadedSpoolId") or slot.get("loadedTagUid")):
                 continue
-            where = (printer.get("printerName") or brand, unit.get("label") or word, slot.get("label"))
             links.append({
                 "spool_id": str(slot.get("loadedSpoolId") or ""),
                 "tag_uid":  str(slot.get("loadedTagUid") or "").upper(),
-                "label":    " · ".join(str(part) for part in where if part),
+                "label":    printer_slot_names({"brand": brand, **printer}, unit, slot)["label"],
                 "from_rack": slot.get("loadedFromRack"),
             })
     return links
@@ -338,18 +348,29 @@ def parse_ha_bambu_tray(tray_entity_id: str) -> tuple[str, str, int, int] | None
 def find_firestore_printer_slot(
     printers: list[dict[str, Any]],
     tray_entity_id: str,
+    hw_name: str = "",
 ) -> tuple[dict[str, Any], str, int] | None:
-    """Associe une entité tray Bambu Lab HA au `(printer, unit_id, slot_index)` Firestore."""
+    """
+    Associe une entité tray Bambu Lab HA au `(printer, unit_id, slot_index)` Firestore.
+    `hw_name` (registre HA) contient le numéro de série : il fait foi sur le nom, que
+    l'utilisateur peut changer d'un côté comme de l'autre.
+    """
     bambu = [p for p in (printers or []) if p.get("brand") == "bambulab"]
     if not bambu:
         return None
-    parsed = parse_ha_bambu_tray(tray_entity_id)
+    parsed = parse_ha_bambu_tray(hw_name) or parse_ha_bambu_tray(tray_entity_id)
     if parsed is None:
         return None
-    p_slug, kind, unit_idx, slot_idx = parsed
-    printer = next((p for p in bambu if _slug(p.get("printerName") or "") == p_slug), None)
-    if printer is None and len(bambu) == 1:
-        printer = bambu[0]
+    _, kind, unit_idx, slot_idx = parsed
+    hw = _slug(hw_name)
+    printer = next((p for p in bambu if hw and p.get("serial") and _slug(p["serial"]) in hw), None)
+    if printer is None:
+        # Sans série d'un côté ou de l'autre : par le nom, ou la seule imprimante déclarée
+        unknown = [p for p in bambu if not (hw and p.get("serial"))]
+        name = (parse_ha_bambu_tray(tray_entity_id) or parsed)[0]
+        printer = next((p for p in unknown if _slug(p.get("printerName") or "") == name), None)
+        if printer is None and len(bambu) == 1 and unknown:
+            printer = bambu[0]
     if printer is None:
         return None
 

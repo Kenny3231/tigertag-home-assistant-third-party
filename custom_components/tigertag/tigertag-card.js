@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b2";
-import DICT from "/tigertag_static/i18n/card.js?v=3.9.2b2";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b3";
+import DICT from "/tigertag_static/i18n/card.js?v=3.9.2b3";
 
 const VERSION = "5.0.0";
 
@@ -1414,12 +1414,38 @@ class TigerTagCard extends HTMLElement {
     this._syncUiSettingsFromHa();
     const hash = this._computeDataHash();
     // Pas de redessin pendant un glisser-déposer : il supprimerait la bobine tenue
-    if (hash !== this._dataHash && !this._dragging) {
+    if (this._dataHash === null) {
       this._dataHash = hash;
       this._renderGrid();
+    } else if (hash !== this._dataHash) {
+      // Une action met à jour plusieurs capteurs à la suite : un seul redessin pour tous
+      this._renderTimer ??= setTimeout(() => this._renderIfChanged(), 60);
     }
 
     if (this._selected) this._syncPanelWeight();
+  }
+
+  _renderIfChanged() {
+    this._renderTimer = null;
+    const hash = this._computeDataHash();
+    if (hash === this._dataHash || !this.isConnected) return;
+    // Seules les sondes ont bougé : la vue Racks met à jour ses pastilles sans se redessiner
+    this._envOnly = this._dataHash !== null && hash.split("|env:")[0] === this._dataHash.split("|env:")[0];
+    this._dataHash = hash;
+    this._renderGrid();
+    this._envOnly = false;
+  }
+
+  /** Reporte classes et pastilles de sondes de `fresh` sur `live` ; false si la structure diffère. */
+  _patchEnv(live, fresh) {
+    const sel = ".tt-rack-box, .tt-depth-shelf, .tt-depth-layer, .tt-rack-row, .tt-ams-unit, .tt-env-badges";
+    const a = [...live.querySelectorAll(sel)], b = [...fresh.querySelectorAll(sel)];
+    if (a.length !== b.length) return false;
+    a.forEach((el, i) => {
+      if (el.className !== b[i].className) el.className = b[i].className;
+      if (el.matches(".tt-env-badges") && el.innerHTML !== b[i].innerHTML) el.innerHTML = b[i].innerHTML;
+    });
+    return true;
   }
 
   _computeDataHash() {
@@ -1496,6 +1522,17 @@ class TigerTagCard extends HTMLElement {
     const m = entityId.match(/^sensor\.([^_]+(?:_[^_]+)*?)(?:_ams_|_external)/i);
     if (m) return m[1].replace(/_/g, " ").toUpperCase();
     return entityId.split(".")[1].split("_")[0].toUpperCase();
+  }
+
+  /** Noms Tiger Studio d'un slot ha-bambulab, sinon les mêmes repères tirés de l'entity_id. */
+  _slotInfo(entityId) {
+    const known = this._hass?.states["sensor.tigertag_statistiques"]?.attributes.printer_slots?.[entityId];
+    if (known) return known;
+    const ams = entityId.match(/ams_(\d+)/i), n = entityId.match(/(\d+)$/);
+    const printer = this._printerName(entityId);
+    const unit = ams ? `AMS ${ams[1]}` : "Ext.";
+    const slot = ams && n ? String.fromCharCode(64 + Number(ams[1])) + n[1] : "";
+    return { printer, unit, slot, label: [printer, unit, slot].filter(Boolean).join(" · ") };
   }
 
   /**
@@ -2266,6 +2303,8 @@ class TigerTagCard extends HTMLElement {
   /* ── Rendu (grille ou tableau selon le mode) ──────────────────────── */
   _renderGrid() {
     if (!this._domGrid) return;
+    // Un redessin pendant un glisser-déposer supprimerait l'élément tenu, et son `dragend` avec
+    if (this._dragging) { this._dataHash = ""; return; }
     this._buildFilters();
     const spools = this._filtered();
     const thr    = this._lowThreshold();
@@ -2660,7 +2699,7 @@ class TigerTagCard extends HTMLElement {
     };
 
     const rackRows = racks.map(r => renderRow("rack_" + r.id, "📦", r.name, `${r.level_count || 0}×${r.position_count || 0}`)).join("");
-    const printerRows = [...printers.keys()].map(pName => renderRow("printer_" + pName, "🖨️", pName, "")).join("");
+    const printerRows = [...printers].map(([pName, p]) => renderRow("printer_" + pName, "🖨️", p.title, "")).join("");
 
     const modal = document.createElement("div");
     modal.className = "tt-env-modal";
@@ -2804,7 +2843,7 @@ class TigerTagCard extends HTMLElement {
     }
   }
 
-  async _dropSpoolToAms(uid, trayEntityId, slotText = "") {
+  async _dropSpoolToAms(uid, trayEntityId) {
     const spool = this._allSpools().find(x => x.uid === uid);
     if (!spool) return;
     const pName = this._printerName(trayEntityId);
@@ -2818,7 +2857,7 @@ class TigerTagCard extends HTMLElement {
       : `<span style="width:46px;height:46px;border-radius:9px;display:inline-block;background:${this._colorBackground(spool)};border:2px solid var(--divider-color)"></span>`;
     modal.innerHTML = `
       <div class="tt-env-mhead">
-        <h3>🖨️ ${this._esc(pName)}${slotText ? " · " + this._esc(slotText) : ""}</h3>
+        <h3>🖨️ ${this._esc(this._shortAmsName(trayEntityId))}</h3>
         <button type="button" class="tt-panel-close" id="ams-drop-close">✕</button>
       </div>
       <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--secondary-background-color);border:1px solid var(--divider-color)">
@@ -2968,7 +3007,7 @@ class TigerTagCard extends HTMLElement {
     handle.addEventListener("pointerdown", e => {
       if (this._rackLayoutLocked) return;
       e.preventDefault(); e.stopPropagation();
-      dragging = true;
+      dragging = this._dragging = true;
       startX = e.clientX; startY = e.clientY;
       origX = parseFloat(box.style.left) || 0;
       origY = parseFloat(box.style.top) || 0;
@@ -2999,7 +3038,7 @@ class TigerTagCard extends HTMLElement {
     });
     const finish = () => {
       if (!dragging) return;
-      dragging = false;
+      dragging = this._dragging = false;
       box.classList.remove("dragging-box");
       const fx = parseFloat(box.style.left) || 12;
       const fy = parseFloat(box.style.top) || 12;
@@ -3091,7 +3130,7 @@ class TigerTagCard extends HTMLElement {
     const printers = new Map();
     trays.forEach(t => {
       const pName = this._printerName(t.entity_id);
-      if (!printers.has(pName)) printers.set(pName, { ext: [], ams: new Map() });
+      if (!printers.has(pName)) printers.set(pName, { title: this._slotInfo(t.entity_id).printer, ext: [], ams: new Map() });
       const entry = printers.get(pName);
       if (/external/i.test(t.entity_id)) {
         entry.ext.push(t);
@@ -3525,32 +3564,23 @@ class TigerTagCard extends HTMLElement {
       box.className = "tt-rack-box" + (pEnv.cls || "");
       box.style.minWidth = "232px";
       box.innerHTML = `<div class="tt-rack-head">
-        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(pName)}${pEnv.html}</div>
+        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(grp.title)}${pEnv.html}</div>
         ${toolsHtml(pKey, this._t("Déplacer cette imprimante"))}
       </div>`;
       const pSubs = grp.ams.size
         ? [{ title: this._t("Sondes par AMS"), items: [...grp.ams.keys()].map(amsName => ({ key: amsName, label: amsName })) }]
         : [];
-      box.querySelector(".tt-box-sensor-btn")?.addEventListener("click", () => this._openEnvModal(pKey, pName, pSubs));
+      box.querySelector(".tt-box-sensor-btn")?.addEventListener("click", () => this._openEnvModal(pKey, grp.title, pSubs));
 
-      const matchLoadedIn = (s, amsLabel, slotLabel) => {
-        if (!s.loaded_in) return false;
-        const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const li = norm(s.loaded_in);
-        if (!li.includes(norm(pName))) return false;
-        if (slotLabel === "EXT") return li.includes("ext");
-        const amsNum = (amsLabel.match(/\d+/) || ["1"])[0];
-        const slotNum = (slotLabel.match(/\d+/) || ["1"])[0];
-        return li.includes("ams" + amsNum) && new RegExp(`[a-z]?${slotNum}$`).test(li);
-      };
-
-      const renderTraySlot = (tray, label, amsLabel = "EXT") => {
+      const renderTraySlot = tray => {
+        const { slot, label: where } = this._slotInfo(tray.entity_id);
+        const label = slot || "Ext.";
         // Priorité #1 : bobine TigerTag (Firestore loaded_in ou emplacement HA), repli #2 : état imprimante
         const occ = allSpools.find(s => s.ams_entity === tray.entity_id)
-          || allSpools.find(s => matchLoadedIn(s, amsLabel, label));
+          || allSpools.find(s => s.loaded_in === where);
         const el = document.createElement("div");
         el.className = "tt-ams-slot" + (occ ? " occupied" : "");
-        if (!occ) el.title = tray.attributes.friendly_name || tray.entity_id;
+        if (!occ) el.title = where;
         if (occ) {
           el.draggable = true;
           if (filtering) el.classList.add(visibleUids.has(occ.uid) ? "highlighted" : "dimmed");
@@ -3569,7 +3599,7 @@ class TigerTagCard extends HTMLElement {
             el.innerHTML = `<span class="tt-ams-code-badge">${this._esc(label)}</span>`
               + `<div style="flex:1;display:flex;align-items:flex-end;width:100%"><div class="tt-rslot-fill" style="height:${Math.max(22, pct)}%;background:${this._colorBackground(occ)}"><span class="tt-rslot-mat">${this._esc((occ.material || "").slice(0, 5))}</span></div></div>`;
           }
-          this._bindRackTip(el, occ, `${amsLabel} · ${label}`);
+          this._bindRackTip(el, occ, where);
           el.addEventListener("click", () => this._openPanel(occ));
           el.addEventListener("dragstart", e => {
             this._dragSpoolUid = occ.uid;
@@ -3591,7 +3621,7 @@ class TigerTagCard extends HTMLElement {
         el.addEventListener("drop", e => {
           e.preventDefault(); el.classList.remove("drag-over");
           const uid = e.dataTransfer.getData("text/plain") || this._dragSpoolUid;
-          if (uid) this._dropSpoolToAms(uid, tray.entity_id, amsLabel === "EXT" ? "EXT" : `${amsLabel} · ${label}`);
+          if (uid) this._dropSpoolToAms(uid, tray.entity_id);
         });
         return el;
       };
@@ -3599,7 +3629,7 @@ class TigerTagCard extends HTMLElement {
       if (grp.ext.length) {
         const lbl = document.createElement("div"); lbl.className = "tt-ams-grp-lbl"; lbl.textContent = "EXT.";
         const row = document.createElement("div"); row.className = "tt-ams-grid";
-        grp.ext.forEach(t => row.appendChild(renderTraySlot(t, "EXT", "EXT")));
+        grp.ext.forEach(t => row.appendChild(renderTraySlot(t)));
         box.append(lbl, row);
       }
       grp.ams.forEach((list, amsName) => {
@@ -3612,7 +3642,7 @@ class TigerTagCard extends HTMLElement {
         lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px";
         lbl.innerHTML = `<span>${this._esc(amsName)}</span>${aEnv.html}`;
         const row = document.createElement("div"); row.className = "tt-ams-grid";
-        list.forEach((t, idx) => row.appendChild(renderTraySlot(t, `T${idx + 1}`, amsName)));
+        list.forEach(t => row.appendChild(renderTraySlot(t)));
         unit.append(lbl, row);
         box.appendChild(unit);
       });
@@ -3675,6 +3705,20 @@ class TigerTagCard extends HTMLElement {
     else body.append(canvas, unp);
     frag.appendChild(body);
 
+    if (this._envOnly && this._patchEnv(this._domRacks, frag)) {
+      this._domRacks.style.minHeight = "";
+      return;
+    }
+    // Photos déjà affichées réutilisées : une image recréée clignote le temps d'être décodée
+    const photos = new Map();
+    this._domRacks.querySelectorAll("img.tt-rslot-photo").forEach(img => {
+      photos.set(img.src, [...(photos.get(img.src) || []), img]);
+    });
+    frag.querySelectorAll("img.tt-rslot-photo").forEach(img => {
+      const shown = photos.get(img.src)?.pop();
+      if (shown) img.replaceWith(shown);
+    });
+    this._domTip?.classList.remove("show");   // sa bobine a pu partir de sous la souris
     // Remplacement atomique sans effondrement de hauteur → zéro saut de scroll
     this._domRacks.replaceChildren(frag);
     if (prevScroll) {
@@ -4032,14 +4076,7 @@ class TigerTagCard extends HTMLElement {
 
     // Emplacement AMS — nom court depuis hass.states si possible
     let amsLabel = null;
-    if (s.ams_entity && this._hass && this._hass.states[s.ams_entity]) {
-      const trayState = this._hass.states[s.ams_entity];
-      amsLabel = trayState.attributes.friendly_name || s.ams_entity;
-      amsLabel = amsLabel
-        .replace(/emplacement\s*/i, "T")
-        .replace(/externalspool/i, "External").replace(/\s*bobine externe\s*/i, "")
-        .replace(/\s+/g, " ").trim();
-    }
+    if (s.ams_entity) amsLabel = this._shortAmsName(s.ams_entity);
 
     // Badges en overlay bas-gauche sur l'image : TD + emplacement (rack + slot)
     const tdBadge = s.td != null && s.td !== "" ? `<span class="tt-tag tt-tag-td">TD ${this._esc(s.td)}</span>` : "";
@@ -4534,13 +4571,12 @@ class TigerTagCard extends HTMLElement {
     finally { btn.textContent = this._t("Appliquer") + " ✓"; setTimeout(() => { btn.textContent = this._t("Appliquer"); }, 1500); }
   }
 
-  async _setRack(s, rackId, level, position) {
+  async _setRack(s, rackId, level, position, depth = rackId ? (this._rackState?.depth || 0) : 0) {
     if (!this._hass) return;
     try {
       const data = { uid: s.uid, rack_id: rackId || null };
       if (level    !== undefined && level    !== null) data.level    = level;
       if (position !== undefined && position !== null) data.position = position;
-      const depth = rackId ? (this._rackState?.depth || 0) : 0;
       if (depth) data.depth = depth;
       await this._hass.callService("tigertag", "set_spool_rack", data);
 
@@ -4572,8 +4608,8 @@ class TigerTagCard extends HTMLElement {
       s.rack_level    = level    ?? null;
       s.rack_position = position ?? null;
       s.rack_depth    = depth;
-      // Assigner rack → effacer AMS (règle métier)
-      if (rackId && s.ams_entity) s.ams_entity = null;
+      // Le service vide aussi l'emplacement AMS, rangement comme retrait
+      s.ams_entity = s.loaded_in = s.loaded_from = null;
       // Propagation twin
       if (s.twin_uid) {
         const twin = this._allSpools().find(x => x.uid === s.twin_uid);
@@ -4588,7 +4624,8 @@ class TigerTagCard extends HTMLElement {
 
       this._refreshPanelTags(s);
       this._refreshSpoolCard(s);
-    } catch(e) { this._fail("setRack", e); }
+      return true;
+    } catch(e) { this._fail("setRack", e); return false; }
   }
 
   async _setAms(s, entityId) {
@@ -4600,6 +4637,8 @@ class TigerTagCard extends HTMLElement {
       if (this._amsState?.profile?.tray_info_idx) {
         data.tray_info_idx = this._amsState.profile.tray_info_idx;
         data.profile_name  = this._amsState.profile.name;
+      } else if (s.bambu_profile_idx) {
+        data.tray_info_idx = s.bambu_profile_idx;   // liste pas encore chargée : dernier profil utilisé
       }
       try {
         await this._hass.callService("tigertag", "set_bambu_ams_filament", data);
@@ -4637,7 +4676,8 @@ class TigerTagCard extends HTMLElement {
         this._refreshPanelTags(s);
         this._refreshSpoolCard(s);
         this._refreshEmplacementTab(s);
-      } catch(e) { this._fail("setAms", e); }
+        return true;
+      } catch(e) { this._fail("setAms", e); return false; }
 
     } else {
       try {
@@ -4892,14 +4932,38 @@ class TigerTagCard extends HTMLElement {
     btnClearLoc.className = "tt-btn-save";
     btnClearLoc.style.cssText = "width:100%;background:#f59e0b;color:#111827";
     btnClearLoc.textContent = this._t("Retirer de l'emplacement");
-    btnClearLoc.addEventListener("click", async () => {
-      btnClearLoc.disabled = true;
-      await this._setRack(s, null, null, null);
-      if (s.ams_entity) await this._setAms(s, "—");
-      this._toast(this._t("Bobine retirée"), "ok");
-      btnClearLoc.disabled = false;
-    });
+    // Applique le déplacement puis reconstruit l'onglet avec le nouvel emplacement
+    const moveTo = async (btn, message, ...slot) => {
+      btn.disabled = true;
+      if (await this._setRack(s, ...slot)) {
+        this._toast(message, "ok");
+        container.replaceChildren();
+        this._buildEmplacementTab(container, s);
+      } else btn.disabled = false;
+    };
+    btnClearLoc.addEventListener("click", () => moveTo(btnClearLoc, this._t("Bobine retirée"), null, null, null));
     noneSec.appendChild(btnClearLoc);
+
+    // Deuxième choix : la place de rack que la bobine a quittée pour l'imprimante
+    const home = s.loaded_from, homeRack = home && this._getRacks()[home.rackId];
+    if (homeRack) {
+      const depth = home.depth || 0;
+      const name = this._roomText({
+        rack_id: home.rackId, rack_name: homeRack.name,
+        rack_level: home.level, rack_position: home.position, rack_depth: depth,
+      });
+      const taken = this._allSpools().some(o => o.rack_id === home.rackId
+        && o.rack_level === home.level && o.rack_position === home.position && (o.rack_depth || 0) === depth);
+      const btnHome = document.createElement("button");
+      btnHome.type = "button";
+      btnHome.className = "tt-btn-save";
+      btnHome.style.cssText = "width:100%;margin-top:8px" + (taken ? ";opacity:.4;cursor:default" : "");
+      btnHome.disabled = taken;
+      btnHome.textContent = this._t(taken ? "Place d'origine occupée : {slot}" : "Remettre à sa place : {slot}", { slot: name });
+      btnHome.addEventListener("click", () => moveTo(
+        btnHome, this._t("{name} rangée", { name: s.name }), home.rackId, home.level, home.position, depth));
+      noneSec.appendChild(btnHome);
+    }
 
     // ══════════════════════════════════════════════════════
     // SECTION RACK
@@ -5126,7 +5190,7 @@ class TigerTagCard extends HTMLElement {
       pSel.style.width = "100%";
       printers.forEach(p => {
         const o = document.createElement("option");
-        o.value = p; o.textContent = p;
+        o.value = p; o.textContent = this._slotInfo(trays.find(t => this._printerName(t.entity_id) === p).entity_id).printer;
         if (p === initPrinter) o.selected = true;
         pSel.appendChild(o);
       });
@@ -5158,7 +5222,7 @@ class TigerTagCard extends HTMLElement {
         const groups = getAmsGroups(printer);
         Object.keys(groups).forEach(g => {
           const o = document.createElement("option");
-          o.value = g; o.textContent = g === "Externe" ? this._t("Externe") : g;
+          o.value = g; o.textContent = g === "Externe" ? this._t("Externe") : this._slotInfo(groups[g][0].entity_id).unit;
           amsSel.appendChild(o);
         });
         if (s.ams_entity) {
@@ -5215,9 +5279,8 @@ class TigerTagCard extends HTMLElement {
           col.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer";
 
           const lbl = document.createElement("div");
-          const m2 = e.entity_id.match(/(\d+)$/);
           lbl.style.cssText = "font-size:10px;font-weight:500;color:var(--secondary-text-color)";
-          lbl.textContent = isExt ? "Ext." : (m2 ? `T${m2[1]}` : "?");
+          lbl.textContent = this._slotInfo(e.entity_id).slot || "Ext.";
 
           const slot = document.createElement("div");
           slot.dataset.slotEid = e.entity_id;
@@ -5293,8 +5356,7 @@ class TigerTagCard extends HTMLElement {
             this._rackState.rack_id = null;
             rackPosRow.style.display = "none";
             // Activer bouton
-            const vBtn = container.querySelector("#tt-validate-btn");
-            if (vBtn) { vBtn.disabled = false; vBtn.style.opacity = "1"; vBtn.style.cursor = "pointer"; }
+            _refreshAssignBtn();
             // Charger profils
             this._loadProfilesForPrinter(pSel.value, s, container);
           });
@@ -5312,8 +5374,7 @@ class TigerTagCard extends HTMLElement {
         fillAmsSel(e.target.value);
         renderSlots(e.target.value, amsSel.value);
         this._amsState.tray = null;
-        const vBtn = container.querySelector("#tt-validate-btn");
-        if (vBtn) { vBtn.disabled = true; vBtn.style.opacity = "0.4"; }
+        _refreshAssignBtn();
         setTimeout(() => this._loadProfilesForPrinter(e.target.value, s, container), 50);
       });
 
@@ -5321,25 +5382,10 @@ class TigerTagCard extends HTMLElement {
       amsSel.addEventListener("change", e => {
         renderSlots(pSel.value, e.target.value);
         this._amsState.tray = null;
-        const vBtn = container.querySelector("#tt-validate-btn");
-        if (vBtn) { vBtn.disabled = true; vBtn.style.opacity = "0.4"; }
+        _refreshAssignBtn();
       });
 
       amsSec.appendChild(slotsDiv);
-
-      // Bouton retirer AMS
-      if (s.ams_entity) {
-        const removeBtn = document.createElement("button");
-        removeBtn.className = "tt-btn-tare";
-        removeBtn.style.cssText = "color:var(--tt-red);border-color:var(--tt-red);width:100%;margin-top:6px";
-        removeBtn.textContent = this._t("Retirer de l'AMS");
-        removeBtn.addEventListener("click", async () => {
-          await this._setAms(s, "—");
-          s.ams_entity = null;
-          removeBtn.style.display = "none";
-        });
-        amsSec.appendChild(removeBtn);
-      }
     }
       container.appendChild(amsSec);
       container.appendChild(noneSec);
@@ -5386,6 +5432,11 @@ class TigerTagCard extends HTMLElement {
     const isRackReady = () => locMode === "rack" && rackSel.value && this._rackState.level !== null && this._rackState.position !== null;
     const isAmsReady  = () => locMode === "ams" && !!this._amsState.tray;
 
+    // Bobine déjà dans le slot affiché, aucun autre choisi : le bouton renvoie son profil
+    const isResend    = () => locMode === "ams" && s.ams_entity
+      && (!this._amsState.tray || this._amsState.tray === s.ams_entity)
+      && !!amsSec.querySelector(`[data-slot-eid="${s.ams_entity}"]`);
+
     // Indique si le slot rack actuellement sélectionné est occupé par une autre bobine
     const isSlotOccupied = () => {
       if (!isRackReady()) return false;
@@ -5399,7 +5450,7 @@ class TigerTagCard extends HTMLElement {
 
     // Mise à jour visuelle du bouton Assigner selon disponibilité du slot
     _refreshAssignBtn = () => {
-      const ok       = isRackReady() || isAmsReady();
+      const ok       = isRackReady() || isAmsReady() || isResend();
       const occupied = isRackReady() && isSlotOccupied();
       validateBtn.disabled      = !ok;
       validateBtn.style.opacity = ok ? "1" : "0.4";
@@ -5411,7 +5462,7 @@ class TigerTagCard extends HTMLElement {
         validateBtn.style.color       = "#fff";
         validateBtn.style.borderColor = "var(--warning-color, #f4a100)";
       } else {
-        validateBtn.textContent       = this._t("Assigner");
+        validateBtn.textContent       = this._t(isResend() ? "Renvoyer le profil" : "Assigner");
         validateBtn.style.background  = "";
         validateBtn.style.color       = "";
         validateBtn.style.borderColor = "";
@@ -5426,8 +5477,18 @@ class TigerTagCard extends HTMLElement {
     posSel.addEventListener("change",   _refreshAssignBtn);
 
     validateBtn.addEventListener("click", async () => {
+      const resend = isResend();
       validateBtn.disabled = true;
       validateBtn.textContent = this._t("Envoi…");
+      if (resend) {
+        if (await this._setAms(s, s.ams_entity)) {
+          this._toast(this._t(this._hass.states[s.ams_entity]?.attributes.empty
+            ? "Emplacement vide : le profil partira dès que l'imprimante verra la bobine"
+            : "Profil envoyé à l'imprimante"), "ok");
+        }
+        _refreshAssignBtn();
+        return;
+      }
       try {
         if (isRackReady()) {
           // Rack prioritaire — efface AMS si nécessaire puis assigne au rack
@@ -5636,14 +5697,7 @@ class TigerTagCard extends HTMLElement {
 
   /* Panneau AMS intégré dans les onglets du panneau principal */
 
-    _shortAmsName(entityId) {
-    if (!entityId || !this._hass || !this._hass.states[entityId]) return entityId;
-    const name = this._hass.states[entityId].attributes.friendly_name || entityId;
-    return name
-      .replace(/emplacement\s*/i, "T")
-      .replace(/externalspool/i, "External").replace(/\s*bobine externe\s*/i, "")
-      .replace(/\s+/g, " ").trim();
-  }
+  _shortAmsName(entityId) { return entityId ? this._slotInfo(entityId).label : entityId; }
   _pct(w,c)      { return Math.round(Math.max(0, Math.min(100, w/(c||1000)*100))); }
   _barColor(w,c) {
     const p = this._pct(w,c);

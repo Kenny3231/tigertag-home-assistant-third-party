@@ -42,7 +42,7 @@ from .helpers import (
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.9.2b2"
+INTEGRATION_VERSION = "3.9.2b3"
 
 _DIAGNOSTIC_ACCOUNT_SENSORS = frozenset({"balances", "puces", "puces_certifiees", "soutien"})
 
@@ -267,7 +267,7 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
     _attr_state_class     = SensorStateClass.MEASUREMENT
     _attr_name            = "Statistiques"
     # Listes volumineuses : inutiles dans l'historique (limite de 16 Ko)
-    _unrecorded_attributes = frozenset({"racks", "containers", "bambu_profiles", "low_stock_uids", "ui_settings"})
+    _unrecorded_attributes = frozenset({"racks", "containers", "bambu_profiles", "low_stock_uids", "ui_settings", "printer_slots"})
 
     def __init__(self, coordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator)
@@ -365,6 +365,8 @@ class TigerTagStatsSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             attrs["racks"] = data["racks"]
         if data.get("bambu_profiles"):
             attrs["bambu_profiles"] = data["bambu_profiles"]
+        # Noms Studio de chaque slot ha-bambulab, pour que les cartes parlent comme Studio
+        attrs["printer_slots"] = data.get("printer_slots") or {}
         attrs["ui_settings"] = dict(self.coordinator.storage.ui_settings)
         self._attr_extra_state_attributes = attrs
 

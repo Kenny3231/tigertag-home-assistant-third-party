@@ -7,8 +7,8 @@
  *   type: custom:tigertag-nfc-card
  *   title: Scanner NFC        # optionnel
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b2";
-import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b2";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b3";
+import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b3";
 
 const tr = (hass, fr, vars) => ttTranslate(NFC_I18N, hass, fr, vars);
 const DEFAULT_TITLE = "Scanner NFC"; // valeur enregistrée dans les configs : traduite à l'affichage seulement
@@ -677,6 +677,17 @@ class TigerTagNfcCard extends HTMLElement {
     const m = entityId.match(/^sensor\.([^_]+(?:_[^_]+)*?)(?:_ams_|_external)/i);
     if (m) return m[1].replace(/_/g, " ").toUpperCase();
     return entityId.split(".")[1].split("_")[0].toUpperCase();
+  }
+
+  /** Noms Tiger Studio d'un slot ha-bambulab, sinon les mêmes repères tirés de l'entity_id. */
+  _slotInfo(entityId) {
+    const known = this._hass?.states["sensor.tigertag_statistiques"]?.attributes.printer_slots?.[entityId];
+    if (known) return known;
+    const ams = entityId.match(/ams_(\d+)/i), n = entityId.match(/(\d+)$/);
+    const printer = this._printerName(entityId);
+    const unit = ams ? `AMS ${ams[1]}` : "Ext.";
+    const slot = ams && n ? String.fromCharCode(64 + Number(ams[1])) + n[1] : "";
+    return { printer, unit, slot, label: [printer, unit, slot].filter(Boolean).join(" · ") };
   }
 
   /**
@@ -1392,11 +1403,7 @@ class TigerTagNfcCard extends HTMLElement {
 
     // Emplacement AMS — nom court depuis hass.states si possible
     let amsLabel = null;
-    if (s.ams_entity && this._hass && this._hass.states[s.ams_entity]) {
-      const trayState = this._hass.states[s.ams_entity];
-      amsLabel = trayState.attributes.friendly_name || s.ams_entity;
-      amsLabel = amsLabel.replace(/emplacement\s*/i, "T").replace(/\s+/g, " ").trim();
-    }
+    if (s.ams_entity) amsLabel = this._shortAmsName(s.ams_entity);
 
     // Badges en overlay sur l'image — ordre : emplacement → TigerTag/TigerTag+
     const locBadge = amsLabel
@@ -2366,7 +2373,7 @@ class TigerTagNfcCard extends HTMLElement {
       pSel.style.width = "100%";
       printers.forEach(p => {
         const o = document.createElement("option");
-        o.value = p; o.textContent = p;
+        o.value = p; o.textContent = this._slotInfo(trays.find(t => this._printerName(t.entity_id) === p).entity_id).printer;
         if (p === initPrinter) o.selected = true;
         pSel.appendChild(o);
       });
@@ -2398,7 +2405,7 @@ class TigerTagNfcCard extends HTMLElement {
         const groups = getAmsGroups(printer);
         Object.keys(groups).forEach(g => {
           const o = document.createElement("option");
-          o.value = g; o.textContent = g === "Externe" ? this._t("Externe") : g;
+          o.value = g; o.textContent = g === "Externe" ? this._t("Externe") : this._slotInfo(groups[g][0].entity_id).unit;
           amsSel.appendChild(o);
         });
         if (s.ams_entity) {
@@ -2455,9 +2462,8 @@ class TigerTagNfcCard extends HTMLElement {
           col.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer";
 
           const lbl = document.createElement("div");
-          const m2 = e.entity_id.match(/(\d+)$/);
           lbl.style.cssText = "font-size:10px;font-weight:500;color:var(--secondary-text-color)";
-          lbl.textContent = isExt ? this._t("Ext.") : (m2 ? `T${m2[1]}` : "?");
+          lbl.textContent = this._slotInfo(e.entity_id).slot || this._t("Ext.");
 
           const slot = document.createElement("div");
           slot.dataset.slotEid = e.entity_id;
@@ -2870,11 +2876,7 @@ class TigerTagNfcCard extends HTMLElement {
 
   /* Panneau AMS intégré dans les onglets du panneau principal */
 
-    _shortAmsName(entityId) {
-    if (!entityId || !this._hass || !this._hass.states[entityId]) return entityId;
-    const name = this._hass.states[entityId].attributes.friendly_name || entityId;
-    return name.replace(/emplacement\s*/i,"T").trim();
-  }
+  _shortAmsName(entityId) { return entityId ? this._slotInfo(entityId).label : entityId; }
   _pct(w,c)      { return Math.round(Math.max(0, Math.min(100, w/(c||1000)*100))); }
   _barColor(w,c) {
     const p = this._pct(w,c);

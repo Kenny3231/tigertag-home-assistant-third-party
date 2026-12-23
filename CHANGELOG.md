@@ -7,6 +7,20 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.2b3] — 2026-12-23 (beta)
+
+### Corrections
+- Vue Racks : enchaîner deux déplacements ne fige plus l'affichage (défaut de la 3.9.2b2).
+- Vue Racks : un seul redessin par action, photos conservées, et les sondes mettent à jour leurs pastilles sans tout redessiner.
+- Une action faite pendant une lecture de TigerTag n'est plus annulée à l'écran jusqu'à la lecture suivante.
+
+### Modifications
+- Imprimantes HA et Tiger Studio reliées par numéro de série, plus par leur nom ; une imprimante absente de Studio n'est plus confondue avec une autre.
+- Les cartes affichent les noms de Tiger Studio (« Garage P2S · AMS 1 · A1 »).
+- Fiche bobine : le bouton « Assigner » devient « Renvoyer le profil » quand la bobine est déjà dans l'emplacement. L'onglet « Retirer » propose aussi de la remettre à sa place d'origine. Le bouton « Retirer de l'AMS », en double, est supprimé.
+
+---
+
 ## [3.9.2b2] — 2026-12-23 (beta)
 
 ### Corrections
