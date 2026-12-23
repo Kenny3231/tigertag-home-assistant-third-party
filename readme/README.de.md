@@ -33,6 +33,7 @@ Sie enthält:
 - 🧱 **Regalansicht** — visuelle Regale und AMS, Drag-and-drop, sperrbare Plätze, Temperatur-/Feuchtesensoren mit Alarmen
 - 🔄 **Geteilte Einstellungen** — das Layout der Regalansicht wird in Home Assistant gespeichert und ist auf allen Geräten identisch
 - 🏆 **Social-Funktionen (Option)** — Quests, TigerSquad, Trophäen, Freunde
+- 🧊 **3D-Werkstatt (beta)** — Fügt der Seitenleiste eine 3D-Ansicht Ihrer Regale, Spulen und Drucker hinzu.
 - 📊 **Statistiksensor** — Anzahl der Spulen, Gesamtgewicht, niedriger Bestand, Spulen im AMS, Regalraster
 - 🌡️ **Druckparameter** — Düsen-/Betttemperaturen und Trocknung als Attribute
 - 🗑️ **Automatische Bereinigung** — in der TigerTag-App gelöschte Spulen verschwinden aus HA
@@ -95,6 +96,7 @@ Fügen Sie das Firebase-Refresh-Token ein, das Sie mit der Anwendung [TigerTag-T
 | Aktualisierungsintervall | 5 min | Vollständiger Sicherheitsabgleich, da Änderungen live eintreffen. Mindestens 5 Min. (Empfehlung von TigerTag, um die Firestore-Last zu begrenzen) |
 | Schwelle für niedrigen Bestand | 250 g | Wird vom Statistiksensor und den Karten verwendet |
 | Social & Gamification aktivieren | deaktiviert | Quests, TigerSquad, XP, Chips, Unterstützung, Trophäen, Freunde, Benachrichtigungen (Gerät „TigerTag Social“) |
+| 3D-Werkstatt in der Seitenleiste anzeigen (Beta) | aktiviert | Fügt der Seitenleiste eine 3D-Ansicht Ihrer Regale, Spulen und Drucker hinzu. Beta-Funktion: Sie kann hier jederzeit deaktiviert werden. |
 
 ### 3. Lovelace-Ressourcen hinzufügen (nur YAML-Modus)
 

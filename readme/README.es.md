@@ -33,6 +33,7 @@ Incluye:
 - 🧱 **Vista de estanterías** — estanterías y AMS visuales, arrastrar y soltar, huecos bloqueables, sondas de temperatura / humedad con alertas
 - 🔄 **Ajustes compartidos** — la disposición de la vista de estanterías se guarda en Home Assistant y es idéntica en todos sus dispositivos
 - 🏆 **Parte social (opción)** — misiones, TigerSquad, trofeos, amigos
+- 🧊 **Taller 3D (beta)** — Añade a la barra lateral una vista 3D de tus estanterías, bobinas e impresoras.
 - 📊 **Sensor de estadísticas** — número de bobinas, peso total, stock bajo, bobinas en el AMS, cuadrícula de estanterías
 - 🌡️ **Parámetros de impresión** — temperaturas de boquilla/cama y secado expuestos como atributos
 - 🗑️ **Limpieza automática** — las bobinas eliminadas en la app TigerTag desaparecen de HA
@@ -95,6 +96,7 @@ Pegue el refresh token de Firebase obtenido con la aplicación [TigerTag-Token 1
 | Intervalo de actualización | 5 min | Actualización completa de seguridad, ya que los cambios llegan en directo. Mínimo 5 min (recomendación de TigerTag para limitar la carga de Firestore) |
 | Umbral de stock bajo | 250 g | Utilizado por el sensor de estadísticas y las tarjetas |
 | Activar funciones sociales y gamificación | desactivada | Misiones, TigerSquad, XP, chips, apoyo, trofeos, amigos, notificaciones (dispositivo «TigerTag Social») |
+| Mostrar el taller 3D en la barra lateral (beta) | activada | Añade a la barra lateral una vista 3D de tus estanterías, bobinas e impresoras. Función en beta: puedes desactivarla aquí en cualquier momento. |
 
 ### 3. Añadir los recursos Lovelace (solo modo YAML)
 

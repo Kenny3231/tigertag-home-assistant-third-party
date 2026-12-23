@@ -7,6 +7,16 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b1] — 2026-12-23 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D (bêta) : une vue 3D de vos racks, bobines, imprimantes et AMS, dans la barre latérale. On y déplace les bobines, on aménage la pièce, et les sondes en alerte et les emplacements bloqués s'y voient.
+- Option « Afficher l'atelier 3D dans la barre latérale » dans la configuration de l'intégration, active par défaut dans cette bêta.
+
+---
+
 ## [3.9.3] — 2026-12-23
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.

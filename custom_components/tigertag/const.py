@@ -12,6 +12,7 @@ CONF_AUTH_MODE     = "auth_mode"
 # Config entry (options)
 CONF_SCAN_INTERVAL       = "scan_interval"        # minutes
 CONF_LOW_STOCK_THRESHOLD = "low_stock_threshold"  # grammes
+CONF_ENABLE_3D           = "enable_3d"            # vue 3D dans la barre latérale (bêta)
 CONF_ENABLE_SOCIAL       = "enable_social"        # quêtes, TigerSquad, trophées, amis, notifications
 
 DEFAULT_SCAN_INTERVAL       = 5    # minutes — minimum recommandé par TigerTag (docs/05-rate-limiting)
@@ -20,6 +21,7 @@ MAX_SCAN_INTERVAL           = 120
 LISTEN_RETRY_MIN            = 5    # secondes avant de rouvrir l'écoute directe
 LISTEN_RETRY_MAX            = 300
 DEFAULT_LOW_STOCK_THRESHOLD = 250
+DEFAULT_ENABLE_3D           = True
 DEFAULT_ENABLE_SOCIAL       = False
 
 # Intervalles
@@ -92,6 +94,13 @@ LOVELACE_RESOURCES: tuple[str, ...] = (
     "/local/tigertag-squad-card.js",
 )
 STATIC_URL = "/tigertag_static"   # dossier www/ de l'intégration (lib QR et badges TigerSquad)
+# Vue 3D (bêta) : l'URL contient la version, les modules JS chargés entre eux ne restent pas en cache après une mise à jour
+PANEL_3D_URL_PATH = "tigertag-3d"
+PANEL_3D_STATIC_URL = "/tigertag_3d"
+PANEL_3D_TITLES = {
+    "de": "3D-Werkstatt", "es": "Taller 3D", "fr": "Atelier 3D", "it": "Officina 3D", "nl": "3D-werkplaats",
+    "pl": "Warsztat 3D", "pt": "Oficina 3D", "ru": "3D-мастерская", "tr": "3D atölye", "zh": "3D 工作室",
+}
 SQUAD_BADGES_URL = f"{STATIC_URL}/tigersquad"
 
 # Bambu Lab — sécurité

@@ -1,0 +1,727 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SPOOLS, LOW_STOCK } from './data.js';
+import { Spool, HALF, liftOn, radiusFor } from './spool.js';
+import { axisHeight } from './machine.js';
+import { SQUAD } from './data.js';
+import { WORLDS } from './worlds.js';
+import { TIERS } from './squad.js';
+import { scene, racks, slots, pivots, machines, gear, things, preview, glide, slide, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace } from './room.js';
+import { GEAR, bandAt, onReset } from './gear.js';
+import { PRINTERS } from './printers.js';
+import { AMS_TYPES } from './ams.js';
+import { DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
+import { TYPES, flatTop } from './racks.js';
+import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
+import { hass, printers as readPrinters, match, duration, working, trays, stock, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
+import { glassMeshes, ROD } from './parts.js';
+import { drawProbes, pulse } from './sondes.js';
+import { roomEnvironment } from './textures.js';
+import { tl, num, hm } from './i18n.js';
+
+const $ = s => document.querySelector(s);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ── Rendu ───────────────────────────────────────────────────────────────────
+const canvas = $('#view');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+scene.environment = roomEnvironment(); scene.background = new THREE.Color(0xdce8f0);
+const camera = new THREE.PerspectiveCamera(27, 1, 0.5, 200);
+const controls = new OrbitControls(camera, canvas);
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.6, maxDistance: 110, maxPolarAngle: 1.6, minAzimuthAngle: -1.15, maxAzimuthAngle: 1.25 });
+
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const ao = new GTAOPass(scene, camera, 1, 1);
+ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.2, scale: 1.15, samples: 16 });
+ao.blendIntensity = 0.9;
+const aoRender = ao.render.bind(ao); // le verre ne doit pas masquer l'occlusion de ce qu'il protège
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.55, 1.6); // halo des néons, écrans et ampoules
+Object.assign(bloom.blendMaterial, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); // garde percé le trou de la photo de profil
+composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass());
+
+// ── Réglages de la pièce, gardés dans le navigateur ─────────────────────────
+const LIGHTS = { jour: tl('Plein jour'), dore: tl('Fin de journée'), soir: tl('Soir') }, QUALITY = { auto: tl('Équilibrée'), haute: tl('Haute'), legere: tl('Légère') };
+const roomPrefs = { wall: '', top: '', light: 'jour', quality: 'auto' };
+try { const p = JSON.parse(localStorage.getItem('piece')) || {}; if (/^#[0-9a-f]{6}$/i.test(p.wall)) roomPrefs.wall = p.wall; for (const [k, t] of [['top', TOPS], ['light', LIGHTS], ['quality', QUALITY]]) if (Object.hasOwn(t, p[k])) roomPrefs[k] = p[k]; } catch { /* illisible : valeurs de départ */ }
+function setRoom(o, quiet) { Object.assign(roomPrefs, o); localStorage.setItem('piece', JSON.stringify(roomPrefs)); if ('wall' in o || 'top' in o) setLook(roomPrefs); if ('quality' in o) setQuality(); setLight(); drawRoom(); if (!quiet) keep(); }
+function setQuality() { const q = roomPrefs.quality, n = q === 'legere' ? 2048 : 4096; ao.enabled = bloom.enabled = q !== 'legere'; ao.updateGtaoMaterial({ samples: q === 'haute' ? 24 : 16 }); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
+
+let night = false, photo = false;
+// en lancer de rayons les murs cachent réellement le ciel : l'ambiance doit être plus forte
+const setAmbient = () => { scene.environmentIntensity = ({ jour: 0.42, dore: 0.3, soir: 0.2 })[roomPrefs.light] * (photo ? 3.6 : 1); };
+function setLight() {
+  const l = roomPrefs.light; night = l === 'soir'; sun.visible = !night; ceiling.visible = night; sun.intensity = l === 'dore' ? 4.6 : 5.2; sun.color.set(l === 'dore' ? 0xff9a4d : 0xffdcb0); scene.background.set({ jour: 0xdce8f0, dore: 0xf3c9a0, soir: 0x0a1220 }[l]);
+  setAmbient(); scene.traverse(o => { if (o.isPointLight) { o.userData.k ??= o.intensity; o.intensity = o.userData.k * (night ? 2 : 1); } });
+  renderer.toneMappingExposure = night ? 1.25 : l === 'dore' ? 1.18 : 1.12; bloom.strength = night ? 0.34 : 0.2;
+  $('#night').setAttribute('aria-pressed', night); invalidatePhoto();
+}
+
+const stockWidth = () => innerWidth > 760 && !document.body.classList.contains('mini') ? 288 : 0;
+function resize() {
+  const w = innerWidth, h = innerHeight, side = stockWidth();
+  renderer.setPixelRatio({ legere: 1, auto: Math.min(devicePixelRatio, 1.5), haute: Math.min(devicePixelRatio * 1.5, 2.5) }[roomPrefs.quality]); renderer.setSize(w, h, false);
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  camera.aspect = w / h; camera.setViewOffset(w, h, -side / 2, 0, w, h); camera.updateProjectionMatrix();
+  invalidatePhoto();
+}
+
+// ── Stock ───────────────────────────────────────────────────────────────────
+const inHa = !!hass(); let real = !!(inHa && stock(hass())), layout = load(real), placed = null; // l'univers est posé avant l'aménagement, qui en reprend le style
+const savedWorld = localStorage.getItem('univers'), firstWorld = WORLDS[savedWorld] ? savedWorld : 'classique'; setWorld(firstWorld, SQUAD.tier); placed = setLayout(layout, plan(layout));
+const slotById = new Map(slots.map(s => [s.id, s]));
+const spools = [], taken = new Set(SPOOLS.map(d => d.slot));
+const spare = () => real ? slots.find(x => x.pile && !taken.has(x.id)) || null : slots.find(x => x.pile && !taken.has(x.id)) || slots.find(x => !x.ams && !x.locked && !taken.has(x.id)); // une bobine dont l'AMS a disparu n'est jamais perdue
+if (!real) spools.push(...SPOOLS.map(d => { const slot = slotById.has(d.slot) ? d.slot : spare().id; taken.add(slot); const s = new Spool({ ...d, slot }); scene.add(s.group); return s; }));
+const at = id => spools.find(s => s.data.slot === id);
+const zoneOf = s => slotById.get(s.data.slot).zone;
+
+let selected = null, dragging = null;
+const beneath = (s, sl) => slots.filter(o => o.pile === sl.pile && o.level < sl.level).map(o => at(o.id)).filter(o => o && o !== s && o !== selected && o !== dragging); // bobines réellement dessous
+const thick = s => 2 * (HALF + (s.flanged ? 0.049 : 0.024));
+const reachable = sl => !sl.level || slots.every(o => o.pile !== sl.pile || o.level >= sl.level || (at(o.id) && at(o.id) !== dragging)); // jamais de bobine en l'air
+function restPose(s, sl = slotById.get(s.data.slot)) {
+  const p = sl.base.clone(), q = new THREE.Quaternion();
+  if (sl.pile) {
+    const under = beneath(s, sl), t = thick(s), j = under.length; let a = 0;
+    if (sl.lean && sl.level) { // seconde d'un duo : un bord sur la table, l'autre sur la première ; à plat si la première est sortie
+      if (j) { const o = under[0], h = thick(o), d = Math.min(1.45, s.radius * 1.6); a = Math.asin(h / d); p.x += sl.lean * (o.radius + (d - s.radius) * Math.cos(a) + Math.sin(a) * t / 2); p.y += Math.sin(a) * s.radius + Math.cos(a) * t / 2; }
+      else { p.x += sl.lean * 1.3; p.y += t / 2; }
+    } else { p.x += [0, 0.05, -0.04][j]; p.z += [0, -0.04, 0.05][j]; p.y += under.reduce((y, o) => y + thick(o), t / 2); }
+    q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2 - sl.lean * a));
+  } else if (sl.stand) { p.y += s.radius; q.setFromEuler(new THREE.Euler(0, sl.yaw, 0)); } // debout dans un appareil
+  else if (sl.flat) { p.y += HALF + (s.flanged ? 0.049 : 0.024); q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)); }
+  else { p.y += sl.ams ? axisHeight(sl, s.radius) : liftOn(s.radius, sl.half, ROD); if (sl.yaw) q.setFromEuler(new THREE.Euler(0, sl.yaw, 0)); }
+  return { p, q };
+}
+function outPose(s, sl = slotById.get(s.data.slot)) { // bobine présentée devant son emplacement
+  const p = restPose(s, sl).p.add(sl.out);
+  return { p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.75, 0)) };
+}
+spools.forEach(s => { const { p, q } = restPose(s); s.group.position.copy(p); s.group.quaternion.copy(q); s.path = null; });
+
+function travel(s, points, q, ms) {
+  s.path = { curve: new THREE.CatmullRomCurve3([s.group.position.clone(), ...points], false, 'centripetal'), q0: s.group.quaternion.clone(), q, t: 0, ms: calm ? 1 : ms };
+  invalidatePhoto();
+}
+const home = s => { const r = restPose(s), sl = slotById.get(s.data.slot); travel(s, sl.zone === 'table' ? [r.p.clone().add(new THREE.Vector3(0, 1.6, 0)), r.p] : [outPose(s).p, r.p], r.q, 900); };
+
+let matches = null, target = null, toastT = 0;
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); };
+
+// une pile se tasse quand on en retire une bobine : plus de trou dans les places, et chacune rejoint sa hauteur
+function compact() {
+  const free = {}; for (const sl of slots) if (sl.pile) { const s = at(sl.id); free[sl.pile] ??= []; if (!s) free[sl.pile].push(sl.id); else if (free[sl.pile].length) { s.data.slot = free[sl.pile].shift(); free[sl.pile].push(sl.id); } }
+}
+function settle() {
+  for (const s of spools) {
+    if (s === selected || s === dragging || !slotById.get(s.data.slot).pile) continue;
+    const r = restPose(s), end = s.path ? s.path.curve.points.at(-1) : s.group.position, q = s.path ? s.path.q : s.group.quaternion;
+    if (end.distanceTo(r.p) > 0.01 || q.angleTo(r.q) > 0.01) travel(s, [r.p], r.q, 500);
+  }
+}
+function select(s, fly = true) {
+  if (selected && selected !== s) home(selected);
+  selected = s; if (s) { showPlan(false); $('#squad').hidden = true; } $('#card').hidden = !s; renderList(); shade();
+  if (!s) return;
+  if (!slotById.get(s.data.slot).ams) s.body.rotation.x = 0; // logo de la puce à l'endroit
+  const o = outPose(s); travel(s, [o.p], o.q, 800); fillCard();
+  if (fly) flyTo(o.p.clone().add(new THREE.Vector3(1.6, 1.0, 13)), o.p);
+}
+
+// Règles TigerTag : slot bloqué refusé ; une bobine n'a qu'un seul emplacement ; deux bobines de rack s'échangent.
+// Dans HA, le déplacement part vers TigerTag ; s'il est refusé, tout revient en place.
+const inRack = sl => sl && !sl.ams && sl.zone !== 'table', noTag = s => s.data.id.startsWith('ams:'), entityOf = {};
+let pending = 0;
+const tables = () => { try { return JSON.parse((localStorage.getItem('tables-ha') || '{}').replaceAll('"table:0"', '"table:g1"')); } catch { return {}; } }; // table:0 : l'ancienne balance
+const saveTables = () => { if (real) localStorage.setItem('tables-ha', JSON.stringify(Object.fromEntries(spools.filter(o => o.data.slot.startsWith('table')).map(o => [o.data.id, o.data.slot])))); }; // place sur les tables : TigerTag ne la connaît pas, le navigateur la retient
+function why(s, sl) { // raison d'un refus, ou rien
+  if (sl.locked) return tl`${sl.label} est bloqué`;
+  if (!real) return '';
+  if (noTag(s)) return tl('Cette bobine n’a pas de fiche TigerTag : elle ne peut pas être déplacée d’ici');
+  if (inRack(sl) && !layout.racks.find(r => r.id === sl.zone)?.tt) return tl('Ce rangement n’existe pas dans TigerTag : crée-le d’abord dans TigerTag Studio');
+  if (sl.ams && !entityOf[sl.id]) return tl('Cette imprimante n’est pas reliée à Home Assistant');
+  return '';
+}
+function move(s, id, sure, profile) {
+  const sl = slotById.get(id), prev = slotById.get(s.data.slot); if (!sl || s.data.slot === id) return false;
+  const no = why(s, sl); if (no) { toast(no); return false; }
+  const occ = at(id); if (sl.ams && !sure) { ask(s, sl, occ); return false; }
+  const swap = occ && inRack(sl) && inRack(prev);
+  if (occ) {
+    const free = swap ? prev : slots.find(x => x.pile && !at(x.id));
+    if (real && noTag(occ)) remove(occ); // filament déclaré par l'imprimante : la bobine TigerTag le remplace
+    else { if (!free) { toast(tl('Plus de place sur les tables')); return false; } occ.data.slot = free.id; occ.data.from = undefined; }
+  }
+  s.data.slot = id; s.data.from = sl.ams ? (inRack(prev) ? prev.id : s.data.from) : undefined; s.data.where = undefined;
+  if (occ && spools.includes(occ)) { occ.build(); home(occ); } if (prev.ams || sl.ams) s.build();
+  toast(!occ || !spools.includes(occ) ? `${s.data.name} → ${sl.label}` : swap ? tl`Échange : ${s.data.name} ↔ ${occ.data.name}` : tl`${s.data.name} → ${sl.label}. ${occ.data.name} posée sur une table`);
+  refresh(); if (real) send(s, sl, prev, swap && occ, profile); return true;
+}
+async function send(s, sl, prev, swapped, profile) {
+  saveTables(); keep();
+  if (sl.zone === 'table' && prev.zone === 'table') return;
+  pending++;
+  try {
+    if (sl.ams) await toPrinter(s.data.id, entityOf[sl.id], profile); else if (inRack(sl)) await toRack(s.data.id, sl.id); else await toNowhere(s.data.id);
+    if (swapped) await toRack(swapped.data.id, prev.id);
+  } catch (e) { toast(tl`Déplacement refusé : ${e?.message || tl('erreur de Home Assistant')}`); told = ''; }
+  pending--;
+}
+// Avant de charger une imprimante : demander
+function ask(s, sl, occ) {
+  const d = s.data, m = machines.find(m => sl.id.startsWith(`ams:${m.id}:`)), prev = slotById.get(d.slot), lines = [];
+  $('#a-title').textContent = sl.label; $('#a-swatch').style.background = css(d); $('#a-name').textContent = `${d.name} · ${d.material}`; $('#a-sub').textContent = `${d.brand} · ${d.weight} g`;
+  if (occ) lines.push(noTag(occ) ? tl`L’imprimante y déclare ${occ.data.name} : ce réglage sera remplacé.` : tl`${occ.data.name} en sortira et sera posée sur une table.`);
+  if (inRack(prev)) lines.push(tl`Sa place ${prev.label} restera marquée par un fantôme.`);
+  if (real) lines.push(tl`Matière, couleur et températures seront envoyées à ${m.name}, avec ce profil.`);
+  const busy = working(m.live) && m.real === `${m.slots.find(x => sl.id === `ams:${m.id}:${x.unit}:${x.tray}`)?.unit}:${sl.id.split(':').at(-1)}`;
+  $('#a-warn').hidden = !busy; $('#a-text').replaceChildren(...lines.map(textContent => el('li', { textContent })));
+  $('#a-ok').onclick = () => { $('#ask').close(); if (spools.includes(s) && move(s, sl.id, true, chosen($('#a-profile')))) { if (selected === s) { selected = null; $('#card').hidden = true; } home(s); renderList(); } };
+  listProfiles($('#a-profile'), s, sl.id); $('#ask').showModal();
+}
+
+// ── Interface ───────────────────────────────────────────────────────────────
+const FILTERS = [[tl('Tout'), () => true], [tl('Stock faible'), d => d.weight < LOW_STOCK], ['PLA', d => /PLA/.test(d.material)], ['PETG', d => d.material === 'PETG'], [tl('Non rangées'), d => d.slot.startsWith('table')], [tl('Dans l’AMS'), d => d.slot.startsWith('ams') && !d.slot.includes(':ext:')]];
+let filter = 0;
+FILTERS.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { filter = i; refresh(); }; $('#filters').append(b); });
+{ const b = document.createElement('button'); b.id = 'f-color'; b.textContent = tl('✕ Couleur'); b.hidden = true; b.onclick = () => { zone = null; refresh(); }; $('#filters').append(b); }
+// Nuancier : les mêmes règles que la barre de couleurs de la vue Racks
+let zone = null; // { mode: 'hue' ou 'mono', a, b } de 0 à 1
+const hsl = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2, h = !d ? 0 : M === r ? (g - b) / d % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return { h: (Math.round(h * 60) + 360) % 360, s: d ? Math.round(d / (1 - Math.abs(2 * l - 1)) * 100) : 0, l: Math.round(l * 100) }; };
+const colorsOf = d => d.colors || [d.color], grey = c => c.s < 16 || c.l < 8 || c.l > 95;
+const inZone = d => !zone || colorsOf(d).map(hsl).some(c => zone.mode === 'mono' ? c.s <= 22 && c.l >= (1 - zone.b) * 100 - 4 && c.l <= (1 - zone.a) * 100 + 4 : !grey(c) && c.h >= zone.a * 360 && c.h <= zone.b * 360);
+// Écrans des appareils : redessinés seulement quand leur contenu change
+const printerInfo = m => { const l = m.live, on = !m.hs && (!l || working(l)), pct = m.hs ? null : l ? on ? l.pct ?? 0 : 0 : Math.round(m.progress * 100), left = !on ? null : l ? l.left : Math.round((1 - m.progress) * 180), end = left === null ? null : new Date(Date.now() + left * 60000); return { name: m.name, status: m.hs || l?.status || 'Impression', bad: !!m.hs, running: on, pct, left: left === null ? '' : duration(left), end: end && hm(end), layers: !on ? '' : l ? l.layers ? `${l.layer ?? 0} / ${l.layers}` : '' : `${Math.round(m.progress * 340)} / 340`, nozzle: m.hs ? null : l ? l.nozzle : '220 °C', bed: m.hs ? null : l ? l.bed : '55 °C', chamber: m.hs ? null : l?.chamber }; };
+function screens() {
+  for (const g of gear.values()) {
+    if (!g.screen) continue; let s = null; const o = g.o;
+    if (g.sees === 'spool') { const d = at(`table:${o.id}`)?.data; s = { spool: d && { name: d.name, brand: d.brand, material: d.material, color: d.color, colors: d.colors, weight: d.weight, cap: d.cap, unknown: d.unknown, nozzle: d.nozzle, bed: d.bed } }; }
+    if (g.sees === 'printer') { const m = machines.find(m => m.id === o.printer) || machines.filter(m => placed.printers.find(p => p.id === m.id).on === o.on).sort((a, b) => Math.abs(a.group.position.x - o.x) - Math.abs(b.group.position.x - o.x))[0] || machines[0]; s = m ? { printer: m.name, slots: m.slots.map(q => { const d = at(`ams:${m.id}:${q.unit}:${q.tray}`)?.data; return { unit: q.unit, ext: !!q.ext, label: q.ext ? 'EXT' : 'ABCD'[q.unit] + (q.tray + 1), color: d?.color, material: d?.material, brand: d?.brand }; }) } : { slots: [] }; }
+    if (g.sees === 'printers') s = { view: o.view, printers: machines.map(printerInfo) };
+    if (g.sees === 'swatch') s = { zone, found: zone ? spools.filter(q => inZone(q.data)).length : 0 };
+    const key = JSON.stringify(s); if (key !== g.told) { g.told = key; g.screen.userData.draw(s); stale = true; }
+  }
+}
+// recherche, filtre ou nuancier : les bobines trouvées gardent leur couleur, les autres se grisent, comme en vue Racks
+const shade = () => { for (const s of spools) s.dim(!!matches && s !== selected && !matches.includes(s)); phantoms.forEach(m => { m.visible = !photo && (!matches || matches.includes(m.userData.spool)); }); };
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const css = d => d.colors ? `linear-gradient(135deg, ${d.colors.join(',')})` : d.color;
+
+const blocks = () => [...racks.values()].flatMap(r => r.blocks), blockAt = () => { const o = ray.intersectObjects(blocks().filter(b => b.visible), true)[0]?.object; return o ? o.parent.userData.slot : null; };
+function refresh() {
+  blocks().forEach(b => { b.visible = !at(b.userData.slot.id); }); // une bobine posée là malgré tout reste visible
+  compact(); drawPhantoms();
+  const q = plain($('#search').value.trim());
+  matches = q || filter || zone ? spools.filter(s => FILTERS[filter][1](s.data) && inZone(s.data) && plain(`${s.data.name} ${s.data.brand} ${s.data.material} ${slotById.get(s.data.slot).label}`).includes(q)) : null;
+  [...$('#filters').children].forEach((b, i) => b.setAttribute('aria-pressed', i === filter));
+  const kg = spools.reduce((a, s) => a + (s.data.unknown ? 0 : s.data.weight), 0) / 1000, low = spools.filter(s => !s.data.unknown && s.data.weight < LOW_STOCK).length;
+  $('#totals').textContent = tl`${spools.length} bobines · ${num(kg, 1)} kg · ${low} en stock faible`;
+  $('#f-color').hidden = !zone; screens();
+  renderList(); if (selected) fillCard(); shade(); invalidatePhoto();
+}
+// Fantômes : la place de rack quittée par une bobine chargée dans une imprimante
+let phantoms = [];
+function drawPhantoms() {
+  phantoms.forEach(m => { scene.remove(m); m.material.dispose(); glassMeshes.splice(glassMeshes.indexOf(m), 1); });
+  phantoms = spools.filter(s => s.data.from && slotById.get(s.data.slot).ams && slotById.has(s.data.from) && !at(s.data.from)).map(s => {
+    const m = new THREE.Mesh(phantomGeo, new THREE.MeshStandardMaterial({ color: s.data.color, roughness: 0.6, transparent: true, opacity: 0.5, depthWrite: false })), r = restPose({ radius: 1, flanged: true }, slotById.get(s.data.from));
+    m.position.copy(r.p); m.quaternion.copy(r.q); Object.assign(m.userData, { spool: s, rest: r.p, slot: slotById.get(s.data.from) }); m.visible = !photo; scene.add(m); glassMeshes.push(m); return m;
+  });
+}
+const phantomAt = () => ray.intersectObjects(phantoms, false)[0]?.object.userData.spool || null; // après pick(), qui oriente le rayon
+// bulle au survol, comme en vue Racks
+function showTip(s, ghost, e) {
+  const t = $('#tip'); t.hidden = !s; if (!s) return;
+  const d = s.data, cap = d.cap || 1000, pct = Math.min(100, Math.round(d.weight / cap * 100)), place = d.where || slotById.get(d.slot).label;
+  if (t.dataset.key !== d.id + ghost + d.weight + place) {
+    t.dataset.key = d.id + ghost + d.weight + place;
+    const pic = d.img ? el('img', { src: d.img, alt: '' }) : el('i'); if (!d.img) pic.style.background = css(d);
+    const bar = el('i'); bar.style.width = `${pct}%`; if (d.weight < LOW_STOCK) bar.className = 'low';
+    t.replaceChildren(pic, el('div', {}, el('b', { textContent: d.brand }), el('span', { textContent: `${d.material} · ${d.name}` }), el('small', { textContent: ghost ? tl`Sa place. Elle est dans ${place}` : place }), ...(d.unknown ? [el('span', { textContent: tl('Poids inconnu') })] : [el('span', { textContent: `${d.weight} / ${cap} g · ${pct} %` }), el('div', { className: 'bar' }, bar)])));
+  }
+  t.style.left = `${Math.min(innerWidth - 260, e.clientX + 16)}px`; t.style.top = `${Math.min(innerHeight - 130, e.clientY + 16)}px`;
+}
+function renderList() {
+  $('#list').replaceChildren(...(matches || spools).map(s => {
+    const d = s.data, li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span'), g = document.createElement('b'), sm = document.createElement('small');
+    i.style.background = css(d); n.textContent = `${d.name} · ${d.material}`; g.textContent = d.unknown ? '' : `${d.weight} g`; sm.textContent = d.where || slotById.get(d.slot).label;
+    b.append(i, n, g, sm); b.className = d.weight < LOW_STOCK ? 'low' : ''; b.setAttribute('aria-current', s === selected); b.onclick = () => select(s === selected ? null : s); li.append(b); return li;
+  }));
+  if (matches && !matches.length) $('#list').textContent = tl('Aucune bobine ne correspond.');
+}
+function fillCard() {
+  const d = selected.data, g = document.createElement('small');
+  $('#c-swatch').style.background = css(d); $('#c-name').textContent = d.name; $('#c-sub').textContent = `${d.brand} · ${d.material}${d.fake ? ` · ${tl('poids fictif')}` : ''}`;
+  const cap = d.cap || 1000; g.textContent = ' ' + tl`g sur ${cap}`; $('#c-weight').replaceChildren(String(d.weight), g); $('#c-range').max = cap; $('#c-range').value = d.weight; $('#c-img').hidden = !d.img; if (d.img) $('#c-img').src = d.img;
+  const back = d.from && slotById.get(d.from); $('#c-back').hidden = !back || !!at(d.from); if (back) $('#c-back').textContent = tl`Remettre à sa place : ${back.label}`;
+  if (d.unknown) $('#c-weight').textContent = tl('Poids inconnu'); $('#c-range').disabled = real; $('#c-slot').disabled = real && noTag(selected);
+  const loaded = slotById.get(d.slot).ams && !noTag(selected) && (!real || !!entityOf[d.slot]); $('#c-prof').hidden = !loaded; if (loaded) listProfiles($('#c-profile'), selected, d.slot); $('#c-nozzle').textContent = d.nozzle + ' °C'; $('#c-bed').textContent = d.bed + ' °C';
+  $('#c-slot').replaceChildren(...slots.filter(s => !s.locked && (s.id === d.slot || (!at(s.id) && reachable(s) && !why(selected, s)))).map(s => new Option(s.label, s.id, false, s.id === d.slot)));
+}
+// Profils proposés par l'imprimante, classés par l'intégration : le dernier utilisé en tête, puis les conseillés
+async function listProfiles(sel, s, slot) {
+  const key = `${s.data.id}|${slot}`, d = s.data; if (sel.dataset.key === key) return; sel.dataset.key = key; sel.list = []; sel.disabled = true; sel.replaceChildren(new Option(tl('Chargement…')));
+  let list = [], no = tl('Aucun profil reçu'); try { list = real ? await profiles(d.id, entityOf[slot]) : [`${d.brand} ${d.material}`, `Generic ${d.material}`, `Bambu ${d.material}`].map(name => ({ name })); } catch (e) { no = tl('Profils indisponibles'); console.warn(e); }
+  if (sel.dataset.key !== key) return; sel.list = list; sel.disabled = !list.length; $('#c-send').disabled = !$('#c-profile').list?.length; if (!list.length) sel.dataset.key = '';
+  sel.replaceChildren(...(list.length ? list.map((p, i) => new Option(`${p.name || p.tray_info_idx}${p.saved ? ` ${tl('(dernier utilisé)')}` : i ? '' : ` ${tl('(conseillé)')}`}`, i)) : [new Option(no)]));
+}
+const chosen = sel => sel.list?.[sel.value];
+$('#c-send').onclick = async e => {
+  const s = selected, b = e.target, p = chosen($('#c-profile')), sl = slotById.get(s.data.slot); if (!p) return; b.disabled = true; b.textContent = tl('Envoi…');
+  try { if (real) await toPrinter(s.data.id, entityOf[sl.id], p); toast(real ? tl`${p.name} envoyé : ${sl.label}` : tl`${p.name} envoyé : ${sl.label} (démo)`); $('#c-profile').dataset.key = ''; if (real && selected === s) fillCard(); } catch (err) { toast(tl`Envoi refusé : ${err?.message || tl('erreur de Home Assistant')}`); }
+  b.disabled = false; b.textContent = tl('Renvoyer à l’imprimante');
+};
+$('#c-range').oninput = e => { selected.data.weight = +e.target.value; selected.build(); refresh(); };
+const place = id => { const s = selected; if (move(s, id)) { selected = null; $('#card').hidden = true; home(s); renderList(); flyZone(slotById.get(id).gear ? `gear:${id.slice(6)}` : zoneOf(s)); } else fillCard(); };
+$('#c-slot').onchange = e => place(e.target.value); $('#c-back').onclick = () => place(selected.data.from);
+$('#a-no').onclick = () => $('#ask').close();
+$('#close').onclick = () => select(null);
+$('#search').oninput = refresh;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ask').open) { if (carry) dropCarry(false); else if (photo) setPhoto(false); else if (!$('#squad').hidden) showSquad(false); else if (!$('#plan').hidden) showPlan(false); else select(null); } });
+
+const v = new THREE.Vector3(), screen = p => { v.copy(p).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; };
+
+// photo de profil : l'image web suit le disque percé de l'affiche, avec la même perspective
+const me = $('#me'), mat = new THREE.Matrix4(), flat = new THREE.Matrix4();
+function placeMe() {
+  const f = signFace(), on = !!f && v.setFromMatrixPosition(f.matrixWorld).project(camera).z < 1; me.hidden = !on; if (!on) return;
+  const k = f.userData.face / 128, W = innerWidth / 2, H = innerHeight / 2; mat.set(W, 0, 0, W, 0, -H, 0, H, 0, 0, 0, 0, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(f.matrixWorld).multiply(flat.set(k, 0, 0, -128 * k, 0, -k, 0, 128 * k, 0, 0, 1, 0, 0, 0, 0, 1));
+  const n = mat.elements; n[2] = n[6] = n[14] = 0; n[10] = 1; // une matrice aplatie ne serait pas affichée
+  me.style.transform = `matrix3d(${n.map(x => +x.toFixed(8)).join(',')})`; me.style.zIndex = photo ? 2 : 0; me.style.filter = photo && night ? 'brightness(.6)' : 'saturate(.88) brightness(.94)';
+}
+
+// ── Caméra ──────────────────────────────────────────────────────────────────
+const VIEWS = {
+  table: [[2, 14, 20], [2.5, 8, 0.6]], squad: [[11.5, 15.4, 17], [14.4, 15.1, -4]],
+};
+let cam = null;
+// ── Univers et niveau TigerSquad ────────────────────────────────────────────
+for (const [id, w] of Object.entries(WORLDS)) $('#world').append(new Option(w.name, id));
+for (const [id, t] of Object.entries(TIERS)) $('#tier').append(new Option(tl`Niveau ${t.name}`, id));
+$('#world').value = firstWorld; $('#tier').value = SQUAD.tier; $('#s-tier').hidden = real;
+function dress() { setWorld($('#world').value, $('#tier').value); arrange(structuredClone(layout), null, null, 'soft'); } // chaque univers a son décor : les places sont revues autour
+$('#world').onchange = () => { localStorage.setItem('univers', $('#world').value); dress(); keep(); };
+$('#tier').onchange = dress;
+// clic sur l'affiche : style et photo
+function drawSquad() { $('#s-style').value = prefs.style; $('#s-photo').replaceChildren(...(hasAccount() ? [new Option(tl('Ma photo TigerTag'), 'compte')] : []), new Option(tl('Le tigre'), 'demo')); $('#s-photo').value = prefs.photo; if (!$('#s-photo').value) $('#s-photo').value = 'demo'; }
+function showSquad(on) { if (on) { if (selected) select(null); showPlan(false); drawSquad(); } $('#squad').hidden = !on; }
+const redraw = () => { drawSign($('#tier').value); drawSquad(); setLight(); invalidatePhoto(); };
+$('#s-style').onchange = e => { setPrefs({ style: e.target.value }); redraw(); };
+$('#s-photo').onchange = e => { setPrefs({ photo: e.target.value }); redraw(); };
+$('#s-close').onclick = () => showSquad(false);
+// panneau Stock réduit : la vue 3D reprend toute la largeur
+function setMini(on) { document.body.classList.toggle('mini', on); localStorage.setItem('stock-reduit', on ? '1' : ''); $('#mini').textContent = on ? tl('Ouvrir') : tl('Réduire'); $('#mini').setAttribute('aria-expanded', !on); resize(); }
+$('#mini').onclick = () => setMini(!document.body.classList.contains('mini'));
+function flyTo(pos, tgt) {
+  const fit = Math.max(1, 1.5 / ((innerWidth - stockWidth()) / innerHeight)); // recule sur écran étroit
+  const p = pos.clone().sub(tgt).multiplyScalar(fit).add(tgt);
+  cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t: tgt.clone(), k: 0, ms: calm ? 1 : 1300 };
+}
+function viewOf(z) {
+  if (z === 'all') { const e = placed.shift, k = 1 + e / 34; return [[11 + e * 0.52, 10.2 + 5 * k, 45 * k - 1], [3 + e / 2, 10.2, -1]]; }
+  const a = z.startsWith('gear:') && placed.gear.find(o => o.id === z.slice(5)); if (a) { if (a.on === 'mur') { const d = (+a.w || 8) * 1.5 + 2; return [[a.x + d * 0.15, a.y - d * 0.1, d - 4], [a.x, a.y, -4]]; } const y = a.y ?? DESK, k = Math.max(1, a.k || 1); return [[a.x + 2.2 * k, y + 0.85 + 2.6 * k, a.z + 8.2 * k], [a.x, y + 0.85 * k, a.z]]; }
+  const f = z.startsWith('desk:') && placed.furniture.find(f => f.id === z.slice(5)); if (f) return [[f.x + 5, 17, f.w * 1.1 + 13], [f.x, 8.6, 0]];
+  const r = placed.racks.find(r => r.id === z); if (r) { const [w, h] = r.size, y = r.y + h / 2, d = Math.max(h * 1.9, w * 1.2) + 5; return [[r.x + d * 0.25, y + d * 0.2, r.z + d], [r.x, y, r.z]]; }
+  if (z === 'squad') { const [p, t] = VIEWS.squad, e = placed.signY - 15.1, u = placed.signX - 14.4; return [[p[0] + u, p[1] + e, p[2]], [t[0] + u, t[1] + e, t[2]]]; }
+  const m = z.startsWith('ams') && machines.find(m => m.id === z.split(':')[1]); if (!m) return VIEWS[z];
+  const { x0, x1, h } = m.foot, g = m.group.position, x = g.x + (x0 + x1) / 2, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return [[x + d * 0.36, g.y + h * 0.5 + d * 0.24, g.z + d], [x, g.y + h * 0.5, g.z]];
+}
+function flyZone(z) { const [p, t] = viewOf(z); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...t)); document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === z || z.startsWith(b.dataset.view + ':'))); }
+$('#views').addEventListener('click', e => { const z = e.target.dataset.view; if (z) { if (selected) select(null); flyZone(z); showSquad(z === 'squad'); } });
+$('#night').onclick = () => setRoom({ light: night ? 'jour' : 'soir' });
+$('#photo').onclick = () => setPhoto(!photo);
+
+// ── Aménager ────────────────────────────────────────────────────────────────
+const past = [], future = []; // aménagements précédents, pour annuler et rétablir
+let gliding = false, pick3d = null; // objets en mouvement ; objet choisi dans « Aménager »
+const itemOf = (l, id) => { for (const [kind, list] of [['furniture', l.furniture], ['printer', l.printers], ['rack', l.racks], ['gear', l.gear]]) { const o = list.find(o => o.id === id); if (o) return { kind, o }; } const sign = l.sign || { x: placed.signX, y: placed.signY }; if (id === 'sign' && l !== layout) l.sign = sign; return id === 'sign' ? { kind: 'sign', o: sign } : null; };
+const draft = () => bake(structuredClone(layout), placed); // copie de travail : chaque objet y a sa place actuelle
+// Applique un aménagement s'il tient ; sinon l'ancien reste en place. first : l'objet qui garde sa place, les autres s'écartent.
+// mode : 'sync' (relu depuis HA, la fiche ouverte reste), 'soft' (changement d'univers, rien n'est enregistré)
+function arrange(next, focus, first, mode) {
+  let p = plan(next, first); if (p.error) { toast(p.error); drawPlan(); return false; }
+  if (selected && !mode) select(null); const piles = {}; for (const s of spools) { const sl = slotById.get(s.data.slot); if (sl?.pile) (piles[sl.pile] ??= { x: sl.base.x, z: sl.base.z, own: sl.own, lean: sl.lean, list: [] }).list[sl.level] = s; }
+  const from = new Map([...things].map(([id, t]) => [id, t.rest.x])), show = new Map(spools.map(s => [s, s.group.position.clone()]));
+  if (mode !== 'soft') { bake(next, p); const q = plan(next); if (!q.error) p = q; if (!mode) { past.push(layout); if (past.length > 40) past.shift(); future.length = 0; } layout = next; save(layout, real); if (!mode) keep(); }
+  placed = setLayout(layout, p); slotById.clear(); slots.forEach(s => slotById.set(s.id, s));
+  { // les places des tables ont pu changer : chaque pile suit son meuble, puis rejoint la place la plus proche qui peut la contenir
+    const free = new Map(); for (const sl of slots) if (sl.pile) { const f = free.get(sl.pile); if (f) f.n++; else free.set(sl.pile, { sl, n: 1 }); }
+    for (const p of Object.values(piles).sort((a, b) => b.list.length - a.list.length)) { const list = p.list.filter(Boolean), x = p.x + (things.has(p.own) ? things.get(p.own).rest.x - from.get(p.own) : 0); let best = null, d = Infinity; for (const [id, f] of free) { const q = Math.hypot(f.sl.base.x - x, f.sl.base.z - p.z) + (list.length > 1 && !!f.sl.lean !== !!p.lean ? 6 : 0); if (f.n >= list.length && q < d) { d = q; best = id; } } list.forEach((s, i) => { s.data.slot = best ? `${best}:${i}` : ''; }); free.delete(best); }
+  }
+  const lost = spools.filter(s => !slotById.has(s.data.slot)), kept = spools.filter(s => slotById.has(s.data.slot)); taken.clear(); kept.forEach(s => taken.add(s.data.slot));
+  if (real) { lost.forEach(remove); lost.length = 0; told = ''; } // la relecture de HA les remet à leur vraie place
+  lost.forEach(s => { s.data.slot = spare().id; taken.add(s.data.slot); s.build(); });
+  spools.forEach(s => { if (s === selected) return; const sl = slotById.get(s.data.slot), { p, q } = restPose(s), at = p.clone().add(slide(sl)); if (lost.includes(s) || (sl.pile && show.get(s).distanceTo(at) > 0.05)) travel(s, [p], q, 700); else { s.path = null; s.group.position.copy(at); s.group.quaternion.copy(q); } }); // les autres suivent l'objet qui les porte
+  gliding = true; makeGhosts(); setLight(); drawNav(); drawPlan(); saveTables(); refresh(); readHa(); if (focus) flyZone(focus);
+  if (lost.length) toast(lost.length > 1 ? tl`${lost.length} bobines sorties de l’imprimante et posées ailleurs` : tl`${lost.length} bobine sortie de l’imprimante et posée ailleurs`);
+  return true;
+}
+const change = (fn, focus, first) => { const n = draft(); fn(n); return arrange(n, focus, first); };
+function undo(a, b) { const l = a.pop(); if (!l) return; const now = layout, f = [...future], p = [...past]; if (!arrange(structuredClone(l))) return; past.splice(0, 99, ...p); future.splice(0, 99, ...f); b.push(now); drawPlan(); }
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const choice = (label, opts, value, fn) => { const s = el('select', { onchange: () => fn(s.value) }, ...opts.map(([v, n]) => new Option(n, v, false, v === value))); return el('label', {}, label, s); };
+const field = (label, type, value, on) => el('label', {}, label, on(el('input', { type, value })));
+const count = n => Array.from({ length: n }, (_, i) => [String(i + 1), String(i + 1)]);
+const ETAGE = n => n > 1 ? tl`${n} étages` : tl`${n} étage`, PLACE = n => n > 1 ? tl`${n} places` : tl`${n} place`, BOITE = n => n > 1 ? tl`${n} boîtes` : tl`${n} boîte`;
+const rackHint = o => o.depths > 1 ? tl`${ETAGE(o.levels)} × ${PLACE(o.positions)} × ${o.depths} rangs, réglé dans TigerTag` : tl`${ETAGE(o.levels)} × ${PLACE(o.positions)}, réglé dans TigerTag`, picture = k => el('img', { src: `assets/vignettes/${k}.webp`, alt: '', loading: 'lazy', draggable: false, onerror: e => { e.target.style.visibility = 'hidden'; } });
+
+// Catalogue : tout ce qui peut entrer dans l'atelier
+const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], ofGear = keep => Object.entries(GEAR).filter(([k]) => TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
+const CATALOG = [[tl('Imprimantes'), Object.entries(PRINTERS).map(([k, t]) => ['printer', k, t.name])], [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Objets'), ofGear(false)]];
+const LISTS = { furniture: 'furniture', printer: 'printers', rack: 'racks', gear: 'gear' }, LIMIT = { furniture: n => tl`Maximum atteint : ${n} meubles`, printer: n => tl`Maximum atteint : ${n} imprimantes`, rack: n => tl`Maximum atteint : ${n} rangements ajoutés`, gear: n => tl`Maximum atteint : ${n} appareils et objets` };
+function add(kind, key) { // pose l'objet à la première place libre, sans rien pousser ; ajoute une table s'il n'y en a plus
+  const list = LISTS[kind], n0 = draft(); if (n0[list].filter(o => !o.tt).length >= MAX[list]) { toast(LIMIT[kind](MAX[list])); return null; }
+  const id = newId(kind === 'rack' ? [...n0.racks, ...n0.furniture] : n0[list], { furniture: 'f', printer: 'm', rack: 'r', gear: 'g' }[kind]), desk = n0.furniture.map(f => f.id), t = kind === 'rack' ? TYPES[key] : GEAR[key]; let o, ons = [null];
+  if (kind === 'furniture') o = { id, type: key };
+  if (kind === 'printer') { o = { id, printer: key, ams: PRINTERS[key].ams.slice(0, 1), mount: 'cote' }; ons = desk; }
+  if (kind === 'rack') { const [levels, positions, depths] = t.def; let k = 1; while (n0.racks.some(r => r.name === tl`Rangement ${k}`)) k++; o = { id, name: tl`Rangement ${k}`, type: key, levels, positions, depths, mine: true }; ons = t.wall ? ['mur'] : t.table ? [...desk, 'sol'] : ['sol']; }
+  if (kind === 'gear') { o = t.wall ? { id, type: key, x: 0, y: 21, w: 6 } : { id, type: key, x: 0, z: 1.2, turn: t.turn }; ons = t.wall ? ['mur'] : desk; }
+  const put = (n, on) => { n[list].push(on ? { ...o, on } : { ...o }); const p = plan(n); return !p.error && (kind !== 'gear' || p.gear.some(g => g.id === id)) && arrange(n); };
+  for (const on of ons) if (put(structuredClone(n0), on)) return id;
+  if (['printer', 'gear'].includes(kind) && !t?.wall && n0.furniture.length < MAX.furniture) { const f = newId(n0.furniture, 'f'), n = structuredClone(n0); n.furniture.push({ id: f, type: 'table' }); if (put(n, f)) { toast(tl('Plus de place : une table a été ajoutée')); return id; } }
+  toast(tl('Plus de place pour cet objet')); return null;
+}
+function drawTiles() {
+  $('#a-tiles').replaceChildren(...CATALOG.flatMap(([title, list]) => [el('h3', { textContent: title }), el('div', { className: 'tiles' }, ...list.map(([kind, key, name]) => {
+    const b = el('button', { onclick: () => { const id = add(kind, key); if (id) showItem(id, true); } }, picture(`${kind}-${key}`), el('span', { textContent: name }));
+    b.onpointerdown = e => { if (e.button || e.pointerType === 'touch') return; const go = m => { if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 8) return; stop(); b.addEventListener('click', c => c.stopImmediatePropagation(), { capture: true, once: true }); const id = add(kind, key); if (id) { carry = { id, x: m.clientX, y: m.clientY, on: true, grip: [0, 0] }; controls.enabled = false; canvas.setPointerCapture(m.pointerId); document.body.classList.add('carry'); } }, stop = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', stop); }; addEventListener('pointermove', go); addEventListener('pointerup', stop); }; // glisser la vignette dans la pièce
+    return b;
+  }))]));
+}
+// Noms affichés
+const nameOf = id => { const r = itemOf(layout, id); if (!r) return ''; const { kind, o } = r; if (kind === 'furniture') return placed.furniture.find(f => f.id === id).name; if (kind === 'printer') return placed.printers.find(p => p.id === id).name; if (kind === 'rack') return o.name; if (kind === 'sign') return tl('Affiche TigerSquad'); const twin = layout.gear.filter(q => q.type === o.type).sort((a, b) => a.id.slice(1) - b.id.slice(1)); return twin.length > 1 ? `${GEAR[o.type].name} ${twin.indexOf(o) + 1}` : GEAR[o.type].name; };
+const whereIs = on => on === 'sol' ? tl('Par terre') : on === 'mur' ? tl('Au mur') : layout.racks.some(r => r.id === on) ? tl`Empilé sur ${nameOf(on)}` : nameOf(on);
+const detail = ({ kind, o }) => kind === 'printer' ? o.ams.map(a => AMS_TYPES[a].name).join(' + ') || tl('Sans AMS') : kind === 'rack' ? TYPES[o.type].name : kind === 'gear' && !placed.gear.some(g => g.id === o.id) ? tl('Pas de place ici') : '';
+const imageOf = ({ kind, o }) => kind === 'sign' ? 'sign' : `${kind}-${kind === 'printer' ? o.printer : o.type}`;
+function drawItems() { // tout l'atelier, meuble par meuble
+  const row = (id, head) => { const it = itemOf(layout, id), d = detail(it); return el('button', { className: head ? 'row head' : 'row', onclick: () => showItem(id, true) }, picture(imageOf(it)), el('span', {}, el('b', { textContent: nameOf(id) }), ...(d ? [el('small', { textContent: d })] : []))); };
+  const on = (id, head) => { const list = [...layout.printers, ...layout.racks, ...layout.gear].filter(o => o.on === id), all = [...layout.racks, ...layout.gear]; for (const o of list) list.push(...all.filter(q => q.on === o.id)); return el('section', {}, head, ...list.map(o => row(o.id))); }; // avec ce qui est empilé dessus
+  $('#o-list').replaceChildren(...layout.furniture.map(f => on(f.id, row(f.id, true))), on('sol', el('h3', { textContent: tl('Par terre') })), (() => { const s = on('mur', el('h3', { textContent: tl('Au mur') })); s.append(row('sign')); return s; })());
+}
+// Fiche d'un objet
+function drawItem() {
+  const id = pick3d, it = id && itemOf(layout, id); $('#p-item').hidden = !it; if (!it) return; const { kind, o } = it, set = fn => change(n => fn(itemOf(n, id).o, n), null, id), form = [], T = k => [k, AMS_TYPES[k].name], desks = layout.furniture.map(f => [f.id, nameOf(f.id)]);
+  if (kind === 'printer') {
+    const P = PRINTERS[o.printer], more = second(o);
+    form.push(choice(tl('Modèle'), Object.entries(PRINTERS).map(([k, t]) => [k, t.name]), o.printer, v => set(o => { o.printer = v; const ok = PRINTERS[v].ams, had = o.ams.length; o.ams = o.ams.filter(a => ok.includes(a)); if (had && !o.ams.length) o.ams = [ok[0]]; })), choice(tl('Posée sur'), desks, o.on, v => set(o => rehome(o, v))),
+      choice('AMS 1', [['', tl('Aucun')], ...P.ams.map(T)], o.ams[0] || '', v => set(o => { if (v) o.ams[0] = v; else o.ams.shift(); if (!second(o).length) o.ams.splice(1); })));
+    if (more.length) form.push(choice('AMS 2', [['', tl('Aucun')], ...more.map(T)], o.ams[1] || '', v => set((o, n) => { o.ams = v ? [o.ams[0], v] : [o.ams[0]]; if (v && plan(n, id).error) o.mount = 'etagere'; })));
+    if (canShelf(o)) form.push(choice(tl('Pose'), [['cote', o.ams[1] ? tl('Côte à côte') : P.open ? tl('À côté') : tl('Sur l’imprimante')], ['etagere', tl('Sur une étagère')]], o.mount, v => set(o => { o.mount = v; })));
+    form.push(choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; })), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })));
+  }
+  if (kind === 'rack') {
+    const wall = o.type === 'mural', t = TYPES[o.type], max = t.max, over = q => { while (q) { if (q.id === id) return true; q = below(layout, q); } return false; };
+    const spots = wall ? [['mur', tl('Au mur, libre')], ...desks.map(([k, n]) => [k, tl`Au-dessus : ${n}`]), ['sol', tl('Au mur, à la suite')]] : [['sol', tl('Par terre')], ...desks, ...layout.racks.filter(q => !over(q) && !cannotStack(o, q) && !layout.racks.some(r => r.on === q.id && r.id !== id)).map(q => [q.id, tl`Empilé sur ${q.name}`])];
+    if (!o.tt) { const name = el('input', { value: o.name, maxLength: 24, onchange: () => set(o => { o.name = name.value.trim() || o.name; }) }); form.push(el('label', {}, tl('Nom'), name)); }
+    form.push(choice(tl('Modèle'), Object.entries(TYPES).filter(([k]) => !o.tt || fits(k, o)).map(([k, v]) => [k, v.name]), o.type, v => set((o, n) => { const was = o.type; o.type = v; if (!o.tt) { ['levels', 'positions', 'depths'].forEach((k, i) => { o[k] = Math.min(o[k], TYPES[v].max[i]); }); const u = TYPES[v].per; if (u) o.positions = Math.max(1, Math.round(o.positions / u)) * u; } if (v === 'mural' && was !== v) rehome(o, 'mur'); else if (was === 'mural' && v !== was) rehome(o, 'sol'); if (!flatTop(v)) { n.racks.forEach(q => { if (q.on === id) rehome(q, 'sol'); }); n.gear.forEach(q => { if (q.on === id) Object.assign(q, { on: 'sol', x: 0, z: 6 }); }); } if (o.on !== 'sol' && plan(n, id).error) rehome(o, 'sol'); })), choice(tl('Place'), spots, o.on, v => set(o => rehome(o, v))));
+    if (o.tt) form.push(el('p', { className: 'hint', textContent: rackHint(o) }));
+    else form.push(choice(tl('Étages'), count(max[0]), String(o.levels), v => set(o => { o.levels = +v; })), choice(tl('Places'), t.per ? count(max[1] / t.per).map(([k]) => [String(k * t.per), `${k * t.per} (${BOITE(+k)})`]) : count(max[1]), String(o.positions), v => set(o => { o.positions = +v; })), choice(tl('Rangs'), count(max[2]), String(o.depths), v => set(o => { o.depths = +v; })));
+  }
+  if (kind === 'gear') {
+    const t = GEAR[o.type], live = (key, scale) => i => Object.assign(i, { oninput: () => { const g = gear.get(id); if (!g) return; if (scale) g.group.scale.setScalar(+i.value); else g.group.rotation.y = i.value * Math.PI / 180; stale = true; }, onchange: () => set(q => { q[key] = +i.value; }) });
+    if (!placed.gear.some(g => g.id === id)) form.push(el('p', { className: 'hint', textContent: t.wall ? tl('Pas de place libre sur le mur : réduis sa taille.') : tl('Pas de place ici : libère ce meuble ou choisis-en un autre.') }));
+    if (!t.wall) form.push(choice(tl('Posé sur'), t.free ? [...desks, ['sol', tl('Par terre')], ...layout.racks.filter(r => flatTop(r.type) && !layout.racks.some(q => q.on === r.id)).map(r => [r.id, r.name])] : desks, o.on, v => set(o => { rehome(o, v); o.x = 0; o.z = v === 'sol' ? 6 : 1.2; })), field(tl('Rotation'), 'range', 0, i => live('turn')(Object.assign(i, { min: -180, max: 180, step: 5, value: o.turn || 0 }))));
+    if (t.grow) form.push(field(tl('Taille'), 'range', 1, i => live('k', true)(Object.assign(i, { min: t.grow[0], max: t.grow[1], step: 0.05, value: o.k || 1 }))));
+    if (o.type === 'spool') form.push(choice(tl('Bobine'), [['', tl('À gauche')], ['droite', tl('À droite')]], o.hand || '', v => set(q => { q.hand = v; })), choice(tl('Suit'), [['', tl('La plus proche')], ...placed.printers.map(p => [p.id, p.name])], o.printer || '', v => set(q => { q.printer = v; })));
+    if (o.type === 'touch') form.push(choice(tl('Écran'), [['', tl('Automatique')], ['cards', tl('Cartes')], ['list', tl('Liste')]], o.view || '', v => set(q => { q.view = v; })));
+    if (t.wall) form.push(choice(tl('Largeur'), [['4', '40 cm'], ['6', '60 cm'], ['9', '90 cm'], ['12', '120 cm']], String(o.w || 8), v => set(q => { q.w = +v; })));
+    form.push(el('div', { className: 'hues' }, ...t.names.map((n, i) => { const k = i ? 'color2' : 'color'; return field(n, 'color', o[k] || t.c[i], e => Object.assign(e, { onchange: () => set(q => { q[k] = e.value; }) })); }), ...(o.color || o.color2 ? [el('button', { textContent: tl('D’origine'), onclick: () => set(q => { delete q.color; delete q.color2; }) })] : [])));
+  }
+  if (kind === 'furniture' && id !== 'principal') form.push(choice(tl('Modèle'), Object.entries(FURNITURE).map(([k, t]) => [k, t.name]), o.type, v => set(o => { o.type = v; })));
+  if (kind === 'sign') form.push(el('button', { textContent: tl('Style, photo et niveau'), onclick: () => showSquad(true) }));
+  // déplacement précis, au clavier ou au doigt
+  const fixed = id === 'principal' || (kind === 'gear' && !placed.gear.some(g => g.id === id)), flat = kind === 'sign' || o.on === 'mur' || (kind === 'rack' && o.type === 'mural'), along = kind === 'furniture' || (kind === 'rack' && o.on === 'sol' && !flat), piled = kind === 'rack' && !!below(layout, o);
+  const push = (dx, dy) => change(n => { const o = itemOf(n, id).o, q = placed.racks.find(r => r.id === id); if (kind === 'rack' && flat && o.on !== 'mur') Object.assign(rehome(o, 'mur'), { x: q.x, y: q.y }); o.x += dx; if (dy) { if (flat) o.y -= dy; else o.z += dy; } }, null, id), arrow = (t, n, x, y) => el('button', { className: 'icon', textContent: t, ariaLabel: tl`${n} de 5 cm`, onclick: () => push(x, y) });
+  if (!fixed && !piled) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Déplacer') }, el('span', { textContent: tl('Déplacer') }), arrow('◀', tl('À gauche'), -0.5, 0), ...(along ? [] : [arrow('▲', flat ? tl('Plus haut') : tl('Vers le mur'), 0, -0.5), arrow('▼', flat ? tl('Plus bas') : tl('Vers l’avant'), 0, 0.5)]), arrow('▶', tl('À droite'), 0.5, 0)));
+  if (!fixed && !held(it)) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Pivoter') }, el('span', { textContent: tl('Pivoter') }), ...[['↺', tl('Pivoter vers la gauche'), -1], ['↻', tl('Pivoter vers la droite'), 1]].map(([t, n, d]) => el('button', { className: 'icon', textContent: t, ariaLabel: n, onclick: () => spin(id, d) })), el('small', { textContent: tl('ou touches ← →') })));
+  const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (kind === 'furniture' && mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'gear' || kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); }); };
+  const zone = kind === 'printer' ? `ams:${id}:0` : kind === 'gear' ? `gear:${id}` : kind === 'sign' ? 'squad' : kind === 'furniture' ? `desk:${id}` : id;
+  $('#i-name').textContent = nameOf(id); $('#i-where').textContent = kind === 'furniture' || kind === 'sign' ? '' : whereIs(o.on); $('#i-pic').replaceChildren(picture(imageOf(it))); $('#i-form').replaceChildren(...form);
+  $('#i-see').onclick = () => flyZone(zone); $('#i-out').hidden = id === 'principal' || kind === 'sign' || !!o.tt; $('#i-out').onclick = out;
+}
+function drawPlan() {
+  if ($('#plan').hidden) return; if (pick3d && !itemOf(layout, pick3d)) pick3d = null; const keep = [...$('#plan').querySelectorAll('button, input, select')], i = keep.indexOf(document.activeElement), y = $('#p-all').scrollTop;
+  $('#plan').classList.toggle('one', !!pick3d); drawItem(); drawItems(); $('#p-undo').disabled = !past.length; $('#p-redo').disabled = !future.length; frameItem();
+  $('#p-all').scrollTop = y; if (i >= 0 && !document.contains(keep[i])) $('#plan').querySelectorAll('button, input, select')[i]?.focus({ preventScroll: true });
+}
+function drawNav() {
+  const b = (textContent, view) => { const e = el('button', { textContent }); e.dataset.view = view; e.setAttribute('aria-pressed', false); return e; };
+  $('#machines').replaceChildren(...machines.map(m => b(m.name, `ams:${m.id}`))); $('#stores').replaceChildren(...layout.racks.map(r => b(r.name, r.id)));
+}
+const tab = k => { document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k)); document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== k; }); };
+document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => tab(b.dataset.tab); });
+function showItem(id, fly) { pick3d = id; showPlan(true); drawPlan(); $('#p-all').scrollTop = 0; if (fly && id) { $('#i-see').click(); } }
+// contour de l'objet choisi
+const mark = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry()), new THREE.LineBasicMaterial({ color: 0xff8a3c, toneMapped: false })); mark.visible = false; scene.add(mark);
+function frameItem() { const t = things.get(pick3d); mark.visible = !!t && !photo && !$('#plan').hidden; stale = true; if (!mark.visible) return; const b = new THREE.Box3(); t.group.children.forEach(o => { if (!o.userData.loose) b.expandByObject(o); }); const c = b.getCenter(new THREE.Vector3()); b.getSize(mark.scale).addScalar(0.12); mark.userData.off = c.sub(t.group.position); mark.position.copy(t.group.position).add(mark.userData.off); }
+// Pièce : murs, plateaux, lumière, qualité
+function drawRoom() {
+  const wall = field(tl('Murs'), 'color', roomPrefs.wall || '#74827e', e => Object.assign(e, { onchange: () => setRoom({ wall: e.value }) })), list = o => Object.entries(o).map(([k, v]) => [k, v.name || v]);
+  $('#s-list').replaceChildren(wall, ...(roomPrefs.wall ? [el('button', { textContent: tl('Murs d’origine'), onclick: () => setRoom({ wall: '' }) })] : []), choice(tl('Plateaux'), list(TOPS), roomPrefs.top, top => setRoom({ top })), choice(tl('Lumière'), list(LIGHTS), roomPrefs.light, light => setRoom({ light })), choice(tl('Qualité'), list(QUALITY), roomPrefs.quality, quality => setRoom({ quality })), el('p', { className: 'hint', textContent: tl('Haute : plus net, demande une bonne carte graphique. Légère : pour un téléphone ou une tablette.') }));
+}
+$('#p-undo').onclick = () => undo(past, future); $('#p-redo').onclick = () => undo(future, past); $('#p-auto').onclick = () => { if (arrange(tidy(structuredClone(layout)), 'all')) toast(tl('Atelier rangé. « Annuler » remet comme avant.')); };
+$('#i-back').onclick = () => { pick3d = null; drawPlan(); };
+addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); if (k === 'y' || e.shiftKey) undo(future, past); else undo(past, future); } });
+// Pivoter l'objet choisi : 15° par appui, un quart de tour pour un rangement ; les angles qui ne tiennent pas sont sautés
+const held = ({ kind, o }) => kind === 'furniture' ? tl('Les meubles restent le long du mur') : kind === 'sign' || o.type === 'mural' || (kind === 'gear' && GEAR[o.type].wall) ? tl('Cet objet est accroché au mur') : kind === 'printer' && canShelf(o) && o.mount === 'etagere' ? tl('Son étagère est fixée au mur : mets d’abord l’AMS sur l’imprimante') : ''; // pourquoi l'objet ne tourne pas, ou rien
+function spin(id, dir, again) {
+  const it = itemOf(layout, id), no = it && held(it), step = it?.kind === 'rack' ? 90 : 15; if (!it) return; if (no) return toast(no);
+  for (let k = 1; k * step < 360; k++) {
+    const n = draft(), add = q => { q.turn = ((q.turn || 0) + dir * k * step + 540) % 360 - 180; if (it.kind === 'rack') n.racks.filter(r => r.on === q.id).forEach(add); }; add(itemOf(n, id).o); // une pile tourne ensemble
+    const p = plan(n, id); if (p.error || placed.gear.some(g => !p.gear.some(q => q.id === g.id))) continue;
+    if (arrange(n, null, id) && again) past.pop(); return; // touche maintenue : un seul pas à annuler
+  }
+  toast(tl('Pas la place de le tourner ici'));
+}
+addEventListener('keydown', e => { if (!/^Arrow(Left|Right)$/.test(e.key) || !pick3d || $('#plan').hidden || carry || $('#ask').open || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; e.preventDefault(); spin(pick3d, e.key === 'ArrowRight' ? 1 : -1, e.repeat); });
+const showPlan = on => { if (on) { if (selected) select(null); $('#squad').hidden = true; } else pick3d = null; $('#plan').hidden = !on; $('#arrange').setAttribute('aria-pressed', on); drawPlan(); frameItem(); };
+$('#arrange').onclick = () => showPlan($('#plan').hidden); $('#p-close').onclick = () => showPlan(false);
+// Réglages gardés dans le compte HA : le plus récent l'emporte, d'un appareil à l'autre
+let keepT = 0;
+function keep() { const at = Date.now(); localStorage.setItem('maj', at); if (!real) return; clearTimeout(keepT); keepT = setTimeout(() => remember({ at, layout, room: roomPrefs, world: $('#world').value, tables: tables() }).catch(() => {}), 800); } // refusé par HA : le navigateur garde sa copie
+async function resume() {
+  const r = await recall().catch(() => null); if (!r || !(r.at > (+localStorage.getItem('maj') || 0)) || !r.layout || carry || past.length) return;
+  const n = adopt(r.layout, stock(hass()).racks); if (!valid(n) || !arrange(n, null, null, 'sync')) return; localStorage.setItem('maj', r.at);
+  if (r.tables && typeof r.tables === 'object') { localStorage.setItem('tables-ha', JSON.stringify(r.tables)); spools.filter(s => s.data.slot.startsWith('table')).forEach(remove); told = ''; readHa(); } // les bobines posées sur les tables reprennent leur place
+  if (WORLDS[r.world] && r.world !== $('#world').value) { $('#world').value = r.world; localStorage.setItem('univers', r.world); dress(); }
+  const p = r.room || {}, ok = {}; if (p.wall === '' || /^#[0-9a-f]{6}$/i.test(p.wall)) ok.wall = p.wall; for (const [k, t] of [['top', TOPS], ['light', LIGHTS]]) if (Object.hasOwn(t, p[k])) ok[k] = p[k]; setRoom(ok, true); // la qualité dépend de l'appareil : elle ne se partage pas
+}
+
+// ── Souris : clic = fiche, glisser = déplacer. Panneau « Aménager » ouvert, tout se déplace ; fermé, les bobines et les appareils ──
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FRONT = new THREE.Vector3(0, 0, 1);
+let press = null, hover = null;
+const aim = (x, y) => { ptr.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ptr, camera); }, onPlane = (n, d) => ray.ray.intersectPlane(plane.set(n, -d), hit), editing = () => !$('#plan').hidden;
+const pick = e => { aim(e.clientX, e.clientY); return ray.intersectObjects(spools.map(s => s.proxy), false)[0]?.object.userData.spool || null; };
+const thingAt = () => { // objet visé ; hors « Aménager », seulement les appareils (une imprimante devant les cache)
+  const all = editing(), q = ray.intersectObjects([...things.values()].filter(t => t.kind !== 'decor' && (all || t.kind === 'gear' || t.kind === 'printer')).map(t => t.group), true)[0];
+  if (!q) { const r = all && placed.racks.find(r => ray.ray.intersectsBox(new THREE.Box3(new THREE.Vector3(r.x - r.size[0] / 2, r.y, r.z - r.size[2] / 2), new THREE.Vector3(r.x + r.size[0] / 2, r.y + r.size[1], r.z + r.size[2] / 2)))); return r ? { id: r.id, kind: 'rack' } : null; } // une étagère se prend aussi par ses vides
+  let o = q.object; while (o && !o.userData.thing) o = o.parent; const t = o && things.get(o.userData.thing); return t && (all || t.kind === 'gear') ? { id: t.id, kind: t.kind } : null;
+};
+// ce qu'on saisit : { s } une bobine, { id } un objet. En aménagement, une bobine rangée fait bouger ce qui la porte
+function grab(e) {
+  const s = pick(e), sl = s && slotById.get(s.data.slot); if (s && !(editing() && !sl.pile && things.has(sl.own))) return { s };
+  if (s) return { id: sl.own, kind: things.get(sl.own).kind }; return thingAt();
+}
+const board = g => { const p = g.screen.geometry.parameters, o = g.group.position; if (!onPlane(FRONT, o.z + 0.145)) return null; return { u: (hit.x - o.x) / p.width + 0.5, v: (hit.y - o.y) / p.height + 0.5 }; };
+let carry = null, paint = null; // objet tenu ; geste sur le nuancier
+function paintStart(g) { const b = board(g); if (b && zone && onReset(b)) { zone = null; refresh(); return true; } const q = b && b.v > 0.12 && b.v < 0.82 && bandAt(b.u); if (!q) return false; const z = zone?.mode === q.mode ? zone : null, near = (a, b) => Math.abs(a - b) < 0.018; paint = { g, mode: q.mode, start: q.at, kind: z && near(q.at, z.a) ? 'l' : z && near(q.at, z.b) ? 'r' : z && q.at > z.a && q.at < z.b ? 'move' : 'new', a: z?.a, b: z?.b }; if (paint.kind === 'new') { zone = { mode: q.mode, a: Math.max(0, q.at - 0.06), b: Math.min(1, q.at + 0.06) }; refresh(); } return true; }
+function paintMove() {
+  const b = board(paint.g), q = b && bandAt(Math.max(paint.mode === 'hue' ? 0.03 : 0.77, Math.min(paint.mode === 'hue' ? 0.73 : 0.97, b.u))); if (!q) return; const p = q.at, s = paint.start;
+  if (paint.kind === 'new') { const lo = Math.min(s, p), hi = Math.max(s, p); zone = hi - lo < 0.03 ? { mode: paint.mode, a: Math.max(0, p - 0.06), b: Math.min(1, p + 0.06) } : { mode: paint.mode, a: lo, b: hi }; }
+  else if (paint.kind === 'l') zone = { ...zone, a: Math.min(p, zone.b - 0.04) }; else if (paint.kind === 'r') zone = { ...zone, b: Math.max(p, zone.a + 0.04) };
+  else { const w = paint.b - paint.a, a = Math.max(0, Math.min(1 - w, paint.a + p - s)); zone = { ...zone, a, b: a + w }; } refresh();
+}
+// L'objet suit la souris ; à chaque pas tout l'atelier est recalculé autour de lui, et rien n'est enregistré avant le lâcher
+function carryMove(e) {
+  const { id } = carry, t = things.get(id); if (!t) return; carry.base ??= draft();
+  if (!carry.grip) { const p = screen(t.group.position); carry.grip = [p[0] - carry.x, p[1] - carry.y]; if (editing() && pick3d !== id) { pick3d = id; drawPlan(); } }
+  aim(e.clientX + carry.grip[0], e.clientY + carry.grip[1]);
+  const { kind, o } = itemOf(carry.base, id), flat = kind === 'sign' || (kind === 'gear' ? GEAR[o.type].wall : o.type === 'mural'), tries = [];
+  const desk = () => { let z = 9; if (onPlane(UP, DESK)) z = hit.z; if (z > 3.4 && z < 9) return { x: hit.x, z: 3.4, out: hit.z > 4.2 }; if (z === 9 || z < -3.6) { if (!onPlane(FRONT, -3.6)) return null; return { x: hit.x, z: -3.6 }; } return { x: hit.x, z }; }; // au-delà du bord, l'objet reste au bord
+  const near = x => placed.furniture.reduce((a, f) => Math.abs((carry.p || placed).furniture.find(q => q.id === f.id).x - x) - f.w / 2 < Math.abs((carry.p || placed).furniture.find(q => q.id === a.id).x - x) - a.w / 2 ? f : a), midOf = id => (carry.p || placed).furniture.find(f => f.id === id).x;
+  if (flat) { if (onPlane(FRONT, t.rest.z)) { const { x, y } = hit; tries.push(o => Object.assign(o, kind === 'sign' ? { x, y } : { on: 'mur', x, y })); } }
+  else if (kind === 'furniture') { if (onPlane(FRONT, 0)) { const { x } = hit; tries.push(o => { o.x = x; }); } }
+  else {
+    const d = desk();
+    if (kind === 'rack') {
+      const over = q => { while (q) { if (q.id === id) return true; q = below(carry.base, q); } return false; };
+      for (const q of [...placed.racks].sort((a, b) => b.y + b.size[1] - a.y - a.size[1])) { // au-dessus d'un autre rangement : empilé
+        if (over(q) || cannotStack(o, q) || carry.base.racks.some(r => r.on === q.id && r.id !== id) || !onPlane(UP, q.y + q.size[1])) continue;
+        if (Math.abs(hit.x - q.x) < q.size[0] / 2 && Math.abs(hit.z - q.z) < q.size[2] / 2) { tries.push(o => rehome(o, q.id)); break; }
+      }
+      if (d && !d.out) { const f = near(d.x), gap = Math.abs(midOf(f.id) - d.x) - f.w / 2; if (gap < 0) tries.push(o => Object.assign(o, { on: f.id, x: d.x - midOf(f.id), z: d.z })); }
+      if (onPlane(FRONT, -2)) { let x = hit.x; if (onPlane(UP, 0) && hit.z > -4 && hit.z < 12) x = hit.x; tries.push(o => { rehome(o, 'sol').x = x; }); }
+    } else {
+      const free = kind === 'gear' && GEAR[o.type].free;
+      if (free) for (const q of [...placed.racks].sort((a, b) => b.y + b.size[1] - a.y - a.size[1])) if (flatTop(q.type) && !carry.base.racks.some(r => r.on === q.id) && onPlane(UP, q.y + q.size[1]) && Math.abs(hit.x - q.x) < q.size[0] / 2 && Math.abs(hit.z - q.z) < q.size[2] / 2) { const { x, z } = hit; tries.push(o => Object.assign(o, { on: q.id, x: x - q.x, z: z - q.z })); break; }
+      if (free && (!d || d.out || !placed.furniture.some(f => Math.abs(midOf(f.id) - d.x) < f.w / 2)) && onPlane(UP, 0)) { const { x, z } = hit; tries.push(o => Object.assign(o, { on: 'sol', x, z })); }
+      if (d) { const f = near(d.x); tries.push(o => Object.assign(o, { on: f.id, x: d.x - midOf(f.id), z: d.z })); }
+    }
+  }
+  let error = ''; for (const set of tries) {
+    const n = structuredClone(carry.base); set(itemOf(n, id).o); const p = plan(n, id); if (p.error) { error ||= p.error; continue; } if (placed.gear.some(g => !p.gear.some(q => q.id === g.id))) { error ||= tl('Pas assez de place ici'); continue; }
+    carry.next = n; carry.p = p; error = ''; preview(p); gliding = true; stale = true; break;
+  }
+  if (error) toast(error);
+}
+function dropCarry(ok) { const c = carry; carry = null; controls.enabled = true; canvas.style.cursor = ''; if (ok && c.next && arrange(c.next, null, c.id)) return; if (c.on) { preview(placed); gliding = true; } }
+const ghostMat = new THREE.MeshBasicMaterial({ color: 0x39c27a, transparent: true, opacity: 0.16, depthWrite: false });
+const ghostHot = new THREE.MeshBasicMaterial({ color: 0x39c27a, transparent: true, opacity: 0.6, depthWrite: false });
+const ghostGeo = new THREE.CylinderGeometry(0.96, 0.96, 0.56, 40).rotateZ(Math.PI / 2);
+const phantomGeo = new THREE.LatheGeometry([[0.5, -0.31], [0.98, -0.31], [0.98, 0.31], [0.5, 0.31], [0.5, -0.31]].map(p => new THREE.Vector2(...p)), 48).rotateZ(Math.PI / 2);
+let ghosts = [];
+function makeGhosts() {
+  ghosts.forEach(m => { scene.remove(m); glassMeshes.splice(glassMeshes.indexOf(m), 1); });
+  ghosts = slots.filter(s => !s.locked).map(sl => { const m = new THREE.Mesh(ghostGeo, ghostMat); const { p, q } = restPose({ radius: 1, flanged: true }, sl); m.position.copy(p); m.quaternion.copy(q); m.visible = false; m.userData.slot = sl; scene.add(m); glassMeshes.push(m); return m; });
+}
+const showGhosts = on => ghosts.forEach(m => { m.userData.on = on && !at(m.userData.slot.id) && reachable(m.userData.slot); m.visible = m.userData.on; });
+ao.render = (...a) => { const vis = glassMeshes.map(m => m.visible); glassMeshes.forEach(m => { m.visible = false; }); aoRender(...a); glassMeshes.forEach((m, i) => { m.visible = vis[i]; }); };
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button || photo) return; const g = grab(e); if (!g || g.id === 'principal') return; // l'établi principal reste au centre : on tourne autour
+  if (g.s) press = { s: g.s, x: e.clientX, y: e.clientY }; else { const it = gear.get(g.id); if (editing() || it?.sees !== 'swatch' || !paintStart(it)) carry = { id: g.id, x: e.clientX, y: e.clientY }; }
+  controls.enabled = false; canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (paint) { aim(e.clientX, e.clientY); return paintMove(); }
+  if (carry) { if (carry.on || Math.hypot(e.clientX - carry.x, e.clientY - carry.y) > 6) { carry.on = true; canvas.style.cursor = 'grabbing'; showTip(null); carryMove(e); } return; }
+  if (press && !dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) {
+    if (real && noTag(press.s)) { toast(why(press.s, slotById.get(press.s.data.slot))); press = null; controls.enabled = true; return; }
+    dragging = press.s; dragging.path = null; showGhosts(true); showTip(null);
+    plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), outPose(dragging).p);
+  }
+  if (dragging) {
+    ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(ptr, camera);
+    if (ray.ray.intersectPlane(plane, hit)) dragging.goal = hit.clone();
+    target = null; let best = 70;
+    for (const sl of slots) { if (sl.id === dragging.data.slot || !reachable(sl)) continue; const p = screen(restPose({ radius: 1, flanged: true }, sl).p), d = Math.hypot(p[0] - e.clientX, p[1] - e.clientY) + (at(sl.id) ? 12 : 0); if (d < best) { best = d; target = sl; } }
+    ghosts.forEach(m => { m.material = m.userData.slot === target ? ghostHot : ghostMat; m.visible = m.userData.on || m.userData.slot === target; });
+    if (target) { const o = at(target.id); toast(why(dragging, target) || (!o ? target.label : inRack(target) && inRack(slotById.get(dragging.data.slot)) ? tl`${target.label} : échange avec ${o.data.name}` : tl`${target.label} : occupé par ${o.data.name}`)); }
+  } else if (!press && !e.buttons) { hover = photo ? null : pick(e); const ph = !hover && !photo && phantomAt(); showTip(e.buttons || e.pointerType === 'touch' ? null : hover || ph || null, !!ph, e); aim(e.clientX, e.clientY); const gr = !hover && !ph && !photo && e.pointerType !== 'touch' && thingAt(); canvas.style.cursor = gr?.id === 'principal' ? 'pointer' : hover || gr ? 'grab' : ph ? 'pointer' : !photo && !e.buttons && signHit(ray) ? 'pointer' : ''; }
+});
+let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
+canvas.addEventListener('click', e => { if (photo || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
+canvas.addEventListener('pointerleave', () => showTip(null));
+const release = e => {
+  controls.enabled = true; if (paint) { paint = null; return; }
+  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup') showItem(id); return; }
+  if (!press) return;
+  const s = press.s, d = dragging; press = dragging = null; showGhosts(false);
+  if (!d) { if (e.type === 'pointerup') select(s === selected ? null : s); return; }
+  d.goal = null; if (selected) { const o = selected; selected = null; $('#card').hidden = true; if (o !== d) home(o); }
+  if (target && e.type === 'pointerup') move(d, target.id); target = null; home(d); renderList();
+};
+canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+controls.addEventListener('start', () => { cam = null; });
+
+// ── Rendu photo : lancer de rayons progressif ───────────────────────────────
+const SAMPLES = 250;
+let tracer = null, stale = true, busy = false;
+function invalidatePhoto() { stale = true; }
+async function setPhoto(on) {
+  photo = on; stale = true; showTip(null); shade(); setAmbient(); hover = null; $('#photo').setAttribute('aria-pressed', on); if (!on) $('#photo').textContent = tl('Rendu photo');
+  if (on && !tracer) {
+    const { WebGLPathTracer } = await import('three-gpu-pathtracer');
+    tracer = new WebGLPathTracer(renderer);
+    Object.assign(tracer, { bounces: 5, filterGlossyFactor: 0.4, renderDelay: 0, minSamples: 1, fadeDuration: 300, rasterizeSceneCallback: () => composer.render() });
+    tracer.tiles.set(4, 4); tracer.textureSize.set(1024, 1024);
+    controls.addEventListener('change', () => { if (photo && !stale) tracer.updateCamera(); });
+  }
+}
+canvas.addEventListener('webglcontextlost', () => { // carte graphique dépassée : la vue resterait vide, on repart (une fois par minute au plus)
+  const last = +sessionStorage.getItem('coupure'); sessionStorage.setItem('coupure', Date.now()); sessionStorage.setItem('coupure-photo', photo ? 1 : ''); if (Date.now() - last > 60000) location.reload(); else toast(tl('La carte graphique est saturée. Ferme d’autres onglets, puis recharge la page.'));
+});
+function renderPhoto() {
+  if (!tracer || busy) { composer.render(); return; }
+  if (stale) {
+    composer.render(); if (cam || spools.some(s => s.path) || moving) { $('#photo').textContent = tl('Attente…'); return; }
+    busy = true; $('#photo').textContent = tl('Calcul…');
+    setTimeout(() => { // laisse le navigateur afficher « Calcul… »
+      try { tracer.setScene(scene, camera); stale = false; } catch (err) { console.error(err); setPhoto(false); toast(tl('Rendu photo indisponible sur cette machine')); }
+      busy = false;
+    }, 60); return;
+  }
+  if (tracer.samples < SAMPLES) { tracer.renderSample(); $('#photo').textContent = tracer.isCompiling ? tl('Préparation…') : tl`Photo ${Math.min(100, Math.floor(tracer.samples / SAMPLES * 100))} %`; }
+}
+
+// ── Boucle ──────────────────────────────────────────────────────────────────
+const ease = t => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+const clock = new THREE.Clock(); let time = 0, moving = false;
+function step(dt) {
+  time += dt;
+  if (cam) { cam.k = Math.min(1, cam.k + dt * 1000 / cam.ms); const k = ease(cam.k); camera.position.lerpVectors(cam.p0, cam.p, k); controls.target.lerpVectors(cam.t0, cam.t, k); if (cam.k === 1) cam = null; }
+  controls.update();
+  moving = false; settle();
+  if (gliding) { // l'aménagement glisse vers ses nouvelles places, bobines comprises
+    gliding = glide(calm ? 9 : dt); moving = stale = true; const t = things.get(pick3d); if (t && mark.visible) mark.position.copy(t.group.position).add(mark.userData.off);
+    for (const s of spools) if (!s.path && s !== dragging && s !== selected) { const sl = slotById.get(s.data.slot); s.group.position.copy(restPose(s, sl).p).add(slide(sl)); } phantoms.forEach(m => m.position.copy(m.userData.rest).add(slide(m.userData.slot)));
+  }
+  for (const s of spools) {
+    if (s === dragging && s.goal) { s.group.position.lerp(s.goal, 1 - Math.exp(-dt * 18)); s.group.quaternion.slerp(outPose(s).q, 1 - Math.exp(-dt * 10)); continue; }
+    if (!s.path) continue;
+    const p = s.path; p.t = Math.min(1, p.t + dt * 1000 / p.ms); const k = ease(p.t);
+    s.group.position.copy(p.curve.getPoint(k)); s.group.quaternion.slerpQuaternions(p.q0, p.q, k); if (p.t === 1) s.path = null;
+  }
+  for (const [z, pv] of Object.entries(pivots)) { // couvercles et porte
+    const open = dragging || (selected && zoneOf(selected) === z) || spools.some(s => s.path && zoneOf(s) === z);
+    const cur = pv.obj.rotation[pv.axis], goal = open ? pv.open : 0, next = Math.abs(goal - cur) < 0.002 ? goal : cur + (goal - cur) * (calm ? 1 : 1 - Math.exp(-dt * 7));
+    if (next !== cur) { pv.obj.rotation[pv.axis] = next; moving = true; stale = true; }
+  }
+  pulse(time, photo); if (photo) return;
+  // la première bobine présente alimente la pièce ; sortie de l'AMS pour être regardée, elle met l'impression en pause
+  for (const m of machines) {
+    const trays = m.slots.map(s => at(`ams:${m.id}:${s.unit}:${s.tray}`)), feed = real && m.real !== null ? m.slots.findIndex((s, i) => trays[i] && `${s.unit}:${s.tray}` === m.real) : trays.findIndex(Boolean); // dans HA, l'emplacement réellement utilisé
+    trays.forEach((s, i) => m.load(i, s && !s.path && s !== selected && s !== dragging ? { color: s.data.color, r: radiusFor(s.data.weight), body: s.body } : null));
+    if (m.active < 0 && m.loaded[feed]) m.start(feed);
+    m.feed(feed); m.step(dt);
+  }
+}
+// ménage la carte graphique : 60 images/s pendant une action, 30 au repos
+let last = 0, touched = 0;
+for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown']) addEventListener(e, () => { touched = performance.now(); }, { passive: true });
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now(), busy = photo || cam || dragging || carry || moving || now - touched < 1500 || spools.some(s => s.path);
+  if (now - last < (busy ? 15 : 31)) return;
+  last = now; step(Math.min(clock.getDelta(), 0.05)); if (photo) renderPhoto(); else composer.render(); placeMe();
+}
+
+// ── État réel, relu dans HA toutes les 2 s : racks, bobines, TigerSquad, imprimantes ──
+let told = '', told2 = '', toldSquad = '';
+function remove(s) { if (selected === s) { selected = null; $('#card').hidden = true; } spools.splice(spools.indexOf(s), 1); scene.remove(s.group); s.body.traverse(o => { if (o.userData.own) o.geometry.dispose(); const k = glassMeshes.indexOf(o); if (k >= 0) glassMeshes.splice(k, 1); }); s.mat.dispose(); }
+function readStock(h, found) {
+  const st = stock(h); if (!st || carry) return; // rien ne bouge sous la main
+  const rk = JSON.stringify(st.racks); if (rk !== told2) { told2 = rk; const n = adopt(layout, st.racks); if (JSON.stringify(n) !== JSON.stringify(layout)) { arrange(n, null, null, 'sync'); return; } } // arrange() relit HA aussitôt
+  const sq = JSON.stringify(st.squad); if (st.squad && sq !== toldSquad) { toldSquad = sq; setSquad(st.squad).then(() => { $('#tier').value = SQUAD.tier; redraw(); }); }
+  const list = st.spools.map(d => ({ ...d })), where = {}, seats = tables(); for (const k of Object.keys(entityOf)) delete entityOf[k]; // place dans l'imprimante -> bobine TigerTag
+  placed.printers.forEach((p, i) => { if (found[i]) for (const [k, t] of Object.entries(trays(h, found[i].id))) { const id = `ams:${p.id}:${k}`, s = list.find(d => d.ams === t.entity); if (s) s.slot = id; else if (t.tray && slotById.has(id)) list.push({ id, slot: id, ...t.tray }); if (slotById.has(id)) entityOf[id] = t.entity; where[t.entity] = `${p.name} · ${k === 'ext:0' ? tl('Bobine externe') : `AMS ${+k.split(':')[0] + 1} · T${+k.split(':')[1] + 1}`}`; } });
+  const sig = JSON.stringify(list); if (sig === told || dragging || photo || pending || $('#ask').open) return; told = sig;
+  spools.filter(s => !list.some(d => d.id === s.data.id)).forEach(remove); taken.clear();
+  for (const d of list) { const want = d.rack || d.slot; delete d.slot; if (want && slotById.has(want) && !taken.has(want)) { d.slot = want; taken.add(want); } else if (d.ams) d.where = where[d.ams] || tl('Dans une imprimante'); }
+  const loose = list.filter(d => !d.slot), sit = (d, id) => { d.slot = id; taken.add(id); };
+  for (const d of loose) { const f = [spools.find(s => s.data.id === d.id)?.data.slot, seats[d.id]].find(id => id?.startsWith('table') && slotById.has(id) && !taken.has(id)); if (f) sit(d, f); }
+  for (const d of loose) if (!d.slot) { const f = spare(); if (f) sit(d, f.id); }
+  for (const d of list) {
+    if (!d.slot) continue; // shortcut: tables pleines, la bobine n'est pas montrée ; ajouter une table
+    d.where ??= undefined; let s = spools.find(s => s.data.id === d.id);
+    if (!s) { s = new Spool(d); scene.add(s.group); spools.push(s); const r = restPose(s); s.group.position.copy(r.p); s.group.quaternion.copy(r.q); s.path = null; continue; }
+    const from = s.data.slot; s.update({ colors: undefined, unknown: undefined, from: undefined, ...d }); if (from !== d.slot && s !== selected) home(s); else if (!s.path && s !== selected) { const r = restPose(s); s.group.position.copy(r.p); s.group.quaternion.copy(r.q); }
+  }
+  refresh();
+}
+let sensed = '';
+function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de démonstration
+  const envs = h && real ? probes(h, layout.racks) : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
+  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`étage ${String.fromCharCode(65 + z.l)}`}`) + (z.d === null ? '' : ` · ${tl`rang ${z.d + 1}`}`), z.why])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
+  $('#probes').replaceChildren(...bad.map(([level, name, why]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }))));
+}
+function readHa() {
+  if (photo) return; screens(); const h = hass(); sense(h);
+  if (h && !real && stock(h)) { location.reload(); return; } // TigerTag vient de démarrer
+  const found = h && match(placed.printers.map(p => PRINTERS[p.printer].name), readPrinters(h)); let changed = false;
+  if (h && real) { const now = placed; readStock(h, found); if (placed !== now) return; }
+  machines.forEach(m => { const i = placed.printers.findIndex(p => p.id === m.id), t = h && found[i] && trays(h, found[i].id), k = t && Object.keys(t).find(k => t[k].active); m.real = t ? k || '' : null; });
+  placed.printers.forEach((p, i) => { const l = found?.[i] || null, set = layout.printers.find(o => o.id === p.id).state, hs = set === 'hs' ? 'Hors service' : set === 'ok' || !l ? '' : l.off ? 'Hors ligne' : l.error ? 'Erreur' : ''; changed = machines.find(m => m.id === p.id).status(l, hs) || changed; });
+  if (!changed) return;
+  stale = true; $('#note').hidden = !!h;
+  $('#prints').replaceChildren(...machines.filter(m => m.live || m.hs).map(m => { const l = m.live, on = working(l) && !m.hs; return el('li', { className: m.hs ? 'hs' : '' }, el('b', { textContent: m.name }), el('span', { textContent: [tl(m.hs || l.status), on && l.pct !== null && `${Math.round(l.pct)} %`, on && l.left !== null && tl`reste ${duration(l.left)}`, l && !l.off && l.nozzle && tl`buse ${l.nozzle}`, l && !l.off && l.bed && tl`plateau ${l.bed}`, l && !l.off && l.chamber && tl`chambre ${l.chamber}`, l?.alert && tl('alerte en cours')].filter(Boolean).join(' · ') })); }));
+}
+setInterval(readHa, 2000);
+
+addEventListener('resize', resize);
+setLook(roomPrefs); setMini(!!localStorage.getItem('stock-reduit')); setQuality(); drawRoom(); setLight(); drawTiles(); makeGhosts(); drawNav(); refresh(); readHa(); if (real) resume();
+{ const [p, t] = viewOf('all'); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...t)); cam.k = 0.999; }
+// les programmes de la carte graphique se préparent en parallèle, sans bloquer la page ; la première image vient après
+renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#debug'; renderer.setRenderTarget(composer.renderTarget1); const mats = [...renderer.compile(scene, camera)], limit = performance.now() + 4000; renderer.setRenderTarget(null);
+const warm = new Promise(done => { const look = () => mats.every(m => renderer.properties.get(m).currentProgram?.isReady() ?? true) || performance.now() > limit ? done() : setTimeout(look, 10); look(); }); // compileAsync échoue si une matière est libérée pendant l'attente
+if (sessionStorage.getItem('coupure-photo')) { sessionStorage.removeItem('coupure-photo'); setTimeout(() => toast(tl('Rendu photo trop lourd pour la carte graphique en ce moment.')), 1500); }
+Promise.all([document.fonts.ready, warm]).then(() => { frame(); requestAnimationFrame(() => requestAnimationFrame(() => $('#loading').classList.add('done'))); });
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.demo = { things, get past() { return past; }, showItem, showPlan, add, get carry() { return carry; }, set zone(z) { zone = z; refresh(); }, get real() { return real; }, get placed() { return placed; }, machines, gear, get zone() { return zone; }, setRoom, controls, arrange, get layout() { return layout; }, plan, spools, slots, move, select, home, at, renderer, camera, flyZone, setPhoto, get tracer() { return tracer; } };

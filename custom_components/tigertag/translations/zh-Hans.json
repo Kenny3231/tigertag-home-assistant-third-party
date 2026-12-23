@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "刷新间隔",
           "low_stock_threshold": "库存不足阈值",
-          "enable_social": "启用社交和游戏化功能"
+          "enable_social": "启用社交和游戏化功能",
+          "enable_3d": "在侧边栏显示 3D 工作室（测试版）"
         },
         "data_description": {
           "scan_interval": "最少 5 分钟（TigerTag 建议，以限制 Firestore 负载）。",
           "low_stock_threshold": "净重低于此值的料盘会被标记为库存不足。",
-          "enable_social": "启用任务、TigerSquad、XP、奖杯、好友、好友请求和通知传感器（含头像）。"
+          "enable_social": "启用任务、TigerSquad、XP、奖杯、好友、好友请求和通知传感器（含头像）。",
+          "enable_3d": "在侧边栏添加料架、料盘和打印机的 3D 视图。测试功能：可随时在此处关闭。"
         }
       }
     }

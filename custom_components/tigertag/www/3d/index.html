@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TigerTag · Stock 3D</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": {
+  "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/",
+  "three/examples/jsm/postprocessing/Pass.js": "./vendor/addons/postprocessing/Pass.js",
+  "three-mesh-bvh": "./vendor/three-mesh-bvh.js", "three-gpu-pathtracer": "./vendor/three-gpu-pathtracer.js"
+} }</script>
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="vendor/addons/controls/OrbitControls.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/RenderPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/GTAOPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="spool.js">
+<link rel="modulepreload" href="machine.js">
+<link rel="modulepreload" href="worlds.js">
+<link rel="modulepreload" href="squad.js">
+<link rel="modulepreload" href="room.js">
+<link rel="modulepreload" href="gear.js">
+<link rel="modulepreload" href="printers.js">
+<link rel="modulepreload" href="ams.js">
+<link rel="modulepreload" href="layout.js">
+<link rel="modulepreload" href="racks.js">
+<link rel="modulepreload" href="ha.js">
+<link rel="modulepreload" href="i18n.js">
+<link rel="modulepreload" href="parts.js">
+<link rel="modulepreload" href="textures.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/Pass.js">
+<link rel="modulepreload" href="vendor/addons/shaders/GTAOShader.js">
+<link rel="modulepreload" href="vendor/addons/shaders/PoissonDenoiseShader.js">
+<link rel="modulepreload" href="vendor/addons/shaders/CopyShader.js">
+<link rel="modulepreload" href="vendor/addons/math/SimplexNoise.js">
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/ShaderPass.js">
+<link rel="modulepreload" href="vendor/addons/postprocessing/MaskPass.js">
+<link rel="modulepreload" href="vendor/addons/shaders/OutputShader.js">
+<link rel="modulepreload" href="bodies.js">
+<link rel="modulepreload" href="vendor/addons/shaders/LuminosityHighPassShader.js">
+<link rel="modulepreload" href="vendor/addons/geometries/RoundedBoxGeometry.js">
+</head>
+<body>
+<canvas id="view" aria-label="Atelier en 3D : racks, imprimante et bobines"></canvas>
+<img id="me" alt="" hidden referrerpolicy="no-referrer">
+
+<aside id="stock">
+  <header><div class="line"><h1>Stock</h1><button id="mini" aria-expanded="true" aria-controls="stock">Réduire</button></div><p id="totals"></p></header>
+  <input id="search" type="search" placeholder="Couleur, matière, marque, lieu" aria-label="Rechercher une bobine">
+  <div id="filters" role="group" aria-label="Filtres"></div>
+  <ul id="probes" role="status" aria-label="Alertes des sondes"></ul>
+  <ul id="prints" aria-label="Imprimantes"></ul>
+  <ul id="list"></ul>
+  <p class="note" id="note"><span data-t>Démo : rien n’est envoyé à Home Assistant.</span></p>
+</aside>
+
+<section id="card" hidden aria-live="polite">
+  <button id="close" class="icon" aria-label="Fermer la fiche">✕</button>
+  <div class="head"><img id="c-img" alt="" hidden><i id="c-swatch"></i><div><h2 id="c-name"></h2><p id="c-sub"></p></div></div>
+  <p id="c-weight"></p>
+  <label for="c-range">Filament restant</label>
+  <input id="c-range" type="range" min="0" max="1000" step="5">
+  <label for="c-slot">Emplacement</label>
+  <select id="c-slot"></select>
+  <button id="c-back" hidden></button>
+  <div id="c-prof" hidden><label for="c-profile">Profil d’impression</label><select id="c-profile"></select><button id="c-send">Renvoyer à l’imprimante</button></div>
+  <dl><div><dt>Buse</dt><dd id="c-nozzle"></dd></div><div><dt>Plateau</dt><dd id="c-bed"></dd></div></dl>
+</section>
+
+<div id="tip" hidden></div>
+
+<dialog id="ask" aria-labelledby="a-title">
+  <h2 id="a-title"></h2>
+  <div class="head"><i id="a-swatch"></i><div><b id="a-name"></b><p id="a-sub"></p></div></div>
+  <p id="a-warn" hidden>Attention : cet emplacement sert à l’impression en cours.</p>
+  <label>Profil d’impression<select id="a-profile"></select></label>
+  <ul id="a-text"></ul>
+  <div class="line"><button id="a-no">Annuler</button><button id="a-ok">Charger la bobine</button></div>
+</dialog>
+
+<section id="plan" hidden aria-label="Aménager l’atelier">
+  <div class="line"><h2>Aménager</h2><span class="line"><button id="p-undo" class="icon" aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>↶</button><button id="p-redo" class="icon" aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>↷</button><button id="p-close" class="icon" aria-label="Fermer l’aménagement">✕</button></span></div>
+  <div class="tabs" role="tablist" aria-label="Quoi aménager">
+    <button role="tab" data-tab="objects" aria-selected="true">Mon atelier</button><button role="tab" data-tab="add" aria-selected="false">Ajouter</button><button role="tab" data-tab="room" aria-selected="false">Pièce</button>
+  </div>
+  <div id="p-all">
+    <section id="p-item" hidden aria-label="Réglages de l’objet">
+      <button id="i-back">‹ Tout l’atelier</button>
+      <div class="row head"><span id="i-pic"></span><span><b id="i-name"></b><small id="i-where"></small></span></div>
+      <div id="i-form"></div>
+      <div class="line"><button id="i-see">Voir de près</button><button id="i-out">Retirer</button></div>
+    </section>
+    <section data-panel="objects"><p class="hint">Glisse n’importe quoi dans la pièce : les autres objets s’écartent. Touche un objet pour le régler, puis ← → pour le pivoter.</p><div id="o-list"></div><button id="p-auto">Ranger automatiquement</button></section>
+    <section data-panel="add" hidden><p class="hint">Touche une image pour l’ajouter, ou glisse-la à l’endroit voulu.</p><div id="a-tiles"></div></section>
+    <section data-panel="room" hidden><div id="s-list"></div></section>
+  </div>
+</section>
+
+<section id="squad" hidden aria-label="Affiche TigerSquad">
+  <div class="line"><h2>TigerSquad</h2><button id="s-close" class="icon" aria-label="Fermer le réglage de l’affiche">✕</button></div>
+  <label>Style<select id="s-style"><option value="">Selon la pièce</option><option value="affiche">Affiche encadrée</option><option value="neon">Néon</option><option value="plaque">Plaque de garage</option></select></label>
+  <label>Photo<select id="s-photo"></select></label>
+  <label id="s-tier">Niveau<select id="tier"></select></label>
+</section>
+
+<nav id="views" aria-label="Vues">
+  <button data-view="all" aria-pressed="true">Atelier</button><div id="machines" role="group" aria-label="Imprimantes"></div><div id="stores" role="group" aria-label="Rangements"></div><button data-view="squad">TigerSquad</button>
+  <span></span><select id="world" aria-label="Univers de la pièce"></select><button id="arrange" aria-pressed="false" aria-controls="plan">Aménager</button><button id="night" aria-pressed="false">Soir</button><button id="photo" hidden aria-pressed="false">Rendu photo</button>
+</nav>
+<p id="toast" role="status"></p>
+<p id="loading">Préparation de l’atelier…</p>
+<script type="module" src="main.js"></script>
+</body>
+</html>

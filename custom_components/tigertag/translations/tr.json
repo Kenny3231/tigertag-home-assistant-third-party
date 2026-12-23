@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Yenileme aralığı",
           "low_stock_threshold": "Düşük stok eşiği",
-          "enable_social": "Sosyal ve oyunlaştırma özelliklerini etkinleştir"
+          "enable_social": "Sosyal ve oyunlaştırma özelliklerini etkinleştir",
+          "enable_3d": "3D atölyeyi kenar çubuğunda göster (beta)"
         },
         "data_description": {
           "scan_interval": "En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi).",
           "low_stock_threshold": "Net ağırlığı bu değerin altındaki makara düşük stok olarak işaretlenir.",
-          "enable_social": "Görevler, TigerSquad, XP, Kupalar, Arkadaşlar, Arkadaşlık İstekleri ve Bildirimler sensörlerini (avatarlarla) etkinleştirir."
+          "enable_social": "Görevler, TigerSquad, XP, Kupalar, Arkadaşlar, Arkadaşlık İstekleri ve Bildirimler sensörlerini (avatarlarla) etkinleştirir.",
+          "enable_3d": "Kenar çubuğuna raflarınızın, makaralarınızın ve yazıcılarınızın 3B görünümünü ekler. Beta özelliği: buradan istediğiniz zaman kapatabilirsiniz."
         }
       }
     }

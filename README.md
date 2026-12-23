@@ -33,6 +33,7 @@ It includes:
 - 🧱 **Rack view** — visual racks and AMS, drag and drop, lockable slots, temperature / humidity sensors with alerts
 - 🔄 **Shared settings** — the Rack view layout is stored in Home Assistant and is identical on all your devices
 - 🏆 **Social features (option)** — quests, TigerSquad, trophies, friends
+- 🧊 **3D workshop (beta)** — Adds a 3D view of your racks, spools and printers to the sidebar.
 - 📊 **Statistics sensor** — number of spools, total weight, low stock, spools in the AMS, rack grid
 - 🌡️ **Printing parameters** — nozzle/bed temperatures and drying exposed as attributes
 - 🗑️ **Automatic cleanup** — spools deleted in the TigerTag app disappear from HA
@@ -95,6 +96,7 @@ Paste the Firebase refresh token obtained with the [TigerTag-Token 1.1.0.exe](Ti
 | Refresh interval | 5 min | Full safety refresh, as changes arrive live. Minimum 5 min (TigerTag recommendation to limit the Firestore load) |
 | Low stock threshold | 250 g | Used by the statistics sensor and the cards |
 | Enable social & gamification features | disabled | Quests, TigerSquad, XP, chips, support, trophies, friends, notifications (“TigerTag Social” device) |
+| Show the 3D workshop in the sidebar (beta) | enabled | Adds a 3D view of your racks, spools and printers to the sidebar. Beta feature: it can be turned off here at any time. |
 
 ### 3. Add the Lovelace resources (YAML mode only)
 

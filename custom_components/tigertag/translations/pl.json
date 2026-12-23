@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Częstotliwość odświeżania",
           "low_stock_threshold": "Próg niskiego stanu",
-          "enable_social": "Włącz funkcje społecznościowe i grywalizację"
+          "enable_social": "Włącz funkcje społecznościowe i grywalizację",
+          "enable_3d": "Pokaż warsztat 3D na pasku bocznym (beta)"
         },
         "data_description": {
           "scan_interval": "Minimum 5 min (zalecenie TigerTag w celu ograniczenia obciążenia Firestore).",
           "low_stock_threshold": "Szpula poniżej tej wagi netto jest oznaczana jako niski stan.",
-          "enable_social": "Włącza czujniki Zadania, TigerSquad, XP, Trofea, Znajomi, Zaproszenia do znajomych i Powiadomienia (z awatarami)."
+          "enable_social": "Włącza czujniki Zadania, TigerSquad, XP, Trofea, Znajomi, Zaproszenia do znajomych i Powiadomienia (z awatarami).",
+          "enable_3d": "Dodaje do paska bocznego widok 3D regałów, szpul i drukarek. Funkcja beta: można ją tutaj wyłączyć w każdej chwili."
         }
       }
     }

@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Refresh interval",
           "low_stock_threshold": "Low stock threshold",
-          "enable_social": "Enable social & gamification features"
+          "enable_social": "Enable social & gamification features",
+          "enable_3d": "Show the 3D workshop in the sidebar (beta)"
         },
         "data_description": {
           "scan_interval": "Minimum 5 min (TigerTag recommendation to limit Firestore load).",
           "low_stock_threshold": "A spool below this net weight is flagged as low stock.",
-          "enable_social": "Enables Quests, TigerSquad, XP, Trophies, Friends, Friend Requests and Notifications sensors (with avatars)."
+          "enable_social": "Enables Quests, TigerSquad, XP, Trophies, Friends, Friend Requests and Notifications sensors (with avatars).",
+          "enable_3d": "Adds a 3D view of your racks, spools and printers to the sidebar. Beta feature: it can be turned off here at any time."
         }
       }
     }

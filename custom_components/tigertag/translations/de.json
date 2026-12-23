@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Aktualisierungsintervall",
           "low_stock_threshold": "Schwelle für niedrigen Bestand",
-          "enable_social": "Social & Gamification aktivieren"
+          "enable_social": "Social & Gamification aktivieren",
+          "enable_3d": "3D-Werkstatt in der Seitenleiste anzeigen (Beta)"
         },
         "data_description": {
           "scan_interval": "Mindestens 5 Min. (TigerTag-Empfehlung zur Begrenzung der Firestore-Last).",
           "low_stock_threshold": "Spulen unter diesem Nettogewicht werden als niedriger Bestand markiert.",
-          "enable_social": "Aktiviert Sensoren für Quests, TigerSquad, XP, Trophäen, Freunde, Freundschaftsanfragen und Benachrichtigungen (mit Avataren)."
+          "enable_social": "Aktiviert Sensoren für Quests, TigerSquad, XP, Trophäen, Freunde, Freundschaftsanfragen und Benachrichtigungen (mit Avataren).",
+          "enable_3d": "Fügt der Seitenleiste eine 3D-Ansicht Ihrer Regale, Spulen und Drucker hinzu. Beta-Funktion: Sie kann hier jederzeit deaktiviert werden."
         }
       }
     }

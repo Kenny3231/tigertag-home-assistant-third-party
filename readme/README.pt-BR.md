@@ -33,6 +33,7 @@ Ela inclui:
 - 🧱 **Visualização de estantes** — estantes e AMS visuais, arrastar e soltar, slots bloqueáveis, sensores de temperatura / umidade com alertas
 - 🔄 **Configurações compartilhadas** — o layout da visualização de estantes é salvo no Home Assistant e é idêntico em todos os seus dispositivos
 - 🏆 **Parte social (opção)** — missões, TigerSquad, troféus, amigos
+- 🧊 **Oficina 3D (beta)** — Adiciona à barra lateral uma visão 3D das suas estantes, carretéis e impressoras.
 - 📊 **Sensor de estatísticas** — número de carretéis, peso total, estoque baixo, carretéis no AMS, grade das estantes
 - 🌡️ **Parâmetros de impressão** — temperaturas do bico/mesa e secagem expostas como atributos
 - 🗑️ **Limpeza automática** — os carretéis excluídos no app TigerTag desaparecem do HA
@@ -95,6 +96,7 @@ Cole o refresh token do Firebase obtido com o aplicativo [TigerTag-Token 1.1.0.e
 | Intervalo de atualização | 5 min | Atualização completa de segurança, já que as alterações chegam ao vivo. Mínimo de 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
 | Limite de estoque baixo | 250 g | Usado pelo sensor de estatísticas e pelos cartões |
 | Ativar recursos sociais e de gamificação | desativada | Missões, TigerSquad, XP, chips, apoio, troféus, amigos, notificações (dispositivo “TigerTag Social”) |
+| Mostrar a oficina 3D na barra lateral (beta) | ativada | Adiciona à barra lateral uma visão 3D das suas estantes, carretéis e impressoras. Recurso beta: você pode desativá-lo aqui a qualquer momento. |
 
 ### 3. Adicionar os recursos Lovelace (somente modo YAML)
 

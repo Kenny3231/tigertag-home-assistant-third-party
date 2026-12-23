@@ -33,6 +33,7 @@ Obejmuje:
 - 🧱 **Widok regałów** — wizualne regały i AMS, przeciągnij i upuść, blokowane sloty, czujniki temperatury / wilgotności z alarmami
 - 🔄 **Wspólne ustawienia** — układ widoku regałów jest zapisywany w Home Assistant i identyczny na wszystkich urządzeniach
 - 🏆 **Część społecznościowa (opcja)** — zadania, TigerSquad, trofea, znajomi
+- 🧊 **Warsztat 3D (beta)** — Dodaje do paska bocznego widok 3D regałów, szpul i drukarek.
 - 📊 **Czujnik statystyk** — liczba szpul, łączna waga, niski stan, szpule w AMS, siatka regałów
 - 🌡️ **Parametry druku** — temperatury dyszy/stołu i suszenia udostępnione jako atrybuty
 - 🗑️ **Automatyczne czyszczenie** — szpule usunięte w aplikacji TigerTag znikają z HA
@@ -95,6 +96,7 @@ Wklej refresh token Firebase uzyskany za pomocą aplikacji [TigerTag-Token 1.1.0
 | Częstotliwość odświeżania | 5 min | Pełne odświeżanie zabezpieczające, ponieważ zmiany docierają na żywo. Minimum 5 min (zalecenie TigerTag w celu ograniczenia obciążenia Firestore) |
 | Próg niskiego stanu | 250 g | Używany przez czujnik statystyk i karty |
 | Włącz funkcje społecznościowe i grywalizację | wyłączone | Zadania, TigerSquad, XP, chipy, wsparcie, trofea, znajomi, powiadomienia (urządzenie „TigerTag Social”) |
+| Pokaż warsztat 3D na pasku bocznym (beta) | włączone | Dodaje do paska bocznego widok 3D regałów, szpul i drukarek. Funkcja beta: można ją tutaj wyłączyć w każdej chwili. |
 
 ### 3. Dodaj zasoby Lovelace (tylko tryb YAML)
 

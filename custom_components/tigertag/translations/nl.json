@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Verversingsinterval",
           "low_stock_threshold": "Drempel lage voorraad",
-          "enable_social": "Sociale functies & gamification inschakelen"
+          "enable_social": "Sociale functies & gamification inschakelen",
+          "enable_3d": "3D-werkplaats in de zijbalk tonen (bèta)"
         },
         "data_description": {
           "scan_interval": "Minimaal 5 min (TigerTag-aanbeveling om de Firestore-belasting te beperken).",
           "low_stock_threshold": "Een spoel onder dit nettogewicht wordt als lage voorraad gemarkeerd.",
-          "enable_social": "Schakelt sensoren in voor Quests, TigerSquad, XP, Trofeeën, Vrienden, Vriendschapsverzoeken en Meldingen (met avatars)."
+          "enable_social": "Schakelt sensoren in voor Quests, TigerSquad, XP, Trofeeën, Vrienden, Vriendschapsverzoeken en Meldingen (met avatars).",
+          "enable_3d": "Voegt een 3D-weergave van je rekken, spoelen en printers toe aan de zijbalk. Bètafunctie: je kunt die hier altijd uitschakelen."
         }
       }
     }

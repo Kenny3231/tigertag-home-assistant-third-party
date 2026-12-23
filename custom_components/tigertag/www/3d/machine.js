@@ -1,0 +1,203 @@
+// Une imprimante et son AMS : trajet du filament, bobine qui tourne, pièce qui monte.
+import * as THREE from 'three';
+import * as T from './textures.js';
+import { M, phys, glass, reg, box, rod, plate, FONT } from './parts.js';
+import { buildPrinter } from './printers.js';
+import { buildAms } from './ams.js';
+import { liftOn, R_OUT } from './spool.js';
+import { footprint, holder } from './layout.js';
+import { duration, working } from './ha.js';
+import { tl } from './i18n.js';
+
+const PART_H = 1.7, LAYERS = 340, FEED = 0.35, V = (x, y, z) => new THREE.Vector3(x, y, z);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+class Span extends THREE.Curve { // portion [a, b] d'une courbe
+  constructor(curve, a, b) { super(); Object.assign(this, { curve, a, b, arcLengthDivisions: 90 }); }
+  getPoint(t, o) { return this.curve.getPoint(this.a + (this.b - this.a) * t, o); }
+}
+const stripes = T.label(128, 8, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(0, 0, 14, h); }); // repère discret : sans lui on ne verrait pas le fil avancer
+stripes.wrapS = THREE.RepeatWrapping;
+
+// hauteur de l'axe d'une bobine posée dans un emplacement d'AMS
+export const axisHeight = (sl, radius = R_OUT) => sl.hub ? 0 : liftOn(radius, sl.half, sl.rollers);
+
+const prof = (h, a) => (0.46 + 0.17 * Math.sin(h * 2.3 + 0.35)) * (1 + 0.055 * Math.cos(a * 9 + h * 3.4));
+function drawScreen(m) {
+  const tex = m.printer.screen.userData.tex, c = tex.image.getContext('2d'), w = c.canvas.width, h = c.canvas.height, F = 'Bahnschrift, Arial', l = m.live, pct = l ? (l.pct ?? 0) / 100 : m.progress, s = m.slots[m.active];
+  c.fillStyle = '#0b0d0e'; c.fillRect(0, 0, w, h); tex.needsUpdate = true; m.printer.screen.material.emissiveIntensity = m.hs === 'Hors ligne' ? 0.4 : 1.25;
+  const right = (...t) => { c.textAlign = 'right'; c.font = `400 27px ${F}`; t.filter(Boolean).forEach((x, i) => c.fillText(x, w - 24, 60 + i * 38)); c.textAlign = 'left'; };
+  if (m.hs || l && !working(l)) { // rien en cours : pas de vieux chiffres
+    c.fillStyle = m.hs ? '#f2c200' : '#f2f4f4'; c.font = `600 ${m.hs ? 50 : 60}px ${F}`; c.fillText(tl(m.hs || l.status), 24, 96);
+    if (l && !l.off) { c.fillStyle = '#aab2b3'; c.font = `400 27px ${F}`; [l.nozzle && tl`Buse ${l.nozzle}`, l.bed && tl`Plateau ${l.bed}`, l.chamber && tl`Chambre ${l.chamber}`].filter(Boolean).forEach((x, i) => c.fillText(x, 26, 146 + i * 36)); }
+    return;
+  }
+  c.fillStyle = '#17b255'; c.fillRect(24, h - 52, (w - 48) * pct, 12); c.fillStyle = '#25292b'; c.fillRect(24 + (w - 48) * pct, h - 52, (w - 48) * (1 - pct), 12);
+  c.fillStyle = '#f2f4f4'; c.font = `600 74px ${F}`; c.fillText(`${Math.round(pct * 100)} %`, 24, 96); c.font = `400 27px ${F}`; c.fillStyle = '#aab2b3';
+  c.fillText(l ? l.status === 'Impression' ? l.left === null ? '' : tl`Reste ${duration(l.left)}` : tl(l.status) : tl('Démo'), 26, 140);
+  if (!l || l.layers) c.fillText(l ? tl`Couche ${l.layer ?? 0} / ${l.layers}` : tl`Couche ${Math.round(pct * LAYERS)} / ${LAYERS}`, 26, 178);
+  c.fillStyle = '#f2f4f4'; if (l) right(l.nozzle && tl`Buse ${l.nozzle}`, l.bed && tl`Plat. ${l.bed}`, l.chamber && tl`Ch. ${l.chamber}`); else right(tl`Buse ${'220 °C'}`, tl`Plateau ${'55 °C'}`, !s ? tl('Pas de filament') : s.ext ? tl('Bobine externe') : tl`Bobine T${m.active + 1}`);
+}
+// rubalise jaune et noire : une seule bande fusionnée qui épouse la machine (façade en croix puis flancs, ou colonnes et portique pour la série A), plus un panneau d'état
+function barrier(p, why) {
+  const g = new THREE.Group(), { W, D, H, open, mono, bed: bs, name, tools, face, col = [0.2, 0.23] } = p.t, TW = 0.34, P = 3 * TW, cz = -D * 0.17, L = { pos: [], uv: [], idx: [] };
+  const strip = (pts, ns, w = TW, off = 0) => { // ruban de largeur w le long de pts ; bouts relevés, légère ondulation
+    const n = pts.length, s = [0], i0 = L.pos.length / 3; for (let i = 1; i < n; i++) s[i] = s[i - 1] + pts[i].distanceTo(pts[i - 1]);
+    for (let i = 0; i < n; i++) {
+      const wd = pts[Math.min(i + 1, n - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize().cross(ns[i]).normalize(), k = Math.max(0, 1 - Math.min(s[i], s[n - 1] - s[i]) / 0.35), c = pts[i].clone().addScaledVector(ns[i], off + 0.012 * Math.sin(s[i] * 9 + off * 40) + 0.16 * k * k);
+      for (const q of [-1, 1]) { const v = c.clone().addScaledVector(wd, q * w / 2); L.pos.push(v.x, v.y, v.z); L.uv.push(s[i] / P, 0.5 + q * 0.5 * w / TW); }
+      if (i) { const a = i0 + 2 * (i - 1); L.idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+  };
+  const wrap = (cx, cz0, hx, hz, y, turns, rise, w) => { // spirale serrée autour d'un profil à coins arrondis
+    const pts = [], ns = [], N = Math.round(turns * 36); for (let i = 0; i <= N; i++) { const a = i / 36 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), x = hx * Math.sign(c) * Math.abs(c) ** 0.3, z = hz * Math.sign(s) * Math.abs(s) ** 0.3; pts.push(V(cx + x, y + rise * i / N, cz0 + z)); ns.push(V(x / hx ** 2, 0, z / hz ** 2).normalize()); }
+    strip(pts, ns, w);
+  };
+  const line = (a, b, off, sag = 0.05) => { const pts = [], ns = []; for (let i = 0; i <= 24; i++) { const f = i / 24; pts.push(a.clone().lerp(b, f).add(V(0, -sag * Math.sin(Math.PI * f), 0))); ns.push(V(0, 0, 1)); } strip(pts, ns, TW, off); };
+  const cord = (a, b) => { const m = rod(g, M.rubber, 0.012, a.distanceTo(b), 'y', 0, 0, 0, 6); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); };
+  const [title, sub] = { 'Hors service': [tl('HORS SERVICE'), tl('Ne pas utiliser')], 'Hors ligne': [tl('HORS LIGNE'), tl('Imprimante éteinte ou injoignable')], 'Erreur': [tl('ERREUR'), tl('Vérifier l’imprimante')] }[why] || [String(why).toUpperCase(), ''];
+  const panel = (x, y, z, pw) => {
+    const ph = pw * 0.34; box(g, M.black, pw + 0.08, ph + 0.08, 0.03, x, y, z, 0.01);
+    plate(g, pw, ph, x, y, z + 0.019, (c, cw, ch) => { c.fillStyle = '#ffd000'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#121212'; c.lineWidth = ch * 0.04; c.strokeRect(ch * 0.06, ch * 0.06, cw - ch * 0.12, ch - ch * 0.12); c.fillStyle = '#121212'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${ch * 0.34}px ${FONT}`; c.fillText(title, cw / 2, ch * 0.36, cw * 0.86); c.font = `400 ${ch * 0.15}px ${FONT}`; c.fillText(sub, cw / 2, ch * 0.64, cw * 0.86); c.font = `600 ${ch * 0.1}px ${FONT}`; c.fillText(name, cw / 2, ch * 0.84); }, 300);
+  };
+  if (!open) { // caisson : croix en façade (sous l'écran), la bande se replie sur les deux flancs
+    const hw = W / 2, hd = D / 2, top = 0.14 + H, glassy = face === 'verre', rc = 0.27, a = hw + 0.07, b = hd + (glassy ? 0.13 : tools ? 0.22 : 0.09), Lf = a - rc, La = Math.PI * rc / 2, tot = Lf + La + D * 0.4, ylo = 0.9, yhi = top - (glassy || tools ? 1.2 : 0.8);
+    const at = s => { const g = Math.sign(s), q = Math.abs(s); if (q <= Lf) return [V(g * q, 0, b), V(0, 0, 1)]; if (q <= Lf + La) { const t = (q - Lf) / rc; return [V(g * (Lf + rc * Math.sin(t)), 0, b - rc + rc * Math.cos(t)), V(g * Math.sin(t), 0, Math.cos(t))]; } return [V(g * a, 0, b - rc - (q - Lf - La)), V(g, 0, 0)]; };
+    [0, 1].forEach(k => { const pts = [], ns = []; for (let s = -tot; s <= tot + 1e-6; s += 0.1) { const [q, n] = at(s), f = Math.min(1, Math.max(0, (s + Lf) / (2 * Lf))); q.y = (k ? yhi : ylo) + (k ? ylo - yhi : yhi - ylo) * f; pts.push(q); ns.push(n); } strip(pts, ns, TW, k * 0.02); });
+    panel(0, (ylo + yhi) / 2, b + 0.05, Math.min(2.4, W * 0.5));
+  } else { // série A : tours enroulées, croix tendue entre colonnes (derrière la tête), ceinture sur le plateau
+    const xs = mono ? [W * 0.36] : [-W * 0.33, W * 0.33], lo = 0.95, hi = H - 0.95, hb = bs + 0.06;
+    xs.forEach(x => [lo, hi].forEach(y => wrap(x, cz, ...col, y - 0.12, 1.6, 0.25, TW)));
+    if (mono) { line(V(xs[0], hi, cz - 0.12), V(-0.75, 0.5, cz - 0.34), 0, 0.03); line(V(xs[0], lo + 0.4, cz - 0.12), V(0.1, 0.5, cz - 0.34), 0.02, 0.03); }
+    else { line(V(xs[0], lo, cz - 0.02), V(xs[1], hi, cz - 0.02), 0); line(V(xs[0], hi, cz - 0.02), V(xs[1], lo, cz - 0.02), 0.02); }
+    wrap(0, cz + 0.62, hb / 2 + 0.05, hb / 2 + 0.05, 0.6, 1.3, 0.1, 0.2);
+    const pw = mono ? 1.3 : Math.min(2.2, W * 0.42), y = H - 0.8, ph = pw * 0.34, px = mono ? -0.35 : -W * 0.17; // à gauche : le câble de la tête passe à droite
+    if (mono) { const z = cz + 0.24; panel(px, y, z, pw); [-1, 1].forEach(q => cord(V(xs[0] - 0.19, H - 0.12, cz + 0.2), V(px + q * pw * 0.4, y + ph / 2, z))); }
+    else { panel(px, y, cz + 0.24, pw); [-1, 1].forEach(q => cord(V(px + q * pw * 0.3, H - 0.24, cz + 0.2), V(px + q * pw * 0.3, y + ph / 2, cz + 0.24))); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(L.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(L.uv, 2)); geo.setIndex(L.idx); geo.computeVertexNormals();
+  const tex = T.label(256, Math.round(256 * TW / P), (c, cw, ch) => { c.fillStyle = '#ffd000'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#121212'; for (let x = -ch; x < cw; x += cw / 4) { c.beginPath(); c.moveTo(x, ch); c.lineTo(x + ch, 0); c.lineTo(x + ch + cw / 8, 0); c.lineTo(x + cw / 8, ch); c.fill(); } });
+  tex.wrapS = THREE.RepeatWrapping; const tape = new THREE.Mesh(geo, phys({ map: tex, roughness: 0.85, side: THREE.DoubleSide })); tape.castShadow = tape.receiveShadow = true; tape.userData.tex = tex; g.add(tape);
+  g.traverse(o => { if (o.userData.tex) o.material.color.setScalar(0.7); }); // plus sombre : sous le soleil, le jaune virait au beige
+  return g;
+}
+
+export class Machine {
+  // ams : un modèle ou une liste (deux au plus) ; mount : 'cote' ou 'etagere' ; seconds : durée d'une impression complète à l'écran
+  constructor({ printer, ams, mount = 'cote', ext = false, seconds = 900, progress = 0.62 }) {
+    this.group = new THREE.Group(); this.printer = buildPrinter(printer); this.units = [ams].flat().map(buildAms); this.ams = this.units[0] || {}; this.seconds = seconds; this.progress = progress;
+    const p = this.printer, a = this.ams, foot = footprint({ printer, ams: [ams].flat(), mount, ext }); this.group.add(p.group, ...this.units.map(u => u.group));
+    this.units.forEach((u, k) => { const q = foot.ams[k]; u.on = q.on; if (q.on === 'dessus') u.group.position.copy(p.seat); else u.group.position.set(q.x, q.y, q.z); });
+    if (foot.shelf) { // tablette murale au-dessus de l'imprimante, un jour derrière pour les tubes
+      const { w, y } = foot.shelf, z = p.t.D / 2 - 1.2, back = -p.t.D / 2 - 0.72; box(this.group, M.oak, w, 0.12, 3.05, 0, y - 0.06, z, 0.03);
+      for (const q of [-1, 1]) { const x = q * (w / 2 - 0.35); box(this.group, M.powder, 0.14, 0.1, z + 1.3 - back, x, y - 0.17, (z + 1.3 + back) / 2, 0.02); box(this.group, M.powder, 0.14, 0.9, 0.08, x, y - 0.55, back + 0.04, 0.02); }
+    }
+    this.slots = this.units.flatMap((u, unit) => u.slots.map((s, tray) => ({ ...s, unit, tray, base: s.base.clone().add(u.group.position) }))); this.pivot = a.pivot; this.leds = this.units.flatMap(u => u.leds);
+    this.ext = null; this.live = null; this.hs = '';
+    if (ext) { // support de bobine externe : au-dessus du portique (série A) ou sur le flanc droit
+      const e = holder(printer), at = V(e.x, e.y, e.z), hw = p.t.W / 2, grey = phys({ color: 0x3f4347, roughness: 0.45 }); let feed;
+      if (p.t.open) { box(this.group, grey, 0.1, e.y - p.t.H + 0.3, 0.42, e.x + 0.56, (e.y + p.t.H) / 2, e.z, 0.03); box(this.group, grey, 0.9, 0.08, 0.42, e.x + 0.2, p.t.H + 0.03, e.z, 0.03); feed = [V(e.x, p.t.H + 0.3, e.z + 1.15)]; }
+      else { box(this.group, grey, 0.08, 0.7, 0.7, hw + 0.05, e.y, e.z, 0.03); box(this.group, grey, 0.5, 0.12, 0.12, hw + 0.25, e.y + 0.75, -p.t.D / 2 + 0.35, 0.03); feed = [V(hw + 0.45, e.y + 0.75, -p.t.D / 2 + 0.35), V(hw + 0.22, p.top - 0.4, -p.t.D / 2 - 0.26)]; }
+      rod(this.group, grey, 0.22, 0.98, 'x', e.x + (p.t.open ? 0.06 : 0), e.y, e.z); rod(this.group, grey, 0.29, 0.07, 'x', e.x + (p.t.open ? -0.42 : 0.47), e.y, e.z);
+      this.ext = { t: {} }; this.slots.push({ base: at, half: 0, rollers: 0, hub: true, dir: 1, ptfe: 2, feed, unit: 'ext', tray: 0, ext: true, back: !p.t.open, out: p.t.open ? V(-1.2, 0.5, 0.8) : V(1.4, 0, 0.4) });
+    }
+    this.loaded = this.slots.map(() => null); // { color, r, body } par emplacement
+    this.active = -1; this.wanted = -1; this.reach = 0; this.travel = 0; this.time = 0; this.layer = -1; this.bands = [];
+    const teflon = glass(0xe9f1f2, 0.3, 0.2); teflon.side = THREE.FrontSide;
+    const line = () => { const m = reg(new THREE.Mesh(new THREE.BufferGeometry(), phys({ roughness: 0.32, clearcoat: 0.2 }))); m.visible = false; this.group.add(m); return m; };
+    const sleeve = () => { const m = reg(new THREE.Mesh(new THREE.BufferGeometry(), teflon)); this.group.add(m); return m; };
+    this.lines = this.slots.map(line); this.sleeves = (a.direct || a.tools ? a.slots : this.units).map(sleeve); if (ext) { this.extSleeve = sleeve(); this.extSleeve.visible = false; }
+    this.map = stripes.clone(); this.map.needsUpdate = true;
+    this.part = reg(new THREE.Mesh(new THREE.BufferGeometry(), phys({ vertexColors: true, roughness: 0.36, clearcoat: 0.1, side: THREE.DoubleSide, map: T.strandMap.clone(), normalMap: T.strandNormal.clone(), normalScale: new THREE.Vector2(0.25, 0.25) }))); p.bed.add(this.part);
+    this.pose(); this.refresh(); this.grow();
+  }
+  // points du trajet : bobine, moteur d'avance, tube, tête
+  path(i) {
+    const s = this.slots[i], a = s.ext ? this.ext : this.units[s.unit], p = this.printer, k = s.back ? -1 : 1, r = this.loaded[i]?.r ?? 0.9, c = s.base.clone(); c.y += axisHeight(s);
+    const pts = [c.clone().add(V(0, 0, k * r)), c.clone().add(V(0, -k * s.dir * r * 0.3, k * (r * 0.96 + 0.02))), ...s.feed.map(f => s.ext ? f.clone() : f.clone().add(a.group.position))];
+    if (a.tools && i !== this.active) pts.push(p.docks[s.tool].at.clone().add(V(0, 0.5, 0)), p.docks[s.tool].at.clone());
+    else {
+      if (s.ext) { if (!p.t.open) pts.push(...p.inlet.slice(1).map(q => q.clone())); } else if (!a.direct && !a.tools) {
+        const g = a.group.position, hd = p.t.D / 2;
+        if (a.on === 'etagere') pts.push(V(g.x + (a.t.n > 1 ? 0.9 : 0), g.y - 0.25, -hd - 0.4));
+        else if (a.on === 'cote' && !p.t.open) pts.push(V((g.x + 1.75) / 2, 1.5, -hd - 0.38));
+        pts.push(...p.inlet.slice(a.on === 'cote' && !p.t.open ? 1 : 0).map(q => q.clone()));
+      }
+      const e = p.mouth(), f = pts.at(-1), m = f.clone().lerp(e, 0.55); m.y = a.tools || s.ext && p.t.open ? Math.max(e.y + 0.45, (f.y + e.y) / 2) : Math.max(p.arch, e.y + (p.t.open ? 0.9 : 0.1));
+      pts.push(m, e.clone().add(V(0, 0.22, 0)), e);
+    }
+    return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  }
+  tube(mesh, curve, a, b, r, seg) { mesh.geometry.dispose(); mesh.geometry = new THREE.TubeGeometry(new Span(curve, a, b), seg, r, r > 0.03 ? 10 : 6); }
+  drawLine(i, curve = this.path(i)) {
+    const m = this.lines[i], l = this.loaded[i], n = curve.points.length - 1; m.visible = !!l; if (!l) return;
+    // une bobine au repos s'arrête au moteur d'avance ; sur un changeur d'outils, à sa propre tête
+    const parked = this.ams.tools && !this.slots[i].ext ? 1 : 2 / n, end = i === this.active ? parked + (1 - parked) * this.reach : parked;
+    this.tube(m, curve, 0, end, 0.018, i === this.active ? 150 : 40);
+    if (i === this.active) { this.map.repeat.x = m.geometry.parameters.path.getLength() / 0.8; }
+  }
+  drawSleeve(i, curve = this.path(i)) {
+    const s = this.slots[i]; if (s.ext) { this.extSleeve.visible = i === this.active; if (i === this.active) this.tube(this.extSleeve, curve, s.ptfe / (curve.points.length - 1), 1, 0.036, 90); return; }
+    const each = this.ams.direct || this.ams.tools, n = curve.points.length - 1;
+    // le tube d'un AMS au repos rejoint celui de l'autre à l'entrée de l'imprimante
+    const idle = !each && s.unit !== (this.slots[this.active]?.unit ?? 0);
+    this.tube(this.sleeves[each ? i : s.unit], curve, s.ptfe / n, idle ? (n - 3) / n : 1, 0.036, 90);
+  }
+  // tout redessiner : bobine chargée, retirée, ou changement de bobine active
+  refresh() {
+    this.slots.forEach((_, i) => {
+      const m = this.lines[i].material, on = i === this.active; if (this.loaded[i]) m.color.set(this.loaded[i].color);
+      if ((m.map !== null) !== on) { m.map = on ? this.map : null; m.needsUpdate = true; }
+      this.drawLine(i); if (this.ams.direct || this.ams.tools || this.slots[i].ext) this.drawSleeve(i);
+      this.leds[i]?.emissive.set(on && this.loaded[i] ? 0x38e07b : 0xffffff);
+    });
+    if (!this.ams.direct && !this.ams.tools) this.units.forEach((_, k) => this.drawSleeve(this.slots[this.active]?.unit === k ? this.active : this.slots.findIndex(s => s.unit === k)));
+    this.printer.docks.forEach((d, k) => { d.obj.visible = !this.slots.some((s, i) => s.tool === k && i === this.active); });
+  }
+  start(i) { // déjà en cours d'impression, sans l'animation de chargement
+    this.active = this.wanted = i; this.reach = 1; this.bands = [{ y: 0, color: new THREE.Color(this.loaded[i].color) }]; this.layer = -1; this.refresh(); this.grow();
+  }
+  load(i, spool) {
+    const o = this.loaded[i]; if (!o && !spool) return;
+    if (o && spool && o.color === spool.color && o.r === spool.r) { o.body = spool.body; return; }
+    this.loaded[i] = spool; this.refresh();
+  }
+  // live : état lu dans HA (ha.js) ou null ; hs : raison de mise hors service, vide si l'imprimante est utilisable
+  status(live, hs) {
+    const key = JSON.stringify([live, hs]); if (key === this.told) return false; this.told = key; this.live = live;
+    if (hs !== this.hs) { this.hs = hs; if (this.tape) { this.group.remove(this.tape); this.tape.traverse(o => { o.geometry?.dispose(); o.userData.tex?.dispose(); }); this.tape = null; } if (hs) this.group.add(this.tape = barrier(this.printer, hs)); }
+    if (live && !live.off && live.pct !== null) { const p = Math.max(0.01, Math.min(1, live.pct / 100)); if (p < this.progress - 0.02) { const l = this.loaded[this.active]; this.bands = l ? [{ y: 0, color: new THREE.Color(l.color) }] : []; } this.progress = p; }
+    this.layer = -1; this.pose(); this.grow(); return true;
+  }
+  feed(i) { this.wanted = i; } // une seule bobine à la fois : l'ancienne se rembobine avant que la suivante sorte
+  pose() { const h = this.progress * PART_H, a = this.time * 2.6, r = prof(h, a); this.printer.pose(Math.cos(a) * r, Math.sin(a) * r, h); }
+  grow() { // la pièce garde la couleur de chaque couche déjà posée
+    const l = Math.floor(this.progress * LAYERS); if (l === this.layer) return; this.layer = l;
+    const H = PART_H * this.progress, rows = Math.max(2, Math.round(56 * this.progress)), N = 180, pos = [], uv = [], col = [], idx = [];
+    for (let j = 0; j <= rows; j++) { const y = H * j / rows, c = (this.bands.findLast(b => b.y <= y + 1e-6) || this.bands[0])?.color || new THREE.Color(0xf2f2ef); for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = prof(y, a); pos.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(i / N, y * 5.5); col.push(c.r, c.g, c.b, 1); } }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    this.part.geometry.dispose(); const g = this.part.geometry = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+    drawScreen(this);
+  }
+  step(dt, printing = !this.hs && (!this.live || this.live.running)) {
+    let v = 0; const len = 9;
+    if (this.wanted !== this.active) {
+      if (this.active >= 0 && this.reach > 0 && this.loaded[this.active]) { this.reach = calm ? 0 : Math.max(0, this.reach - dt / 1.1); v = -len / 1.1; }
+      else { this.active = this.wanted; this.reach = calm ? 1 : 0; this.layer = -1; this.refresh(); }
+    } else if (this.active >= 0 && this.loaded[this.active]) {
+      if (this.reach < 1) { this.reach = Math.min(1, this.reach + dt / 1.4); v = len / 1.4; }
+      else if (printing) {
+        v = FEED; this.time += dt; if (!this.live) this.progress += dt / this.seconds;
+        if (this.progress > 1) { this.progress = 0.02; this.bands = []; }
+        const color = new THREE.Color(this.loaded[this.active].color); if (!this.bands.at(-1)?.color.equals(color)) { this.bands.push({ y: this.bands.length ? this.progress * PART_H : 0, color }); this.layer = -1; }
+        this.pose(); this.grow();
+      }
+    }
+    if (!v || this.active < 0) return;
+    const l = this.loaded[this.active], c = this.path(this.active);
+    l.body.rotation.x += this.slots[this.active].dir * v * dt / l.r; this.map.offset.x -= v * dt / 0.8;
+    this.drawLine(this.active, c);
+    if (this.ams.direct) this.slots.forEach((_, i) => this.drawSleeve(i)); else this.drawSleeve(this.active, c); // les tubes suivent la tête
+  }
+}

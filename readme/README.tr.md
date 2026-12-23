@@ -33,6 +33,7 @@ Bu Home Assistant entegrasyonu, [TigerTag](https://tigertag.io) filament makaras
 - 🧱 **Raf görünümü** — görsel raflar ve AMS, sürükle bırak, kilitlenebilir yuvalar, uyarılı sıcaklık / nem sensörleri
 - 🔄 **Paylaşılan ayarlar** — Raf görünümünün düzeni Home Assistant'a kaydedilir ve tüm cihazlarınızda aynıdır
 - 🏆 **Sosyal bölüm (isteğe bağlı)** — görevler, TigerSquad, kupalar, arkadaşlar
+- 🧊 **3D atölye (beta)** — Kenar çubuğuna raflarınızın, makaralarınızın ve yazıcılarınızın 3B görünümünü ekler.
 - 📊 **İstatistik sensörü** — makara sayısı, toplam ağırlık, düşük stok, AMS'teki makaralar, raf ızgarası
 - 🌡️ **Baskı parametreleri** — nozul/tabla sıcaklıkları ve kurutma, öznitelik olarak sunulur
 - 🗑️ **Otomatik temizlik** — TigerTag uygulamasında silinen makaralar HA'dan kaybolur
@@ -95,6 +96,7 @@ GitHub'da bulunan [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) uygu
 | Yenileme aralığı | 5 dk | Değişiklikler canlı geldiği için güvenlik amaçlı tam yenileme. En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi) |
 | Düşük stok eşiği | 250 g | İstatistik sensörü ve kartlar tarafından kullanılır |
 | Sosyal ve oyunlaştırma özelliklerini etkinleştir | devre dışı | Görevler, TigerSquad, XP, çipler, destek, kupalar, arkadaşlar, bildirimler (“TigerTag Social” cihazı) |
+| 3D atölyeyi kenar çubuğunda göster (beta) | etkin | Kenar çubuğuna raflarınızın, makaralarınızın ve yazıcılarınızın 3B görünümünü ekler. Beta özelliği: buradan istediğiniz zaman kapatabilirsiniz. |
 
 ### 3. Lovelace kaynaklarını ekleyin (yalnızca YAML modu)
 

@@ -118,8 +118,32 @@ async def test_options_flow(hass: HomeAssistant, mock_api, config_entry) -> None
         result["flow_id"], {"scan_interval": 15, "low_stock_threshold": 100, "enable_social": True},
     )
     await hass.async_block_till_done()
-    assert config_entry.options == {"scan_interval": 15, "low_stock_threshold": 100, "enable_social": True}
+    assert config_entry.options == {"scan_interval": 15, "low_stock_threshold": 100, "enable_social": True, "enable_3d": True}
     assert hass.states.get("sensor.tigertag_statistiques").attributes["low_stock_threshold"] == 100
+
+
+async def test_3d_panel_follows_option(hass: HomeAssistant, mock_api, config_entry) -> None:
+    """Vue 3D : présente par défaut, retirée par l'option, gardée si un autre compte la demande."""
+    panels = lambda: hass.data.get("frontend_panels", {})  # noqa: E731
+    await _setup(hass, config_entry)
+    assert panels()["tigertag-3d"].config["url"].endswith("/index.html")
+
+    async def option(entry: MockConfigEntry, value: bool) -> None:
+        hass.config_entries.async_update_entry(entry, options={"enable_3d": value})
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+
+    await option(config_entry, False)
+    assert "tigertag-3d" not in panels()
+    await option(config_entry, True)
+    assert "tigertag-3d" in panels()
+
+    other = MockConfigEntry(domain=DOMAIN, version=3, unique_id="autre", data=dict(config_entry.data))
+    await _setup(hass, other)
+    await option(config_entry, False)
+    assert "tigertag-3d" in panels()
+    assert await hass.config_entries.async_unload(other.entry_id)
+    assert "tigertag-3d" not in panels()
 
 
 # ── Services ─────────────────────────────────────────────────────────────────

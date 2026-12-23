@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Intervalo de atualização",
           "low_stock_threshold": "Limite de stock baixo",
-          "enable_social": "Ativar as funções sociais e de gamificação"
+          "enable_social": "Ativar as funções sociais e de gamificação",
+          "enable_3d": "Mostrar a oficina 3D na barra lateral (beta)"
         },
         "data_description": {
           "scan_interval": "Mínimo de 5 min (recomendação do TigerTag para limitar a carga no Firestore).",
           "low_stock_threshold": "Uma bobina abaixo deste peso líquido é assinalada como stock baixo.",
-          "enable_social": "Ativa os sensores Missões, TigerSquad, XP, Troféus, Amigos, Pedidos de amizade e Notificações (com avatares)."
+          "enable_social": "Ativa os sensores Missões, TigerSquad, XP, Troféus, Amigos, Pedidos de amizade e Notificações (com avatares).",
+          "enable_3d": "Adiciona à barra lateral uma vista 3D das suas estantes, bobinas e impressoras. Função em beta: pode desativá-la aqui a qualquer momento."
         }
       }
     }

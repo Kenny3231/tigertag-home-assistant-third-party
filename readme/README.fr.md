@@ -33,6 +33,7 @@ Elle inclut :
 - 🧱 **Vue Racks** — racks et AMS visuels, glisser-déposer, emplacements bloquables, sondes température / humidité avec alertes
 - 🔄 **Réglages partagés** — la disposition de la vue Racks est enregistrée dans Home Assistant et identique sur tous vos appareils
 - 🏆 **Partie sociale (option)** — quêtes, TigerSquad, trophées, amis
+- 🧊 **Atelier 3D (bêta)** — Ajoute à la barre latérale une vue 3D de vos racks, bobines et imprimantes.
 - 📊 **Sensor statistiques** — nombre de bobines, poids total, stock faible, bobines dans l'AMS, grille des racks
 - 🌡️ **Paramètres d'impression** — températures buse/plateau, séchage exposés comme attributs
 - 🗑️ **Nettoyage automatique** — les bobines supprimées dans l'app TigerTag disparaissent de HA
@@ -95,6 +96,7 @@ Collez le refresh token Firebase obtenu via l'application [TigerTag-Token 1.1.0.
 | Intervalle de rafraîchissement | 5 min | Relecture complète de sécurité, les changements arrivant en direct. Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore) |
 | Seuil de stock faible | 250 g | Utilisé par le capteur statistiques et les cartes |
 | Activer la partie sociale et gamification | désactivée | Quêtes, TigerSquad, XP, puces, soutien, trophées, amis, notifications (appareil « TigerTag Social ») |
+| Afficher l'atelier 3D dans la barre latérale (bêta) | activée | Ajoute à la barre latérale une vue 3D de vos racks, bobines et imprimantes. Fonction en bêta : elle se désactive ici à tout moment. |
 
 ### 3. Ajouter les ressources Lovelace (mode YAML uniquement)
 

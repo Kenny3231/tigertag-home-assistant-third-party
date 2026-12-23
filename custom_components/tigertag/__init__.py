@@ -4,8 +4,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from homeassistant.components.frontend import async_register_built_in_panel, async_remove_panel
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -20,12 +21,17 @@ from .api import TigerTagApiClient
 from .const import (
     CONF_AUTH_MODE,
     CONF_EMAIL,
+    CONF_ENABLE_3D,
     CONF_FIREBASE_UID,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
+    DEFAULT_ENABLE_3D,
     DOMAIN,
     FRONTEND_FILES,
     LOVELACE_RESOURCES,
+    PANEL_3D_STATIC_URL,
+    PANEL_3D_TITLES,
+    PANEL_3D_URL_PATH,
     STATIC_URL,
 )
 from .coordinator import TigerTagDataUpdateCoordinator
@@ -42,6 +48,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 type TigerTagConfigEntry = ConfigEntry[TigerTagDataUpdateCoordinator]
 
 _COMPONENT_DIR = Path(__file__).parent
+_PANEL_3D_BASE = f"{PANEL_3D_STATIC_URL}/{INTEGRATION_VERSION}"
 
 
 # ── Setup du domaine (une seule fois) ────────────────────────────────────────
@@ -65,6 +72,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         if (_COMPONENT_DIR / filename).is_file()
     ]
     paths.append(StaticPathConfig(STATIC_URL, str(_COMPONENT_DIR / "www"), True))
+    paths.append(StaticPathConfig(_PANEL_3D_BASE, str(_COMPONENT_DIR / "www" / "3d"), True))
     try:
         await hass.http.async_register_static_paths(paths)
     except RuntimeError as err:   # déjà enregistrés (rechargement)
@@ -98,6 +106,36 @@ async def _async_register_lovelace_resources(hass: HomeAssistant) -> None:
                 _LOGGER.info("Ressource Lovelace mise à jour : %s", wanted)
     except Exception as err:  # noqa: BLE001 — non bloquant
         _LOGGER.info("Ajout automatique des ressources Lovelace impossible : %s", err)
+
+
+# ── Vue 3D dans la barre latérale (bêta) ─────────────────────────────────────
+
+def _wants_3d(entry: ConfigEntry) -> bool:
+    return bool(entry.options.get(CONF_ENABLE_3D, DEFAULT_ENABLE_3D))
+
+
+def _setup_3d_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Une seule entrée de barre latérale, gardée tant qu'un compte chargé la demande."""
+    if not _wants_3d(entry):
+        return
+
+    def remove() -> None:
+        if not any(
+            other.entry_id != entry.entry_id and other.state is ConfigEntryState.LOADED and _wants_3d(other)
+            for other in hass.config_entries.async_entries(DOMAIN)
+        ):
+            async_remove_panel(hass, PANEL_3D_URL_PATH)
+
+    async_register_built_in_panel(
+        hass,
+        "iframe",
+        sidebar_title=f"{PANEL_3D_TITLES.get(hass.config.language.split('-')[0], '3D Workshop')} (beta)",
+        sidebar_icon="mdi:cube-scan",
+        frontend_url_path=PANEL_3D_URL_PATH,
+        config={"url": f"{_PANEL_3D_BASE}/index.html"},
+        update=True,
+    )
+    entry.async_on_unload(remove)
 
 
 # ── Migration des config entries ─────────────────────────────────────────────
@@ -150,6 +188,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> 
     _cleanup_orphan_entities(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_lovelace_resources(hass)
+    _setup_3d_panel(hass, entry)
     entry.async_create_background_task(hass, coordinator.async_listen(), f"{DOMAIN}_listen")
     return True
 

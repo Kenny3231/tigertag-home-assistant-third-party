@@ -28,12 +28,14 @@ from .api import (
 from .const import (
     CONF_AUTH_MODE,
     CONF_EMAIL,
+    CONF_ENABLE_3D,
     CONF_ENABLE_SOCIAL,
     CONF_FIREBASE_UID,
     CONF_LOW_STOCK_THRESHOLD,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    DEFAULT_ENABLE_3D,
     DEFAULT_ENABLE_SOCIAL,
     DEFAULT_LOW_STOCK_THRESHOLD,
     DEFAULT_SCAN_INTERVAL,
@@ -195,7 +197,7 @@ class TigerTagConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class TigerTagOptionsFlow(OptionsFlowWithReload):
-    """Options : intervalle de rafraîchissement, seuil de stock faible et partie sociale."""
+    """Options : intervalle de rafraîchissement, seuil de stock faible, partie sociale et vue 3D."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -203,6 +205,7 @@ class TigerTagOptionsFlow(OptionsFlowWithReload):
                 CONF_SCAN_INTERVAL:       int(user_input[CONF_SCAN_INTERVAL]),
                 CONF_LOW_STOCK_THRESHOLD: int(user_input[CONF_LOW_STOCK_THRESHOLD]),
                 CONF_ENABLE_SOCIAL:       bool(user_input.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL)),
+                CONF_ENABLE_3D:           bool(user_input.get(CONF_ENABLE_3D, DEFAULT_ENABLE_3D)),
             })
 
         opts = self.config_entry.options
@@ -223,6 +226,9 @@ class TigerTagOptionsFlow(OptionsFlowWithReload):
                 )),
                 vol.Required(
                     CONF_ENABLE_SOCIAL, default=bool(opts.get(CONF_ENABLE_SOCIAL, DEFAULT_ENABLE_SOCIAL)),
+                ): selector.BooleanSelector(),
+                vol.Required(
+                    CONF_ENABLE_3D, default=bool(opts.get(CONF_ENABLE_3D, DEFAULT_ENABLE_3D)),
                 ): selector.BooleanSelector(),
             }),
         )

@@ -59,12 +59,14 @@
         "data": {
           "scan_interval": "Intervalle de rafraîchissement",
           "low_stock_threshold": "Seuil de stock faible",
-          "enable_social": "Activer la partie sociale et gamification"
+          "enable_social": "Activer la partie sociale et gamification",
+          "enable_3d": "Afficher l'atelier 3D dans la barre latérale (bêta)"
         },
         "data_description": {
           "scan_interval": "Minimum 5 min (recommandation TigerTag pour limiter la charge Firestore).",
           "low_stock_threshold": "Une bobine sous ce poids net est signalée en stock faible.",
-          "enable_social": "Active les capteurs Quêtes, TigerSquad, XP, Trophées, Amis, Demandes d'ami et Notifications (avec avatars)."
+          "enable_social": "Active les capteurs Quêtes, TigerSquad, XP, Trophées, Amis, Demandes d'ami et Notifications (avec avatars).",
+          "enable_3d": "Ajoute à la barre latérale une vue 3D de vos racks, bobines et imprimantes. Fonction en bêta : elle se désactive ici à tout moment."
         }
       }
     }

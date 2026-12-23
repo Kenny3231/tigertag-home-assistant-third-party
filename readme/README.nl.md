@@ -33,6 +33,7 @@ Ze bevat:
 - 🧱 **Rekweergave** — visuele rekken en AMS, slepen en neerzetten, vergrendelbare slots, temperatuur-/vochtigheidssensoren met alarmen
 - 🔄 **Gedeelde instellingen** — de indeling van de rekweergave wordt in Home Assistant opgeslagen en is op al uw apparaten gelijk
 - 🏆 **Sociale functies (optie)** — quests, TigerSquad, trofeeën, vrienden
+- 🧊 **3D-werkplaats (beta)** — Voegt een 3D-weergave van je rekken, spoelen en printers toe aan de zijbalk.
 - 📊 **Statistiekensensor** — aantal spoelen, totaalgewicht, lage voorraad, spoelen in de AMS, rekkenraster
 - 🌡️ **Printparameters** — nozzle-/bedtemperaturen en drogen als attributen
 - 🗑️ **Automatisch opschonen** — spoelen die in de TigerTag-app zijn verwijderd, verdwijnen uit HA
@@ -95,6 +96,7 @@ Plak het Firebase-refreshtoken dat u verkrijgt met de toepassing [TigerTag-Token
 | Verversingsinterval | 5 min | Volledige veiligheidsverversing, aangezien wijzigingen live binnenkomen. Minimaal 5 min (aanbeveling van TigerTag om de Firestore-belasting te beperken) |
 | Drempel lage voorraad | 250 g | Gebruikt door de statistiekensensor en de kaarten |
 | Sociale functies & gamification inschakelen | uitgeschakeld | Quests, TigerSquad, XP, chips, steun, trofeeën, vrienden, meldingen (apparaat ‘TigerTag Social’) |
+| 3D-werkplaats in de zijbalk tonen (bèta) | ingeschakeld | Voegt een 3D-weergave van je rekken, spoelen en printers toe aan de zijbalk. Bètafunctie: je kunt die hier altijd uitschakelen. |
 
 ### 3. De Lovelace-resources toevoegen (alleen YAML-modus)
 

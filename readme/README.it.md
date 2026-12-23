@@ -33,6 +33,7 @@ Comprende:
 - 🧱 **Vista scaffali** — scaffali e AMS visuali, trascinamento, slot bloccabili, sensori di temperatura / umidità con allarmi
 - 🔄 **Impostazioni condivise** — la disposizione della vista scaffali è salvata in Home Assistant ed è identica su tutti i dispositivi
 - 🏆 **Parte social (opzione)** — missioni, TigerSquad, trofei, amici
+- 🧊 **Officina 3D (beta)** — Aggiunge alla barra laterale una vista 3D di scaffali, bobine e stampanti.
 - 📊 **Sensore statistiche** — numero di bobine, peso totale, scorte basse, bobine nell'AMS, griglia degli scaffali
 - 🌡️ **Parametri di stampa** — temperature ugello/piatto e asciugatura esposte come attributi
 - 🗑️ **Pulizia automatica** — le bobine eliminate nell'app TigerTag scompaiono da HA
@@ -95,6 +96,7 @@ Incollate il refresh token Firebase ottenuto con l'applicazione [TigerTag-Token 
 | Intervallo di aggiornamento | 5 min | Aggiornamento completo di sicurezza, poiché le modifiche arrivano in tempo reale. Minimo 5 min (raccomandazione TigerTag per limitare il carico su Firestore) |
 | Soglia di scorta bassa | 250 g | Utilizzata dal sensore statistiche e dalle schede |
 | Abilita le funzioni social e di gamification | disattivata | Missioni, TigerSquad, XP, chip, sostegno, trofei, amici, notifiche (dispositivo «TigerTag Social») |
+| Mostra l'officina 3D nella barra laterale (beta) | attivata | Aggiunge alla barra laterale una vista 3D di scaffali, bobine e stampanti. Funzione in beta: puoi disattivarla qui in qualsiasi momento. |
 
 ### 3. Aggiungere le risorse Lovelace (solo modalità YAML)
 
