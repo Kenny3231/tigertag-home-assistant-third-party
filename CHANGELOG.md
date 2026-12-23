@@ -7,6 +7,17 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.2b6] — 2026-12-23 (beta)
+
+### Améliorations
+- Fiche bobine : les emplacements de l'imprimante s'affichent comme dans la vue Racks (photo, couleur, matière).
+- Import des profils : le chemin du dossier Bambu Studio est copié au clic, prêt à coller.
+
+### Corrections
+- Fiche bobine : un filament sans puce connu de l'imprimante n'apparaît plus comme « Vide ».
+
+---
+
 ## [3.9.2b5] — 2026-12-23 (beta)
 
 ### Ajouts

@@ -7,8 +7,8 @@
  *   type: custom:tigertag-nfc-card
  *   title: Scanner NFC        # optionnel
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b5";
-import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b5";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.2b6";
+import NFC_I18N from "/tigertag_static/i18n/nfc.js?v=3.9.2b6";
 
 const tr = (hass, fr, vars) => ttTranslate(NFC_I18N, hass, fr, vars);
 const DEFAULT_TITLE = "Scanner NFC"; // valeur enregistrée dans les configs : traduite à l'affichage seulement
@@ -2006,54 +2006,46 @@ class TigerTagNfcCard extends HTMLElement {
     }
   }
 
+  /* Emplacement d'imprimante, comme en vue Racks : la bobine TigerTag, sinon ce qu'annonce l'imprimante. */
+  _paintTraySlot(slot, tiger, isCurrent) {
+    const a       = this._hass?.states?.[slot.dataset.slotEid]?.attributes || {};
+    const hex     = String(a.color || "").replace(/^#/, "").slice(0, 6);
+    const printed = !tiger && !!a.type && a.type !== "Empty" && /^[0-9a-f]{6}$/i.test(hex);
+    const hasRfid = printed && /[1-9a-f]/i.test(a.tag_uid || "");
+    const pct     = a.remain >= 0 ? a.remain : tiger ? Math.round(this._pct(tiger.weight, tiger.capacity)) : null;
+    const chip    = "position:absolute;font-size:9px;font-weight:700;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.62);color:#fff";
+    const mid     = "left:50%;transform:translateX(-50%)";
+    const type    = tiger ? tiger.material : a.type;
+
+    slot.style.border = isCurrent ? "2px solid var(--tt-green)" : "0.5px solid var(--divider-color)";
+    slot.innerHTML = (!tiger && !printed
+      ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--secondary-text-color)">${this._t("Vide")}</div>`
+      : (tiger?.img_url
+          ? `<img src="${this._esc(tiger.img_url)}" alt="" style="width:100%;height:100%;object-fit:cover;background:#fff;display:block">`
+          : `<div style="position:absolute;bottom:0;width:100%;height:${pct ?? 100}%;background:${tiger ? this._colorBackground(tiger) : "#" + hex}"></div>`)
+        + (type ? `<span style="${chip};${mid};top:5px">${this._esc(type.slice(0, 5))}</span>` : "")
+        + (pct !== null ? `<span style="${chip};${mid};bottom:4px">${pct}%</span>` : ""))
+      + (a.active ? `<span style="${chip};top:2px;right:2px;color:#6ee7b7">▶</span>` : "");
+
+    const [, , name, badge] = slot.parentElement.children;
+    name.textContent = tiger ? (tiger.name || "—") : printed ? (a.name || a.type) : "—";
+    const [bg, fg, label] = tiger
+      ? (tiger.is_plus ? ["#fff3e0", "#bf360c", "TigerTag+"] : ["#e8f5e9", "#1b5e20", "TigerTag"])
+      : hasRfid ? ["#f3e5f5", "#6a1b9a", "Bambu Lab"] : ["", "var(--secondary-text-color)", "—"];
+    badge.style.background = bg;
+    badge.style.color = fg;
+    badge.textContent = label;
+  }
+
   _refreshEmplacementTab(s) {
-    const panel = this._domPanel;
-    if (!panel) return;
-
-    panel.querySelectorAll("[data-slot-eid]").forEach(slot => {
+    // La bobine et sa jumelle viennent de bouger : hass.states n'est pas encore à jour pour elles
+    const moved = new Set([s.uid, s.twin_uid].filter(Boolean));
+    (this._domPanel || this._contentEl)?.querySelectorAll("[data-slot-eid]").forEach(slot => {
       const eid = slot.dataset.slotEid;
-      if (eid !== s.ams_entity) return;
-
-      // Bordure verte
-      slot.style.border = "2px solid var(--tt-green)";
-
-      // Vider et reconstruire le contenu du slot avec les données TigerTag
-      slot.innerHTML = "";
-
-      const pct = Math.round(this._pct(s.weight, s.capacity));
-      const col = s.color_hex || "#888888";
-
-      // Barre de remplissage
-      const fill = document.createElement("div");
-      fill.style.cssText = `position:absolute;bottom:0;width:100%;height:${pct}%;background:${col}22`;
-      slot.appendChild(fill);
-
-      // Pourcentage
-      const pctLbl = document.createElement("div");
-      pctLbl.style.cssText = `position:absolute;bottom:2px;width:100%;text-align:center;font-size:9px;font-weight:500;color:${col}`;
-      pctLbl.textContent = pct + "%";
-      slot.appendChild(pctLbl);
-
-      // Dot couleur
-      const dot = document.createElement("div");
-      dot.style.cssText = `position:absolute;top:5px;left:50%;transform:translateX(-50%);
-        width:11px;height:11px;border-radius:50%;background:${col};
-        border:0.5px solid var(--card-background-color)`;
-      slot.appendChild(dot);
-
-      // Le slot (bar-wrap) est children[1] du col
-      // Structure col.children : [0]=lbl(T4), [1]=slot(bar-wrap), [2]=name, [3]=badge
-      const colEl = slot.parentElement;
-      if (colEl) {
-        const nameLbl = colEl.children[2];
-        const badge   = colEl.children[3];
-        if (nameLbl) nameLbl.textContent = s.name || "—";
-        if (badge) {
-          badge.style.background = s.is_plus ? "#fff3e0" : "#e8f5e9";
-          badge.style.color      = s.is_plus ? "#bf360c" : "#1b5e20";
-          badge.textContent      = s.is_plus ? "TigerTag+" : "TigerTag";
-        }
-      }
+      const isCurrent = eid === s.ams_entity;
+      delete slot.dataset.slotSelected;
+      this._paintTraySlot(slot,
+        isCurrent ? s : this._allSpools().find(sp => sp.ams_entity === eid && !moved.has(sp.uid)), isCurrent);
     });
   }
 
@@ -2435,29 +2427,6 @@ class TigerTagNfcCard extends HTMLElement {
         if (isExt) { grid.style.maxWidth = "25%"; grid.style.margin = "0 auto"; }
 
         items.forEach(e => {
-          const a        = e.attributes;
-          const isCurrent = e.entity_id === s.ams_entity;
-          const isActive  = a.active;
-          const tagUid    = (a.tag_uid || "").replace(/0/g,"");
-          const hasRfid   = tagUid.length > 0;
-          const tiger     = this._allSpools().find(sp => sp.ams_entity === e.entity_id);
-          const hasTiger  = !!tiger;
-          const remain    = a.remain >= 0 ? a.remain : null;
-
-          let dotColor  = "var(--divider-color)";
-          let fillColor = "transparent";
-          if (hasTiger) {
-            dotColor  = tiger.color_hex || "#888";
-            fillColor = dotColor + "22";
-          } else if (hasRfid) {
-            let rawCol = a.tray_color || (a.cols && a.cols[0]) || "";
-            rawCol = rawCol.replace(/^#/, "").slice(0, 6);
-            dotColor  = rawCol.length === 6 ? "#" + rawCol : "#888888";
-            fillColor = dotColor + "22";
-          }
-
-          const pct = remain !== null ? remain : (hasTiger ? Math.round(this._pct(tiger.weight, tiger.capacity)) : null);
-
           const col = document.createElement("div");
           col.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer";
 
@@ -2467,63 +2436,17 @@ class TigerTagNfcCard extends HTMLElement {
 
           const slot = document.createElement("div");
           slot.dataset.slotEid = e.entity_id;
-          slot.style.cssText = `
-            width:100%;border-radius:6px;height:80px;position:relative;overflow:hidden;
-            border:${isCurrent ? "2px solid var(--tt-green)" : "0.5px solid var(--divider-color)"};
-            background:var(--secondary-background-color);
-          `;
-
-          if (pct !== null) {
-            const fill = document.createElement("div");
-            fill.style.cssText = `position:absolute;bottom:0;width:100%;height:${pct}%;background:${fillColor};transition:height .3s;`;
-            slot.appendChild(fill);
-            const pctLbl = document.createElement("div");
-            pctLbl.style.cssText = `position:absolute;bottom:2px;width:100%;text-align:center;font-size:9px;font-weight:500;color:${dotColor};`;
-            pctLbl.textContent = pct + "%";
-            slot.appendChild(pctLbl);
-          } else if (!hasRfid && !hasTiger) {
-            const emptyLbl = document.createElement("div");
-            emptyLbl.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--secondary-text-color)";
-            emptyLbl.textContent = this._t("Vide");
-            slot.appendChild(emptyLbl);
-          }
-
-          const dot = document.createElement("div");
-          dot.style.cssText = `
-            position:absolute;top:5px;left:50%;transform:translateX(-50%);
-            width:11px;height:11px;border-radius:50%;
-            background:${dotColor};border:0.5px solid var(--card-background-color);
-          `;
-          slot.appendChild(dot);
-
-          if (isActive) {
-            const act = document.createElement("div");
-            act.style.cssText = "position:absolute;top:2px;right:3px;font-size:8px;color:var(--tt-green)";
-            act.textContent = "▶";
-            slot.appendChild(act);
-          }
+          slot.style.cssText = "width:100%;border-radius:6px;height:80px;position:relative;overflow:hidden;background:var(--secondary-background-color)";
 
           const name = document.createElement("div");
           name.style.cssText = "font-size:9px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;color:var(--primary-text-color)";
-          name.textContent = hasTiger ? (tiger.name || "—") : (hasRfid ? (a.type || "Bambu") : "—");
 
           const badge = document.createElement("div");
           badge.style.cssText = "font-size:8px;padding:1px 4px;border-radius:3px;white-space:nowrap";
-          if (hasTiger) {
-            badge.style.background = tiger.is_plus ? "#fff3e0" : "#e8f5e9";
-            badge.style.color = tiger.is_plus ? "#bf360c" : "#1b5e20";
-            badge.textContent = tiger.is_plus ? "TigerTag+" : "TigerTag";
-          } else if (hasRfid) {
-            badge.style.background = "#f3e5f5";
-            badge.style.color = "#6a1b9a";
-            badge.textContent = "Bambu Lab";
-          } else {
-            badge.style.color = "var(--secondary-text-color)";
-            badge.textContent = "—";
-          }
 
           col.appendChild(lbl); col.appendChild(slot);
           col.appendChild(name); col.appendChild(badge);
+          this._paintTraySlot(slot, this._allSpools().find(sp => sp.ams_entity === e.entity_id), e.entity_id === s.ams_entity);
 
           // Clic slot → sélectionner + activer le bouton Assigner
           col.addEventListener("click", () => {
