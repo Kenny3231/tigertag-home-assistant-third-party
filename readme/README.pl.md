@@ -84,7 +84,7 @@ tokenu sesji Firebase: **nigdy nie jest zapisywane** w Home Assistant (od v3).
 Jeśli sesja wygaśnie, Home Assistant wyświetli powiadomienie „Wymagane ponowne uwierzytelnienie”.
 
 #### Tryb token
-Wklej refresh token Firebase uzyskany za pomocą aplikacji [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) (źródła: [tools/tigertag-token](../tools/tigertag-token)) dostępnej na GitHubie. W tym trybie adres e-mail jest opcjonalny.
+Wklej refresh token Firebase uzyskany za pomocą aplikacji [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) (źródła: [tools/tigertag-token](../tools/tigertag-token)) dostępnej na GitHubie. W tym trybie adres e-mail jest opcjonalny.
 
 ### 2. Opcje
 

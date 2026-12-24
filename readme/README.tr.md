@@ -84,7 +84,7 @@ almak için kullanılır: Home Assistant'a **asla kaydedilmez** (v3'ten beri).
 Oturumun süresi dolarsa Home Assistant “Yeniden kimlik doğrulama gerekli” bildirimi gösterir.
 
 #### Belirteç modu
-GitHub'da bulunan [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) uygulamasıyla (kaynak: [tools/tigertag-token](../tools/tigertag-token)) elde edilen Firebase refresh token'ı yapıştırın. Bu modda e-posta adresi isteğe bağlıdır.
+GitHub'da bulunan [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) uygulamasıyla (kaynak: [tools/tigertag-token](../tools/tigertag-token)) elde edilen Firebase refresh token'ı yapıştırın. Bu modda e-posta adresi isteğe bağlıdır.
 
 ### 2. Seçenekler
 

@@ -84,7 +84,7 @@
 Если сеанс истекает, Home Assistant показывает уведомление «Требуется повторная аутентификация».
 
 #### Режим «Токен»
-Вставьте refresh token Firebase, полученный с помощью приложения [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) (исходный код: [tools/tigertag-token](../tools/tigertag-token)), доступного на GitHub. Адрес электронной почты в этом режиме необязателен.
+Вставьте refresh token Firebase, полученный с помощью приложения [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) (исходный код: [tools/tigertag-token](../tools/tigertag-token)), доступного на GitHub. Адрес электронной почты в этом режиме необязателен.
 
 ### 2. Параметры
 

@@ -84,7 +84,7 @@ un token de sesión de Firebase: **nunca se guarda** en Home Assistant (desde la
 Si la sesión caduca, Home Assistant muestra una notificación «Se requiere volver a autenticarse».
 
 #### Modo token
-Pegue el refresh token de Firebase obtenido con la aplicación [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) (código fuente: [tools/tigertag-token](../tools/tigertag-token)) disponible en GitHub. La dirección de correo es opcional en este modo.
+Pegue el refresh token de Firebase obtenido con la aplicación [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) (código fuente: [tools/tigertag-token](../tools/tigertag-token)) disponible en GitHub. La dirección de correo es opcional en este modo.
 
 ### 2. Opciones
 

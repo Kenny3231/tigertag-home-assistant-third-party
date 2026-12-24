@@ -84,7 +84,7 @@ a Firebase session token: it is **never stored** in Home Assistant (since v3).
 If the session expires, Home Assistant shows a “Reauthentication required” notification.
 
 #### Token mode
-Paste the Firebase refresh token obtained with the [TigerTag-Token 1.1.0.exe](TigerTag-Token%201.1.0.exe) application (source: [tools/tigertag-token](tools/tigertag-token)) available on GitHub. The email address is optional in this mode.
+Paste the Firebase refresh token obtained with the [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) application (source: [tools/tigertag-token](tools/tigertag-token)) available on GitHub. The email address is optional in this mode.
 
 ### 2. Options
 
