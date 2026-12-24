@@ -7,7 +7,7 @@ import { tl } from './i18n.js';
 
 const LIVE = 2, WIDTH = 1600; // shortcut: chaque écran charge un Home Assistant complet, donc 2 au plus ; à revoir si HA permet d'afficher une vue seule
 let used = null; // portable devant lequel on est installé
-const host = document.querySelector('#ecrans'), frames = new Map(); // id du portable -> { path, el, ready }
+const host = document.querySelector('#ecrans'), frames = new Map(), sheets = new Map(); // id du portable -> { path, el, ready } ; fiche de bobine affichée par-dessus -> { el, ready }
 window.tigertag3d = true; // un tableau de bord qui contient cet atelier ne doit pas s'afficher en boucle
 const nested = (() => { try { for (let w = window; w !== w.parent;) { w = w.parent; if (w.tigertag3d) return true; } } catch { /* page d'un autre site au-dessus */ } return false; })();
 const signedIn = () => { try { return !!localStorage.getItem('hassTokens'); } catch { return false; } }; // l'application mobile garde sa connexion ailleurs : la page demanderait un mot de passe
@@ -42,6 +42,14 @@ function wallpaper([w, h], text) {
     c.fillStyle = '#c9d2d4'; c.textAlign = 'center'; let s = 30; do c.font = `600 ${s}px ${FONT}`; while (c.measureText(text).width > W * 0.9 && --s > 14); c.fillText(text, W / 2, H * 0.85);
   }) });
 }
+// fiche de la bobine posée sur le TigerPOD voisin : une page derrière l'écran, car les photos du catalogue TigerTag ne peuvent pas être peintes dans la 3D (pas d'en-tête CORS)
+const el = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
+function sheet([w, h], d) {
+  const page = el('div', 'fiche'), pic = el('div', 'photo'), info = el('div', 'infos'), pct = Math.round(Math.min(1, d.weight / (d.cap || 1000)) * 100), bar = el('div', pct < 35 ? 'jauge bas' : 'jauge'), fill = el('i', ''); page.style.width = `${WIDTH}px`; page.style.height = `${Math.round(WIDTH * h / w)}px`;
+  pic.style.background = d.fond; if (d.img) { const i = el('img', ''); Object.assign(i, { alt: '', referrerPolicy: 'no-referrer', onload: () => { pic.style.background = '#fff'; }, onerror: () => i.remove(), src: d.img }); pic.append(i); } // photo introuvable : la couleur reste
+  fill.style.width = `${pct}%`; bar.append(fill); info.append(el('small', '', tl('Sur le TigerPOD')), el('h1', '', d.name), el('p', '', [d.brand, d.material].filter(Boolean).join(' · ')), el('b', '', d.unknown ? tl('Poids inconnu') : `${d.weight} g · ${pct} %`), ...(d.unknown ? [] : [bar]), el('p', '', `${tl('Buse')} ${d.nozzle} °C`), el('p', '', `${tl('Plateau')} ${d.bed} °C`));
+  page.append(pic, info); return page;
+}
 // sans l'extension « kiosk-mode », on retire le menu et la barre de titre de la page affichée ; structure inconnue : ils restent, sans gêner
 export function strip(doc) {
   const main = doc.querySelector('home-assistant')?.shadowRoot?.querySelector('home-assistant-main'), drawer = main?.shadowRoot?.querySelector('ha-drawer'), root = drawer?.querySelector('ha-panel-lovelace')?.shadowRoot?.querySelector('hui-root')?.shadowRoot;
@@ -59,9 +67,10 @@ export function syncScreens(gear, h) {
     let n = 0; const look = () => { if (!el.isConnected) return; let ok = false; try { ok = strip(el.contentDocument); } catch { /* pas encore chargée */ } if (ok || ++n > 60) f.ready = true; else setTimeout(look, 500); };
     host.append(el); frames.set(g.o.id, f);
   }
+  for (const [id, f] of sheets) if (!all.some(g => g.o.id === id)) { f.el.remove(); sheets.delete(id); }
   for (const g of all) {
-    const f = frames.get(g.o.id), text = f ? tl('Chargement…') : !g.o.web && !PATH.test(g.o.dash || '') ? '' : can || g.o.web ? tl`${LIVE} écrans allumés au plus` : tl('Tableau de bord indisponible ici'), key = f?.ready ? 'live' : g.o.off ? 'off' : text;
-    if (g.shown === key) continue; g.shown = key; const old = g.screen.material; g.screen.material = f?.ready ? HOLE : g.o.off ? new THREE.MeshBasicMaterial({ color: 0x030304 }) : wallpaper(g.view, text); if (old !== HOLE) { old.map?.dispose(); old.dispose(); } changed = true;
+    const f = frames.get(g.o.id), text = f ? tl('Chargement…') : !g.o.web && !PATH.test(g.o.dash || '') ? '' : can || g.o.web ? tl`${LIVE} écrans allumés au plus` : tl('Tableau de bord indisponible ici'), card = g.o.id !== used && g.card, key = card ? JSON.stringify(card) : f?.ready ? 'live' : g.o.off ? 'off' : text;
+    if (g.shown === key) continue; g.shown = key; sheets.get(g.o.id)?.el.remove(); sheets.delete(g.o.id); if (card && host) { const page = sheet(g.view, card); host.append(page); sheets.set(g.o.id, { el: page, ready: true }); } const old = g.screen.material; g.screen.material = card || f?.ready ? HOLE : g.o.off ? new THREE.MeshBasicMaterial({ color: 0x030304 }) : wallpaper(g.view, text); if (old !== HOLE) { old.map?.dispose(); old.dispose(); } changed = true;
   }
   return changed;
 }
@@ -72,8 +81,8 @@ export function openScreen(id) { used = id; host.inert = !id; for (const [k, f] 
 
 const mat = new THREE.Matrix4(), flat = new THREE.Matrix4(), v = new THREE.Vector3(), n = new THREE.Vector3();
 export function placeScreens(gear, camera, photo) { // à chaque image : la page suit l'écran, avec la même perspective
-  for (const [id, f] of frames) {
-    const g = gear.get(id), s = g?.screen; let on = !!s && f.ready && !photo;
+  for (const [id, f] of [...frames, ...sheets]) {
+    const g = gear.get(id), s = g?.screen; let on = !!s && f.ready && !photo && (sheets.get(id) || f) === f; // la fiche cache la page
     if (on) { v.setFromMatrixPosition(s.matrixWorld); n.set(0, 0, 1).transformDirection(s.matrixWorld); on = n.dot(v.clone().sub(camera.position)) < 0; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) on &&= v.set(x * g.view[0] / 2, y * g.view[1] / 2, 0).applyMatrix4(s.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z < -camera.near; }
     const show = on ? 'visible' : 'hidden'; if (f.el.style.visibility !== show) f.el.style.visibility = show; if (!on) continue; // pas display: none, qui arrêterait la page
     const k = g.view[0] / WIDTH, W = innerWidth / 2, H = innerHeight / 2; mat.set(W, 0, 0, W, 0, -H, 0, H, 0, 0, 0, 0, 0, 0, 0, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(s.matrixWorld).multiply(flat.set(k, 0, 0, -g.view[0] / 2, 0, -k, 0, g.view[1] / 2, 0, 0, 1, 0, 0, 0, 0, 1));

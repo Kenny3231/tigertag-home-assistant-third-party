@@ -42,7 +42,7 @@ from .helpers import (
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.10.0b5"
+INTEGRATION_VERSION = "3.10.0b6"
 
 _DIAGNOSTIC_ACCOUNT_SENSORS = frozenset({"balances", "puces", "puces_certifiees", "soutien"})
 

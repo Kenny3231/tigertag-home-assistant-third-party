@@ -1,7 +1,7 @@
 // Une imprimante et son AMS : trajet du filament, bobine qui tourne, pièce qui monte.
 import * as THREE from 'three';
 import * as T from './textures.js';
-import { M, phys, glass, reg, box, rod, plate, FONT } from './parts.js';
+import { M, phys, glass, glow, reg, box, rod, plate, FONT } from './parts.js';
 import { buildPrinter } from './printers.js';
 import { buildAms } from './ams.js';
 import { liftOn, R_OUT } from './spool.js';
@@ -55,7 +55,7 @@ function barrier(p, why) {
   };
   const line = (a, b, off, sag = 0.05) => { const pts = [], ns = []; for (let i = 0; i <= 24; i++) { const f = i / 24; pts.push(a.clone().lerp(b, f).add(V(0, -sag * Math.sin(Math.PI * f), 0))); ns.push(V(0, 0, 1)); } strip(pts, ns, TW, off); };
   const cord = (a, b) => { const m = rod(g, M.rubber, 0.012, a.distanceTo(b), 'y', 0, 0, 0, 6); m.position.copy(a).lerp(b, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); };
-  const [title, sub] = { 'Hors service': [tl('HORS SERVICE'), tl('Ne pas utiliser')], 'Hors ligne': [tl('HORS LIGNE'), tl('Imprimante éteinte ou injoignable')], 'Erreur': [tl('ERREUR'), tl('Vérifier l’imprimante')] }[why] || [String(why).toUpperCase(), ''];
+  const [title, sub] = { 'Hors service': [tl('HORS SERVICE'), tl('Ne pas utiliser')], 'Hors ligne': [tl('HORS LIGNE'), tl('Imprimante éteinte ou injoignable')] }[why] || [String(why).toUpperCase(), ''];
   const panel = (x, y, z, pw) => {
     const ph = pw * 0.34; box(g, M.black, pw + 0.08, ph + 0.08, 0.03, x, y, z, 0.01);
     plate(g, pw, ph, x, y, z + 0.019, (c, cw, ch) => { c.fillStyle = '#ffd000'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#121212'; c.lineWidth = ch * 0.04; c.strokeRect(ch * 0.06, ch * 0.06, cw - ch * 0.12, ch - ch * 0.12); c.fillStyle = '#121212'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${ch * 0.34}px ${FONT}`; c.fillText(title, cw / 2, ch * 0.36, cw * 0.86); c.font = `400 ${ch * 0.15}px ${FONT}`; c.fillText(sub, cw / 2, ch * 0.64, cw * 0.86); c.font = `600 ${ch * 0.1}px ${FONT}`; c.fillText(name, cw / 2, ch * 0.84); }, 300);
@@ -82,6 +82,12 @@ function barrier(p, why) {
   return g;
 }
 
+// « ! » en volume au-dessus de la machine : rouge, erreur d'impression ; orange, alerte
+function incident(red) {
+  const g = new THREE.Group(), m = g.userData.glow = Object.assign(glow(red ? 0xff0000 : 0xff5a00, 0.8), { roughness: 1, specularIntensity: 0 }), add = (geo, y, mat) => { const q = new THREE.Mesh(geo, mat); q.position.y = y; g.add(q); return q; };
+  add(new THREE.CylinderGeometry(0.21, 0.1, 0.85, 32), 0.75, m); add(new THREE.SphereGeometry(0.15, 32, 20), 0.12, m); add(new THREE.SphereGeometry(0.7, 12, 8), 0.6).visible = false; return g; // la sphère cachée agrandit la zone de survol
+}
+
 export class Machine {
   // ams : un modèle ou une liste (deux au plus) ; mount : 'cote' ou 'etagere' ; seconds : durée d'une impression complète à l'écran
   constructor({ printer, ams, mount = 'cote', ext = false, seconds = 900, progress = 0.62 }) {
@@ -93,7 +99,7 @@ export class Machine {
       for (const q of [-1, 1]) { const x = q * (w / 2 - 0.35); box(this.group, M.powder, 0.14, 0.1, z + 1.3 - back, x, y - 0.17, (z + 1.3 + back) / 2, 0.02); box(this.group, M.powder, 0.14, 0.9, 0.08, x, y - 0.55, back + 0.04, 0.02); }
     }
     this.slots = this.units.flatMap((u, unit) => u.slots.map((s, tray) => ({ ...s, unit, tray, base: s.base.clone().add(u.group.position) }))); this.pivot = a.pivot; this.leds = this.units.flatMap(u => u.leds);
-    this.ext = null; this.live = null; this.hs = '';
+    this.ext = null; this.live = null; this.hs = this.taped = this.mark = ''; this.sign = null;
     if (ext) { // support de bobine externe : au-dessus du portique (série A) ou sur le flanc droit
       const e = holder(printer), at = V(e.x, e.y, e.z), hw = p.t.W / 2, grey = phys({ color: 0x3f4347, roughness: 0.45 }); let feed;
       if (p.t.open) { box(this.group, grey, 0.1, e.y - p.t.H + 0.3, 0.42, e.x + 0.56, (e.y + p.t.H) / 2, e.z, 0.03); box(this.group, grey, 0.9, 0.08, 0.42, e.x + 0.2, p.t.H + 0.03, e.z, 0.03); feed = [V(e.x, p.t.H + 0.3, e.z + 1.15)]; }
@@ -110,6 +116,7 @@ export class Machine {
     this.map = stripes.clone(); this.map.needsUpdate = true;
     this.part = reg(new THREE.Mesh(new THREE.BufferGeometry(), phys({ vertexColors: true, roughness: 0.36, clearcoat: 0.1, side: THREE.DoubleSide, map: T.strandMap.clone(), normalMap: T.strandNormal.clone(), normalScale: new THREE.Vector2(0.25, 0.25) }))); p.bed.add(this.part); this.part.position.z = p.t.open ? 0 : 0.1; // milieu du plateau dessiné
     this.edge = reg(new THREE.Mesh(new THREE.BufferGeometry(), this.part.material)); this.edge.position.copy(this.part.position); p.bed.add(this.edge); // bord et dessus de la couche en cours
+    this.high = Math.max(new THREE.Box3().setFromObject(this.group).max.y, ...this.slots.map(s => s.base.y + (s.hub ? 1 : 2) * R_OUT)); // bobines comprises
     this.head = { x: 0, z: 0 }; this.lap = this.step0 = this.along = 0; this.actual = null; this.wish = 'vase'; this.tint = {}; this.fresh(); this.refresh();
   }
   // points du trajet : bobine, moteur d'avance, tube, tête
@@ -166,9 +173,16 @@ export class Machine {
   // live : état lu dans HA (ha.js) ou null ; hs : raison de mise hors service, vide si l'imprimante est utilisable
   status(live, hs) {
     const key = JSON.stringify([live, hs]); if (key === this.told) return false; this.told = key; this.live = live;
-    if (hs !== this.hs) { this.hs = hs; if (this.tape) { this.group.remove(this.tape); this.tape.traverse(o => { o.geometry?.dispose(); o.userData.tex?.dispose(); }); this.tape = null; } if (hs) this.group.add(this.tape = barrier(this.printer, hs)); }
+    const taped = hs === 'Erreur' ? '' : hs, mark = taped ? '' : live?.error ? 'rouge' : live?.alert ? 'orange' : ''; this.hs = hs; // rubalise : injoignable ou hors service ; un incident a son « ! »
+    if (mark !== this.mark) { this.mark = mark; if (this.sign) { this.group.remove(this.sign); this.sign.traverse(o => o.geometry?.dispose()); this.sign.userData.glow.dispose(); this.sign = null; } if (mark) { this.group.add(this.sign = incident(mark === 'rouge')); this.sign.position.set(0, this.high + 0.35, 0.4); } }
+    if (taped !== this.taped) { this.taped = taped; if (this.tape) { this.group.remove(this.tape); this.tape.traverse(o => { o.geometry?.dispose(); o.userData.tex?.dispose(); }); this.tape = null; } if (taped) this.group.add(this.tape = barrier(this.printer, taped)); }
     if (live && !live.off && live.pct !== null) { const p = Math.max(0.01, Math.min(1, live.pct / 100)); if (p < this.progress - 0.02) { const l = this.loaded[this.active]; this.bands = l ? [{ y: 0, color: new THREE.Color(l.color) }] : []; } this.progress = p; }
     this.layer = -1; this.pose(); this.grow(); return true;
+  }
+  signal(dt, time) { // porte et « ! » ; vrai tant que la porte bouge
+    if (this.sign && !calm) { const k = (1 - Math.cos(time * 2 * Math.PI / (this.mark === 'rouge' ? 1.1 : 1.8))) / 2; this.sign.position.y = this.high + 0.35 + 0.12 * k; this.sign.userData.glow.emissiveIntensity = 0.45 + 0.65 * k; }
+    const d = this.printer.door; if (!d) return false; const cur = d.rotation.y, goal = this.live?.door && !this.taped ? -1.75 : 0; if (cur === goal) return false;
+    d.rotation.y = calm || Math.abs(goal - cur) < 0.002 ? goal : cur + (goal - cur) * (1 - Math.exp(-dt * 5)); return true;
   }
   feed(i) { this.wanted = i; } // une seule bobine à la fois : l'ancienne se rembobine avant que la suivante sorte
   get piece() { return this.actual || model(this.wish); }

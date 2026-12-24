@@ -7,6 +7,24 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b6] — 2026-12-24 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : la porte d'une imprimante Bambu Lab s'ouvre et se ferme en même temps que la vraie, sur les modèles qui ont un capteur de porte.
+- Atelier 3D : un « ! » signale un incident au-dessus de l'imprimante, rouge pour une erreur d'impression, orange pour une alerte. Le message s'affiche au survol et dans la liste. La rubalise est réservée aux imprimantes hors ligne ou hors service.
+- Atelier 3D : une bobine posée sur le TigerPOD affiche sa fiche, avec sa photo, sur l'ordinateur de la même table ou, à défaut, sur le plus proche.
+- Atelier 3D : le TigerSpool affiche l'imprimante de sa table ou, à défaut, celle dont l'AMS est le plus proche.
+
+### Corrections
+- Atelier 3D : à la première ouverture, la pièce contient vos imprimantes et vos AMS Bambu Lab, et non plus ceux de la démo. Un aménagement déjà enregistré ne change pas.
+- Atelier 3D : tant que TigerTag n'a pas répondu, la page le dit et reste sans bobine, au lieu de montrer celles de la démo.
+- Atelier 3D : sans profil TigerSquad, l'affiche ne montre plus le niveau et l'XP de la démo.
+- Atelier 3D : sans imprimante Bambu Lab, la page n'affiche plus « Démo : rien n'est envoyé à Home Assistant », alors que les déplacements étaient bien enregistrés.
+
+---
+
 ## [3.10.0b5] — 2026-12-24 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

@@ -71,11 +71,12 @@ function closed(t, g) {
 
   // porte : verre presque noir, à fleur, liseré opaque
   const smoked = glass(0x050607, 0.52), dh = H - band - low, dy = y0 + low + dh / 2, z = hd + 0.012, fr = rr(fw, dh, 0.03); fr.holes.push(rr(fw - 0.2, dh - 0.16, 0.05, THREE.Path));
-  extr(g, M.gloss, fr, 0.024, fx, dy, z, 0); box(g, smoked, fw - 0.18, dh - 0.14, 0.02, fx, dy, z, 0);
+  const door = out.door = new THREE.Group(), leaf = new THREE.Group(); door.position.set(fx - fw / 2, 0, z); leaf.position.set(fw / 2 - fx, 0, -z); door.add(leaf); g.add(door); // charnière à gauche, poignée à droite
+  extr(leaf, M.gloss, fr, 0.024, fx, dy, z, 0); box(leaf, smoked, fw - 0.18, dh - 0.14, 0.02, fx, dy, z, 0);
   const ex = fx + fw / 2; // bord de la porte, côté poignée
-  if (t.tools) box(g, M.black, 0.14, 1.15, 0.14, ex - 0.12, dy + 0.05, z + 0.1, 0.05);
-  else if (glassy) box(g, M.black, 0.12, 1.1, 0.1, ex - 0.08, y0 + H * 0.47, z + 0.06, 0.04);
-  else { box(g, M.white, 0.5, 0.17, 0.09, ex - 0.18, y0 + H * 0.52, z + 0.06, 0.08); plate(g, 0.38, 0.09, ex - 0.18, y0 + H * 0.52, z + 0.107, HANDLE, 300); }
+  if (t.tools) box(leaf, M.black, 0.14, 1.15, 0.14, ex - 0.12, dy + 0.05, z + 0.1, 0.05);
+  else if (glassy) box(leaf, M.black, 0.12, 1.1, 0.1, ex - 0.08, y0 + H * 0.47, z + 0.06, 0.04);
+  else { box(leaf, M.white, 0.5, 0.17, 0.09, ex - 0.18, y0 + H * 0.52, z + 0.06, 0.08); plate(leaf, 0.38, 0.09, ex - 0.18, y0 + H * 0.52, z + 0.107, HANDLE, 300); }
   cut(g, 1.6, 0.25, ex - 0.85, top - 0.22, hd + 0.014, BADGE(t.name === 'X1C' ? 'X1-Carbon' : t.name, light ? '#e2e5e7' : '#2b2d30'));
   if (glassy) out.screen = screenOn(g, 1.02, -hw + cl + 0.68, top - 0.44, hd + 0.012);
   else {

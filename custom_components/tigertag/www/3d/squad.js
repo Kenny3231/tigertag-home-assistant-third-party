@@ -19,14 +19,14 @@ export const hasAccount = () => account;
 export function setPrefs(p) { Object.assign(prefs, p); try { localStorage.setItem('affiche', JSON.stringify(prefs)); } catch { /* navigation privée : le choix vaut pour cette visite */ } }
 // L'hébergeur de la photo TigerTag refuse son usage dans une texture. Comme le widget, on l'affiche donc avec une balise image : elle est derrière la vue 3D, et l'affiche est percée à cet endroit.
 const me = typeof document === 'undefined' ? null : document.querySelector('#me');
-export async function setSquad(p) { Object.assign(SQUAD, { name: p.name, xp: p.xp, tier: p.tier }); if (!p.photo || !me) { account = false; return; } if (me.src !== p.photo) { me.src = p.photo; try { await me.decode(); account = true; } catch { account = false; me.removeAttribute('src'); } } }
+export async function setSquad(p) { Object.assign(SQUAD, { name: p.name || 'TigerTag', xp: p.xp, tier: p.tier }); if (!p.photo || !me) { account = false; return; } if (me.src !== p.photo) { me.src = p.photo; try { await me.decode(); account = true; } catch { account = false; me.removeAttribute('src'); } } }
 const mine = () => account && prefs.photo === 'compte';
 function hole(p, x, y, z, r, lit) { // disque percé : son opacité rend la lumière et les ombres de la pièce sur la photo
   const m = new THREE.MeshLambertMaterial(lit ? { color: 0, emissive: 0xffffff } : { color: 0xffffff });
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - clamp(pow(dot(outgoingLight, vec3(0.3333)), 0.42), 0.0, 1.0));').replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', ''); };
   const d = new THREE.Mesh(new THREE.CircleGeometry(r, 72), m); d.position.set(x, y, z); d.receiveShadow = true; d.userData.face = r; p.add(d);
 }
-const xp = () => `${SQUAD.xp.toLocaleString(locale)} XP`;
+const none = () => SQUAD.xp === null, level = t => none() ? '' : tl`Niveau ${t.name}`, xp = () => none() ? '' : `${SQUAD.xp.toLocaleString(locale)} XP`; // xp null : compte sans TigerSquad, ni niveau ni badge
 
 const fit = (c, img, x, y, w, h) => { if (!img) return; const k = Math.min(w / img.width, h / img.height); c.drawImage(img, x - img.width * k / 2, y - img.height * k / 2, img.width * k, img.height * k); };
 function words(c, str, x, y, size, color, max) { c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${size}px ${FONT}`; const w = c.measureText(str).width; if (w > max) c.font = `700 ${size * max / w}px ${FONT}`; c.fillText(str, x, y); }
@@ -43,8 +43,8 @@ function poster(id, worn) {
     c.strokeStyle = t.color; c.lineWidth = w * 0.008; c.strokeRect(w * 0.04, w * 0.04, w * 0.92, h - w * 0.08);
     words(c, 'TIGERSQUAD', w / 2, h * 0.1, w * 0.13, '#fff', w * 0.8);
     portrait(c, w / 2, h * 0.36, w * 0.29, t); c.lineWidth = w * 0.018; c.beginPath(); c.arc(w / 2, h * 0.36, w * 0.29, 0, 7); c.stroke();
-    if (!mine()) fit(c, badge[id], w * 0.76, h * 0.5, w * 0.34, w * 0.34);
-    words(c, SQUAD.name, w / 2, h * 0.655, w * 0.085, '#fff', w * 0.8); words(c, tl`Niveau ${t.name}`, w / 2, h * 0.715, w * 0.06, t.color, w * 0.8);
+    if (!mine() && !none()) fit(c, badge[id], w * 0.76, h * 0.5, w * 0.34, w * 0.34);
+    words(c, SQUAD.name, w / 2, h * 0.655, w * 0.085, '#fff', w * 0.8); words(c, level(t), w / 2, h * 0.715, w * 0.06, t.color, w * 0.8);
     words(c, xp(), w / 2, h * 0.805, w * 0.15, t.color, w * 0.84); fit(c, logo, w / 2, h * 0.91, w * 0.3, h * 0.105);
     if (worn) { c.globalAlpha = 0.35; for (let i = 0; i < 260; i++) { const e = T.rnd() < 0.5; c.fillStyle = T.rnd() < 0.5 ? '#6b4a33' : '#9aa0a3'; c.fillRect(e ? (T.rnd() < 0.5 ? T.rnd() ** 3 * w * 0.2 : w - T.rnd() ** 3 * w * 0.2) : T.rnd() * w, T.rnd() * h, 1 + T.rnd() * 7, 1 + T.rnd() * 5); } c.globalAlpha = 1; }
   };
@@ -71,9 +71,9 @@ export function buildSign(style, id) {
     tube(Array.from({ length: 24 }, (_, i) => [Math.cos(i / 12 * Math.PI) * 1.2, 0.62 + Math.sin(i / 12 * Math.PI) * 1.2]), true, glow(0xffffff, 1.3));
     const sticker = (w, h, x, y, zz, draw, k) => { const p = plate(g, w, h, x, y, zz, draw, 220, { glow: k }); Object.assign(p.material, { map: p.userData.tex, alphaTest: 0.5, roughness: 1 }); glassMeshes.push(p); return p; };
     if (mine()) hole(g, 0, 0.62, 0.2, 1.15, true); else sticker(2.3, 2.3, 0, 0.62, 0.2, (q, w) => portrait(q, w / 2, w / 2, w / 2 - 2, t), 0.75);
-    sticker(1.5, 1.5, 1.0, -0.35, 0.36, (q, w) => fit(q, badge[id], w / 2, w / 2, w, w), 0.85);
+    if (!none()) sticker(1.5, 1.5, 1.0, -0.35, 0.36, (q, w) => fit(q, badge[id], w / 2, w / 2, w, w), 0.85);
     const light = (str, y, size, w, col) => sticker(w, size * 1.3, 0, y, z, (q, a, b) => { words(q, str, a / 2, b / 2, size * 220, col, a * 0.98); q.globalCompositeOperation = 'source-atop'; const m = q.createLinearGradient(0, 0, 0, b); m.addColorStop(0.2, '#ffffff00'); m.addColorStop(0.5, '#ffffff55'); m.addColorStop(0.8, '#ffffff00'); q.fillStyle = m; q.fillRect(0, 0, a, b); }, 1.15);
-    light('TIGERSQUAD', 2.14, 0.38, 2.15, '#ffffff'); light(SQUAD.name, -0.98, 0.36, 2.6, '#ffffff'); light(tl`Niveau ${t.name}`, -1.4, 0.3, 2.6, t.neon); light(xp(), -1.98, 0.6, 2.2, t.neon);
+    light('TIGERSQUAD', 2.14, 0.38, 2.15, '#ffffff'); light(SQUAD.name, -0.98, 0.36, 2.6, '#ffffff'); light(level(t), -1.4, 0.3, 2.6, t.neon); light(xp(), -1.98, 0.6, 2.2, t.neon);
     for (const [x, y] of [[-2.3, 1.2], [2.3, 1.2], [-2.3, -1.2], [2.3, -1.2]]) rod(g, M.black, 0.035, z, 'z', x * 1.166, y, z / 2, 10); // entretoises
     const l = new THREE.PointLight(c, 14, 16, 2); l.position.set(0, 0, 1.1); g.add(l);
   }

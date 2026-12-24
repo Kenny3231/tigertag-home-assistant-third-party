@@ -7,7 +7,7 @@ const BUSY = { running: 'Impression', pause: 'En pause', prepare: 'Préparation'
 
 export function hass() { try { return window.parent !== window ? window.parent.document.querySelector('home-assistant')?.hass || null : null; } catch { return null; } } // page d'un autre site : accès refusé par le navigateur
 
-// une entrée par imprimante, dans l'ordre des noms : { model, status, off, error, alert, pct, left (minutes), nozzle, bed, chamber, layer, layers }
+// une entrée par imprimante, dans l'ordre des noms : { model, status, off, error, alert, why (texte de l'incident), door, pct, left (minutes), nozzle, bed, chamber, layer, layers }
 export function printers(h) {
   const by = {};
   for (const e of Object.values(h.entities || {})) if (e.platform === 'bambu_lab' && e.translation_key && e.device_id) (by[e.device_id] ??= {})[e.translation_key] = h.states[e.entity_id];
@@ -15,10 +15,13 @@ export function printers(h) {
     const d = h.devices[id] || {}, on = s => s?.state === 'on', num = s => { const v = parseFloat(s?.state); return Number.isFinite(v) ? v : null; };
     const temp = (a, b) => num(a) === null ? null : `${Math.round(num(a))}${num(b) ? ` / ${Math.round(num(b))}` : ''} ${a.attributes.unit_of_measurement || '°C'}`;
     const st = k.print_status.state, off = ['offline', 'unavailable', 'unknown'].includes(st) || k.online?.state === 'off', u = k.remaining_time?.attributes.unit_of_measurement, t = num(k.remaining_time);
-    return { id, model: plain(d.model), name: d.name_by_user || d.name || '', off, running: st === 'running', error: !off && (on(k.print_error) || st === 'failed'), alert: !off && on(k.hms_errors), status: off ? 'Hors ligne' : BUSY[st] || st,
+    const error = !off && on(k.print_error), hms = !off && on(k.hms_errors) ? k.hms_errors.attributes : {}, all = Object.keys(hms).filter(n => /^\d+-Error$/.test(n)), told = all.filter(n => hms[n.replace('Error', 'Severity')] !== 'info').map(n => hms[n]); // une simple information n'est pas un incident
+    return { id, model: plain(d.model), name: d.name_by_user || d.name || '', off, running: st === 'running', error, alert: !off && on(k.hms_errors) && (!all.length || told.length > 0), why: [...new Set([error && k.print_error.attributes.error, ...told])].filter(Boolean).join(' · '), door: !off && on(k.door_open), status: off ? 'Hors ligne' : BUSY[st] || st,
       pct: num(k.print_progress), left: t === null ? null : Math.round(t * (u === 'h' ? 60 : u === 's' ? 1 / 60 : 1)), nozzle: temp(k.nozzle_temp, k.target_nozzle_temp), bed: temp(k.bed_temp, k.target_bed_temp), chamber: temp(k.chamber_temp), layer: num(k.current_layer), layers: num(k.total_layers), task: ['unknown', 'unavailable'].includes(k.subtask_name?.state) ? '' : k.subtask_name?.state || '', mapping: k.subtask_name?.attributes.ams_mapping || null };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
+// modèle et AMS de chaque imprimante, dans le même ordre que printers() et trays()
+export const owned = h => printers(h).map(p => ({ model: p.model, ams: Object.values(h.devices).filter(d => d.via_device_id === p.id && /^ams/i.test(d.model || '')).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })).map(d => plain(d.model)) }));
 // la première P2S de l'atelier prend la première P2S de HA, la deuxième la suivante… shortcut: par ordre de nom, un choix à la main servira si deux modèles identiques sont mélangés
 export function match(models, list) { const left = [...list]; return models.map(m => { const i = left.findIndex(p => p.model === plain(m)); return i < 0 ? null : left.splice(i, 1)[0]; }); }
 export const duration = m => m === null ? '' : m < 60 ? tl`${m} min` : tl`${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;

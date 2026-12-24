@@ -244,5 +244,17 @@ function equip(l) {
 }
 const read = key => { try { const l = JSON.parse(localStorage.getItem(key)); if (!l) return null; l.racks ??= structuredClone(LAYOUT.racks); if (!l.gear) equip(l); return valid(l) ? l : null; } catch { return null; } }; // illisible ou d'une version trop ancienne
 const HA = 'amenagement-ha', DEMO = 'amenagement'; // celui de HA porte les racks TigerTag, il ne se mélange pas à la démo
-export const load = ha => (ha && read(HA)) || read(DEMO) || structuredClone(LAYOUT);
+// première ouverture dans Home Assistant : la pièce part des imprimantes et des AMS de l'utilisateur, jamais de ceux de la démo
+const UNITS = { ams: 'ams1', ams2pro: 'ams2', amsht: 'ht', amslite: 'lite', ams3h: 'h3', ams3p: 'p3' };
+export function starter(list) {
+  let l = { ...structuredClone(LAYOUT), printers: [], racks: [], order: ['f1'] };
+  for (const { model, ams } of list) {
+    const key = Object.keys(PRINTERS).find(k => PRINTERS[k].name.toLowerCase().replace(/[^a-z0-9]/g, '') === model); if (!key || l.printers.length >= MAX.printers) continue; // modèle absent du catalogue
+    const can = PRINTERS[key].ams, own = ams.map(a => can.includes(UNITS[a]) ? UNITS[a] : a === 'ams' && can.includes('ams2') ? 'ams2' : null), n = own.includes(null) ? own.indexOf(null) : own.length, f = newId(l.furniture, 'f');
+    const tries = [2, 1, 0].filter(k => k <= n || !k).flatMap(k => [...l.furniture.map(o => o.id), f].map(on => { const t = structuredClone(l); if (on === f) t.furniture.push({ id: f, type: 'table' }); t.printers.push({ id: newId(l.printers, 'm'), on, printer: key, ams: own.slice(0, k), mount: 'cote', ext: true }); return t; }));
+    l = tries.find(valid) || l;
+  }
+  return l;
+}
+export const load = (ha, list) => ha ? read(HA) || starter(list) : read(DEMO) || structuredClone(LAYOUT);
 export const save = (l, ha) => localStorage.setItem(ha ? HA : DEMO, JSON.stringify(l));
