@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { MASCOTTE } from './mascotte.js';
 import { M, phys, glow, printed, box, rod, extr, rr, side, plate, cut, drawLogo, cable, FONT } from './parts.js';
+import { PORTABLES } from './portables.js';
 import { tl } from './i18n.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GREEN = '#2fd08a', AMBER = '#f2a93b', INK = '#15171b', CARD = '#20232a', DIM = '#8d939c';
@@ -172,6 +173,7 @@ export const GEAR = {
   touch: { name: 'Tiger Touch', build: tigerTouch, rect: [-0.72, 0.72, -0.5, 0.34], h: 1.03, c: ['#e8e8e4'], names: [tl('Coque')], turn: -15 },
   mascotte: { ...MASCOTTE, h: 1.2, free: true, grow: [0.4, 4] }, // free : se pose aussi par terre et sur un rangement ; grow : tailles possibles
   nuancier: { name: tl('Nuancier'), build: swatch, wall: true, size: o => [(+o.w || 8) + 0.4, (+o.w || 8) * 0.17 + 0.4], c: ['#17181a'], names: [tl('Cadre')] },
+  ...PORTABLES,
   lampe: { name: tl('Lampe'), build: lamp, rect: [-0.65, 0.65, -0.65, 0.65], h: 4.1, c: ['#c8401f'], names: [tl('Couleur')], turn: 0 },
   tapis: { name: tl('Tapis de découpe'), build: cuttingMat, rect: [-1.52, 1.52, -1.07, 1.07], h: 0.2, c: ['#1d5a45'], names: [tl('Couleur')], turn: 0 },
   benchy: { name: 'Benchy', build: benchy, rect: [-0.32, 0.34, -0.18, 0.18], h: 0.5, c: ['#e06a1c'], names: [tl('Couleur')], turn: -30 },

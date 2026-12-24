@@ -16,6 +16,8 @@ import { GEAR, bandAt, onReset } from './gear.js';
 import { PRINTERS, BRANDS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
 import { MODELS, current } from './pieces.js';
+import { PORTABLES } from './portables.js';
+import { dashboards, views, address, syncScreens, placeScreens, screenOf, openScreen, reload } from './ecrans.js';
 import { fixed as hung, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
 import { TYPES, flatTop } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
@@ -23,7 +25,7 @@ import { hass, printers as readPrinters, match, duration, working, trays, stock,
 import { glassMeshes, ROD } from './parts.js';
 import { drawProbes, pulse } from './sondes.js';
 import { roomEnvironment } from './textures.js';
-import { tl, num, hm } from './i18n.js';
+import { tl, num, hm, lang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -190,7 +192,7 @@ function ask(s, sl, occ) {
 }
 
 // ── Interface ───────────────────────────────────────────────────────────────
-const FILTERS = [[tl('Tout'), () => true], [tl('Stock faible'), d => d.weight < LOW_STOCK], ['PLA', d => /PLA/.test(d.material)], ['PETG', d => d.material === 'PETG'], [tl('Non rangées'), d => d.slot.startsWith('table')], [tl('Dans l’AMS'), d => d.slot.startsWith('ams') && !d.slot.includes(':ext:')]];
+const FILTERS = [[tl('Tout'), () => true], [tl('Stock faible'), d => d.weight < LOW_STOCK && !d.id.startsWith('ams:')], ['PLA', d => /PLA/.test(d.material)], ['PETG', d => d.material === 'PETG'], [tl('Non rangées'), d => d.slot.startsWith('table')], [tl('Dans l’AMS'), d => d.slot.startsWith('ams') && !d.slot.includes(':ext:')]];
 let filter = 0;
 FILTERS.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { filter = i; refresh(); }; $('#filters').append(b); });
 { const b = document.createElement('button'); b.id = 'f-color'; b.textContent = tl('✕ Couleur'); b.hidden = true; b.onclick = () => { zone = null; refresh(); }; $('#filters').append(b); }
@@ -203,7 +205,7 @@ const inZone = d => !zone || colorsOf(d).map(hsl).some(c => zone.mode === 'mono'
 const printerInfo = m => { const l = m.live, on = !m.hs && (!l || working(l)), pct = m.hs ? null : l ? on ? l.pct ?? 0 : 0 : Math.round(m.progress * 100), left = !on ? null : l ? l.left : Math.round((1 - m.progress) * 180), end = left === null ? null : new Date(Date.now() + left * 60000); return { name: m.name, status: m.hs || l?.status || 'Impression', bad: !!m.hs, running: on, pct, left: left === null ? '' : duration(left), end: end && hm(end), layers: !on ? '' : l ? l.layers ? `${l.layer ?? 0} / ${l.layers}` : '' : `${m.at} / ${m.piece.layers}`, nozzle: m.hs ? null : l ? l.nozzle : '220 °C', bed: m.hs ? null : l ? l.bed : '55 °C', chamber: m.hs ? null : l?.chamber }; };
 function screens() {
   for (const g of gear.values()) {
-    if (!g.screen) continue; let s = null; const o = g.o;
+    if (!g.screen || g.sees === 'dash') continue; let s = null; const o = g.o;
     if (g.sees === 'spool') { const d = at(`table:${o.id}`)?.data; s = { spool: d && { name: d.name, brand: d.brand, material: d.material, color: d.color, colors: d.colors, weight: d.weight, cap: d.cap, unknown: d.unknown, nozzle: d.nozzle, bed: d.bed } }; }
     if (g.sees === 'printer') { const m = machines.find(m => m.id === o.printer) || machines.filter(m => placed.printers.find(p => p.id === m.id).on === o.on).sort((a, b) => Math.abs(a.group.position.x - o.x) - Math.abs(b.group.position.x - o.x))[0] || machines[0]; s = m ? { printer: m.name, slots: m.slots.map(q => { const d = at(`ams:${m.id}:${q.unit}:${q.tray}`)?.data; return { unit: q.unit, ext: !!q.ext, label: q.ext ? 'EXT' : 'ABCD'[q.unit] + (q.tray + 1), color: d?.color, material: d?.material, brand: d?.brand }; }) } : { slots: [] }; }
     if (g.sees === 'printers') s = { view: o.view, printers: machines.map(printerInfo) };
@@ -223,8 +225,8 @@ function refresh() {
   const q = plain($('#search').value.trim());
   matches = q || filter || zone ? spools.filter(s => FILTERS[filter][1](s.data) && inZone(s.data) && plain(`${s.data.name} ${s.data.brand} ${s.data.material} ${slotById.get(s.data.slot).label}`).includes(q)) : null;
   [...$('#filters').children].forEach((b, i) => b.setAttribute('aria-pressed', i === filter));
-  const kg = spools.reduce((a, s) => a + (s.data.unknown ? 0 : s.data.weight), 0) / 1000, low = spools.filter(s => !s.data.unknown && s.data.weight < LOW_STOCK).length;
-  $('#totals').textContent = tl`${spools.length} bobines · ${num(kg, 1)} kg · ${low} en stock faible`;
+  const known = spools.filter(s => !noTag(s)), kg = known.reduce((a, s) => a + s.data.weight, 0) / 1000, low = known.filter(s => s.data.weight < LOW_STOCK).length; // le filament déclaré par la seule imprimante n'est pas du stock
+  $('#totals').textContent = tl`${known.length} bobines · ${num(kg, 1)} kg · ${low} en stock faible`;
   $('#f-color').hidden = !zone; screens();
   renderList(); if (selected) fillCard(); shade(); invalidatePhoto();
 }
@@ -253,8 +255,8 @@ function showTip(s, ghost, e) {
 function renderList() {
   $('#list').replaceChildren(...(matches || spools).map(s => {
     const d = s.data, li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span'), g = document.createElement('b'), sm = document.createElement('small');
-    i.style.background = css(d); n.textContent = `${d.name} · ${d.material}`; g.textContent = d.unknown ? '' : `${d.weight} g`; sm.textContent = d.where || slotById.get(d.slot).label;
-    b.append(i, n, g, sm); b.className = d.weight < LOW_STOCK ? 'low' : ''; b.setAttribute('aria-current', s === selected); b.onclick = () => select(s === selected ? null : s); li.append(b); return li;
+    i.style.background = css(d); n.textContent = `${d.name} · ${d.material}`; g.textContent = noTag(s) ? '?' : `${d.weight} g`; sm.textContent = d.where || slotById.get(d.slot).label;
+    b.append(i, n, g, sm); b.className = d.weight < LOW_STOCK && !noTag(s) ? 'low' : ''; b.setAttribute('aria-current', s === selected); b.onclick = () => select(s === selected ? null : s); li.append(b); return li;
   }));
   if (matches && !matches.length) $('#list').textContent = tl('Aucune bobine ne correspond.');
 }
@@ -286,7 +288,7 @@ $('#c-slot').onchange = e => place(e.target.value); $('#c-back').onclick = () =>
 $('#a-no').onclick = () => $('#ask').close();
 $('#close').onclick = () => select(null);
 $('#search').oninput = refresh;
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ask').open) { if (carry) dropCarry(false); else if (photo) setPhoto(false); else if (!$('#squad').hidden) showSquad(false); else if (!$('#plan').hidden) showPlan(false); else select(null); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ask').open) { if (inside) leave(); else if (carry) dropCarry(false); else if (photo) setPhoto(false); else if (!$('#squad').hidden) showSquad(false); else if (!$('#plan').hidden) showPlan(false); else select(null); } });
 
 const v = new THREE.Vector3(), screen = p => { v.copy(p).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; };
 
@@ -336,6 +338,27 @@ function viewOf(z) {
   const { x0, x1, h } = m.foot, g = m.group.position, x = g.x + (x0 + x1) / 2, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return [[x + d * 0.36, g.y + h * 0.5 + d * 0.24, g.z + d], [x, g.y + h * 0.5, g.z]];
 }
 function flyZone(z) { const [p, t] = viewOf(z); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...t)); document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === z || z.startsWith(b.dataset.view + ':'))); }
+// Installé devant l'écran d'un portable : la souris et le clavier vont à la page affichée, jusqu'à un clic à côté
+const HOME = `https://${lang.split('-')[0]}.wikipedia.org/`, LIMITS = ['minAzimuthAngle', 'maxAzimuthAngle', 'maxPolarAngle', 'minDistance'].map(k => [k, controls[k]]); let inside = null; // { id, p, t } : portable utilisé, et vue à retrouver
+function enter(id) {
+  const g = gear.get(id), f = g && screenOf(id); if (!f || inside || photo) return false; if (selected) select(null); if (!$('#plan').hidden) showPlan(false); showTip(null); inside = { id, p: camera.position.clone(), t: controls.target.clone() };
+  const c = g.screen.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(g.screen.matrixWorld), k = 2 * Math.tan(camera.fov * Math.PI / 360), d = Math.max(g.view[1] * 1.3 / k, g.view[0] * 1.1 / k * innerHeight / (innerWidth - stockWidth()));
+  Object.assign(controls, { enabled: false, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI, minDistance: 0.5 }); cam = { p0: camera.position.clone(), t0: inside.t.clone(), p: c.clone().addScaledVector(n, d), t: c, k: 0, ms: calm ? 1 : 1100 };
+  bar(); $('#ecran').hidden = false; document.body.classList.add('inside'); openScreen(id); return true;
+}
+function leave() { if (!inside) return; const { p, t } = inside; inside = null; openScreen(null); $('#ecran').hidden = true; document.body.classList.remove('inside'); controls.enabled = true; LIMITS.forEach(([k, v]) => { controls[k] = v; }); cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t, k: 0, ms: calm ? 1 : 1100 }; }
+// ce que l'écran affiche : rien, un site ou un tableau de bord et sa vue ; dans la fiche du portable et dans la barre de l'écran
+function sources(id) {
+  const { o } = itemOf(layout, id), h = real && hass(), list = h ? dashboards(h) : [], [dash, view = ''] = (o.dash || '').split('/'), redraw = () => { drawPlan(); bar(); }, tabs = dash && !o.web ? views(h, dash, redraw) : [];
+  const set = fn => { change(n => fn(itemOf(n, id).o), null, id); syncScreens(gear, real ? hass() : null); bar(); };
+  if (dash && !list.some(([k]) => k === dash)) list.push([dash, dash]); // retiré de HA, ou réservé à un autre compte
+  return [choice(tl('Écran'), [['', tl('Éteint')], ['web:', tl('Site ou vidéo YouTube')], ...list.map(([k, t]) => [k, tl`Tableau : ${t}`])], o.web ? 'web:' : dash, v => { set(q => { delete q.web; delete q.dash; delete q.off; if (v === 'web:') q.web = HOME; else if (v) q.dash = v; else q.off = true; }); if (inside && v === 'web:') $('#ecran input').select(); }),
+    ...(tabs.length > 1 ? [choice(tl('Vue'), tabs, view || tabs[0][0], v => set(q => { q.dash = `${dash}/${v}`; }))] : [])];
+}
+function bar() { if (!inside) return; const o = itemOf(layout, inside.id)?.o; if (!o?.web && !o?.dash) return leave(); $('#e-src').replaceChildren(...sources(inside.id)); $('#ecran form').hidden = !o.web; $('#ecran input').value = o.web || ''; } // éteint ou retiré : on s'en va
+function browse(id, text) { const u = address(text.trim()); if (!u) { toast(tl('Cette adresse n’est pas valable')); return false; } if (itemOf(layout, id).o.web === u) reload(id); else { change(n => { itemOf(n, id).o.web = u; }, null, id); syncScreens(gear, real ? hass() : null); } return true; }
+$('#ecran form').onsubmit = e => { e.preventDefault(); if (inside && browse(inside.id, $('#ecran input').value)) bar(); };
+$('#e-out').onclick = leave; document.addEventListener('pointerdown', e => { if (inside && !e.target.closest('#ecran, iframe')) leave(); }, true);
 $('#views').addEventListener('click', e => { const z = e.target.dataset.view; if (z) { if (selected) select(null); flyZone(z); showSquad(z === 'squad'); } });
 $('#night').onclick = () => setRoom({ light: night ? 'jour' : 'soir' });
 $('#photo').onclick = () => setPhoto(!photo);
@@ -375,8 +398,8 @@ const ETAGE = n => n > 1 ? tl`${n} étages` : tl`${n} étage`, PLACE = n => n > 
 const rackHint = o => o.depths > 1 ? tl`${ETAGE(o.levels)} × ${PLACE(o.positions)} × ${o.depths} rangs, réglé dans TigerTag` : tl`${ETAGE(o.levels)} × ${PLACE(o.positions)}, réglé dans TigerTag`, picture = k => el('img', { src: `assets/vignettes/${k}.webp`, alt: '', loading: 'lazy', draggable: false, onerror: e => { e.target.style.visibility = 'hidden'; } });
 
 // Catalogue : tout ce qui peut entrer dans l'atelier
-const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], ofGear = keep => Object.entries(GEAR).filter(([k]) => TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
-const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Objets'), ofGear(false)]];
+const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], ofGear = keep => Object.entries(GEAR).filter(([k]) => !Object.hasOwn(PORTABLES, k) && TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
+const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Ordinateurs'), Object.entries(PORTABLES).map(([k, t]) => ['gear', k, t.name])], [tl('Objets'), ofGear(false)]];
 const LISTS = { furniture: 'furniture', printer: 'printers', rack: 'racks', gear: 'gear' }, LIMIT = { furniture: n => tl`Maximum atteint : ${n} meubles`, printer: n => tl`Maximum atteint : ${n} imprimantes`, rack: n => tl`Maximum atteint : ${n} rangements ajoutés`, gear: n => tl`Maximum atteint : ${n} appareils et objets` };
 function add(kind, key) { // pose l'objet à la première place libre, sans rien pousser ; ajoute une table s'il n'y en a plus
   const list = LISTS[kind], n0 = draft(); if (n0[list].filter(o => !o.tt).length >= MAX[list]) { toast(LIMIT[kind](MAX[list])); return null; }
@@ -434,6 +457,12 @@ function drawItem() {
     if (t.grow) form.push(field(tl('Taille'), 'range', 1, i => live('k', true)(Object.assign(i, { min: t.grow[0], max: t.grow[1], step: 0.05, value: o.k || 1 }))));
     if (o.type === 'spool') form.push(choice(tl('Bobine'), [['', tl('À gauche')], ['droite', tl('À droite')]], o.hand || '', v => set(q => { q.hand = v; })), choice(tl('Suit'), [['', tl('La plus proche')], ...placed.printers.map(p => [p.id, p.name])], o.printer || '', v => set(q => { q.printer = v; })));
     if (o.type === 'touch') form.push(choice(tl('Écran'), [['', tl('Automatique')], ['cards', tl('Cartes')], ['list', tl('Liste')]], o.view || '', v => set(q => { q.view = v; })));
+    if (Object.hasOwn(PORTABLES, o.type)) {
+      form.push(...sources(id));
+      if (o.web) form.push(field(tl('Adresse'), 'text', o.web, i => Object.assign(i, { inputMode: 'url', onchange: () => browse(id, i.value) || (i.value = o.web) })));
+      if (o.web || o.dash) form.push(el('button', { textContent: tl('Utiliser l’écran'), onclick: () => enter(id) || toast(tl('L’écran n’est pas encore prêt')) }));
+      form.push(el('p', { className: 'hint', textContent: o.web ? tl('Certains sites refusent de s’afficher dans une autre page : l’écran reste alors gris. Pour YouTube, colle le lien d’une vidéo.') : real && hass() ? tl('Deux portables allumés au plus en même temps.') : tl('Les tableaux de bord viennent de ton Home Assistant.') }));
+    }
     if (t.wall) form.push(choice(tl('Largeur'), [['4', '40 cm'], ['6', '60 cm'], ['9', '90 cm'], ['12', '120 cm']], String(o.w || 8), v => set(q => { q.w = +v; })));
     form.push(el('div', { className: 'hues' }, ...t.names.map((n, i) => { const k = i ? 'color2' : 'color'; return field(n, 'color', o[k] || t.c[i], e => Object.assign(e, { onchange: () => set(q => { q[k] = e.value; }) })); }), ...(o.color || o.color2 ? [el('button', { textContent: tl('D’origine'), onclick: () => set(q => { delete q.color; delete q.color2; }) })] : [])));
   }
@@ -594,7 +623,7 @@ canvas.addEventListener('click', e => { if (photo || Math.hypot(e.clientX - down
 canvas.addEventListener('pointerleave', () => showTip(null));
 const release = e => {
   controls.enabled = true; if (paint) { paint = null; return; }
-  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup') showItem(id); return; }
+  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup' && (editing() || gear.get(id)?.sees !== 'dash' || !enter(id))) showItem(id); return; }
   if (!press) return;
   const s = press.s, d = dragging; press = dragging = null; showGhosts(false);
   if (!d) { if (e.type === 'pointerup') select(s === selected ? null : s); return; }
@@ -673,7 +702,7 @@ function frame() {
   requestAnimationFrame(frame);
   const now = performance.now(), busy = photo || cam || dragging || carry || moving || now - touched < 1500 || spools.some(s => s.path);
   if (now - last < (busy ? 15 : 31)) return;
-  last = now; step(Math.min(clock.getDelta(), 0.05)); if (photo) renderPhoto(); else composer.render(); placeMe();
+  last = now; step(Math.min(clock.getDelta(), 0.05)); if (photo) renderPhoto(); else composer.render(); placeMe(); placeScreens(gear, camera, photo);
 }
 
 // ── État réel, relu dans HA toutes les 2 s : racks, bobines, TigerSquad, imprimantes ──
@@ -712,7 +741,7 @@ function seek(h, m, l) { // vraie pièce en cours : le fichier arrive parfois ap
   current(h, l.id, l.task, l.layers).then(p => { if (p && m.job === job) { m.setReal(p); stale = true; } }).catch(e => console.warn('Pièce en cours :', e)).finally(() => { m.seeking = false; });
 }
 function readHa() {
-  if (photo) return; screens(); const h = hass(); sense(h);
+  if (photo) return; screens(); const h = hass(); sense(h); if (syncScreens(gear, real ? h : null)) stale = true; if (inside && !itemOf(layout, inside.id)) leave();
   if (h && !real && stock(h)) { location.reload(); return; } // TigerTag vient de démarrer
   const found = h && match(placed.printers.map(p => PRINTERS[p.printer].name), readPrinters(h)); let changed = false;
   if (h && real) { const now = placed; readStock(h, found); if (placed !== now) return; }

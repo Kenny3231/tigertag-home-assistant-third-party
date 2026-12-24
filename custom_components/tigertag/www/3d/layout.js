@@ -2,6 +2,7 @@
 import { PRINTERS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
 import { MODELS } from './pieces.js';
+import { PATH, address } from './ecrans.js';
 import { LAYOUT } from './data.js';
 import { TYPES, sizeOf, flatTop } from './racks.js';
 import { GEAR } from './gear.js';
@@ -228,6 +229,7 @@ export const newId = (list, k) => { let n = 1; while (list.some(o => o.id === k 
 
 export function valid(l) {
   if (Array.isArray(l.gear)) l.gear = l.gear.filter(o => Object.hasOwn(GEAR, o.type)); // objet inconnu de cette version : retiré, le reste de l'aménagement est gardé
+  l.gear?.forEach?.(o => { if (o.dash !== undefined && !PATH.test(o.dash)) delete o.dash; if (o.web !== undefined && (!o.web || address(o.web) !== o.web)) delete o.web; });
   if (Array.isArray(l.printers)) l.printers.forEach(p => { if (p.piece !== undefined && !Object.hasOwn(MODELS, p.piece)) delete p.piece; });
   const ids = l.furniture.map(f => f.id), num = o => ['x', 'y', 'z', 'turn'].every(k => o[k] === undefined || Number.isFinite(o[k]));
   if (![...l.furniture, ...l.printers, ...l.racks, ...(l.gear || [])].every(num) || !l.racks.every(r => !(r.turn % 90)) || (l.sign && !(Number.isFinite(l.sign.x) && Number.isFinite(l.sign.y))) || !l.gear?.every(o => o.k === undefined || (o.k >= 0.3 && o.k <= 5))) return false;
