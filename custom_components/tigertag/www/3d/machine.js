@@ -7,9 +7,10 @@ import { buildAms } from './ams.js';
 import { liftOn, R_OUT } from './spool.js';
 import { footprint, holder } from './layout.js';
 import { duration, working } from './ha.js';
+import { model, lid } from './pieces.js';
 import { tl } from './i18n.js';
 
-const PART_H = 1.7, LAYERS = 340, FEED = 0.35, V = (x, y, z) => new THREE.Vector3(x, y, z);
+const FEED = 0.35, BLANK = new THREE.Color(0xf2f2ef), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 class Span extends THREE.Curve { // portion [a, b] d'une courbe
@@ -22,7 +23,6 @@ stripes.wrapS = THREE.RepeatWrapping;
 // hauteur de l'axe d'une bobine posée dans un emplacement d'AMS
 export const axisHeight = (sl, radius = R_OUT) => sl.hub ? 0 : liftOn(radius, sl.half, sl.rollers);
 
-const prof = (h, a) => (0.46 + 0.17 * Math.sin(h * 2.3 + 0.35)) * (1 + 0.055 * Math.cos(a * 9 + h * 3.4));
 function drawScreen(m) {
   const tex = m.printer.screen.userData.tex, c = tex.image.getContext('2d'), w = c.canvas.width, h = c.canvas.height, F = 'Bahnschrift, Arial', l = m.live, pct = l ? (l.pct ?? 0) / 100 : m.progress, s = m.slots[m.active];
   c.fillStyle = '#0b0d0e'; c.fillRect(0, 0, w, h); tex.needsUpdate = true; m.printer.screen.material.emissiveIntensity = m.hs === 'Hors ligne' ? 0.4 : 1.25;
@@ -35,7 +35,7 @@ function drawScreen(m) {
   c.fillStyle = '#17b255'; c.fillRect(24, h - 52, (w - 48) * pct, 12); c.fillStyle = '#25292b'; c.fillRect(24 + (w - 48) * pct, h - 52, (w - 48) * (1 - pct), 12);
   c.fillStyle = '#f2f4f4'; c.font = `600 74px ${F}`; c.fillText(`${Math.round(pct * 100)} %`, 24, 96); c.font = `400 27px ${F}`; c.fillStyle = '#aab2b3';
   c.fillText(l ? l.status === 'Impression' ? l.left === null ? '' : tl`Reste ${duration(l.left)}` : tl(l.status) : tl('Démo'), 26, 140);
-  if (!l || l.layers) c.fillText(l ? tl`Couche ${l.layer ?? 0} / ${l.layers}` : tl`Couche ${Math.round(pct * LAYERS)} / ${LAYERS}`, 26, 178);
+  if (!l || l.layers) c.fillText(l ? tl`Couche ${l.layer ?? 0} / ${l.layers}` : tl`Couche ${m.at} / ${m.piece.layers}`, 26, 178);
   c.fillStyle = '#f2f4f4'; if (l) right(l.nozzle && tl`Buse ${l.nozzle}`, l.bed && tl`Plat. ${l.bed}`, l.chamber && tl`Ch. ${l.chamber}`); else right(tl`Buse ${'220 °C'}`, tl`Plateau ${'55 °C'}`, !s ? tl('Pas de filament') : s.ext ? tl('Bobine externe') : tl`Bobine T${m.active + 1}`);
 }
 // rubalise jaune et noire : une seule bande fusionnée qui épouse la machine (façade en croix puis flancs, ou colonnes et portique pour la série A), plus un panneau d'état
@@ -108,8 +108,9 @@ export class Machine {
     const sleeve = () => { const m = reg(new THREE.Mesh(new THREE.BufferGeometry(), teflon)); this.group.add(m); return m; };
     this.lines = this.slots.map(line); this.sleeves = (a.direct || a.tools ? a.slots : this.units).map(sleeve); if (ext) { this.extSleeve = sleeve(); this.extSleeve.visible = false; }
     this.map = stripes.clone(); this.map.needsUpdate = true;
-    this.part = reg(new THREE.Mesh(new THREE.BufferGeometry(), phys({ vertexColors: true, roughness: 0.36, clearcoat: 0.1, side: THREE.DoubleSide, map: T.strandMap.clone(), normalMap: T.strandNormal.clone(), normalScale: new THREE.Vector2(0.25, 0.25) }))); p.bed.add(this.part);
-    this.pose(); this.refresh(); this.grow();
+    this.part = reg(new THREE.Mesh(new THREE.BufferGeometry(), phys({ vertexColors: true, roughness: 0.36, clearcoat: 0.1, side: THREE.DoubleSide, map: T.strandMap.clone(), normalMap: T.strandNormal.clone(), normalScale: new THREE.Vector2(0.25, 0.25) }))); p.bed.add(this.part); this.part.position.z = p.t.open ? 0 : 0.1; // milieu du plateau dessiné
+    this.edge = reg(new THREE.Mesh(new THREE.BufferGeometry(), this.part.material)); this.edge.position.copy(this.part.position); p.bed.add(this.edge); // bord et dessus de la couche en cours
+    this.head = { x: 0, z: 0 }; this.lap = this.step0 = this.along = 0; this.actual = null; this.wish = 'vase'; this.tint = {}; this.fresh(); this.refresh();
   }
   // points du trajet : bobine, moteur d'avance, tube, tête
   path(i) {
@@ -170,15 +171,39 @@ export class Machine {
     this.layer = -1; this.pose(); this.grow(); return true;
   }
   feed(i) { this.wanted = i; } // une seule bobine à la fois : l'ancienne se rembobine avant que la suivante sorte
-  pose() { const h = this.progress * PART_H, a = this.time * 2.6, r = prof(h, a); this.printer.pose(Math.cos(a) * r, Math.sin(a) * r, h); }
+  get piece() { return this.actual || model(this.wish); }
+  show(id = 'vase') { if (id === this.wish) return; this.wish = id; if (!this.actual) this.fresh(); } // modèle choisi, affiché tant qu'il n'y a pas de vraie pièce
+  setReal(p) { if (p === this.actual) return; this.actual = p; this.tint = {}; this.fresh(); }
+  fresh() { // autre pièce sur le plateau
+    const p = this.piece, l = this.loaded[this.active], g = new THREE.BufferGeometry(), n = p.pos.length / 3, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[2 * i] = (p.pos[3 * i] + p.pos[3 * i + 2]) * 0.6; uv[2 * i + 1] = p.pos[3 * i + (p.tool && p.nor[3 * i + 1] > 0.9 ? 2 : 1)] * 5.5; }
+    g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(n * 3), 3, true)); if (p.idx) g.setIndex(new THREE.BufferAttribute(p.idx, 1));
+    this.fit = Math.min(1, (this.printer.room || 9) / p.high(p.layers)); this.part.scale.setScalar(this.fit); this.edge.scale.setScalar(this.fit); // plus haute que la course dessinée (P3C, H3C) : réduite
+    this.part.geometry.dispose(); this.part.geometry = g; this.bands = l ? [{ y: 0, color: new THREE.Color(l.color) }] : []; this.track = null; this.layer = -1; this.painted = ''; this.pose(); this.grow();
+  }
+  get at() { const n = this.piece.layers, l = this.actual && this.live?.layer; return Math.max(1, Math.min(n, l ?? Math.round(this.progress * n))); } // couche en cours
+  // couleur d'un filament du fichier : la bobine que l'imprimante lui a attribuée, sinon la couleur choisie dans le trancheur
+  hue(tool) {
+    const p = this.piece, m = this.live?.mapping?.[tool], big = this.units.filter(u => u.t.n > 1).length, unit = !m ? null : m.ams >= 254 ? 'ext' : m.ams < 128 ? m.ams : big + m.ams - 128;
+    const s = m ? this.loaded[this.slots.findIndex(s => s.unit === unit && (unit === 'ext' || s.tray === m.tray))] : p.tools.length === 1 ? this.loaded[this.active] : null;
+    return this.tint[tool] = s?.color || this.tint[tool] || p.colours[tool] || '#e8e8e4'; // bobine sortie pour être regardée : la pièce garde sa couleur
+  }
+  paint(y, tool) { return this.actual ? this.cols[tool] : (this.bands.findLast(b => b.y <= y + 1e-6) || this.bands[0])?.color || BLANK; }
+  pose() { const h = this.head; this.printer.pose(h.x * this.fit, h.z * this.fit + this.part.position.z, this.piece.high(this.at) * this.fit); }
   grow() { // la pièce garde la couleur de chaque couche déjà posée
-    const l = Math.floor(this.progress * LAYERS); if (l === this.layer) return; this.layer = l;
-    const H = PART_H * this.progress, rows = Math.max(2, Math.round(56 * this.progress)), N = 180, pos = [], uv = [], col = [], idx = [];
-    for (let j = 0; j <= rows; j++) { const y = H * j / rows, c = (this.bands.findLast(b => b.y <= y + 1e-6) || this.bands[0])?.color || new THREE.Color(0xf2f2ef); for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = prof(y, a); pos.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(i / N, y * 5.5); col.push(c.r, c.g, c.b, 1); } }
-    for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-    this.part.geometry.dispose(); const g = this.part.geometry = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
-    drawScreen(this);
+    const p = this.piece; if (this.actual) { this.cols = {}; for (const t of p.tools) this.cols[t] = new THREE.Color(this.hue(t)); }
+    const look = JSON.stringify(this.actual ? p.tools.map(t => this.tint[t]) : this.bands.map(b => [b.y, b.color.getHex()])), l = this.at; if (l === this.layer && look === this.painted) return; const g = this.part.geometry;
+    if (look !== this.painted) { const c = g.attributes.color; for (let i = 0; i < c.count; i++) { const q = this.paint(p.pos[3 * i + 1], p.tool?.[i]); c.setXYZ(i, q.r, q.g, q.b); } c.needsUpdate = true; this.painted = look; }
+    this.layer = l; g.setDrawRange(0, p.count(l));
+    const s = p.slice(l), y = p.high(l), col = [], uv = [], add = q => col.push(q.r, q.g, q.b), top = p.open ? { pts: [], tools: [] } : lid(s.loops), pos = s.pos, nor = s.nor;
+    for (let i = 0; i < pos.length; i += 3) { add(this.paint(pos[i + 1])); uv.push((pos[i] + pos[i + 2]) * 0.6, pos[i + 1] * 5.5); }
+    for (let i = 0; i < top.pts.length; i += 2) { pos.push(top.pts[i], y + 0.0006, top.pts[i + 1]); nor.push(0, 1, 0); add(this.paint(y, top.tools[Math.floor(i / 6)])); uv.push(top.pts[i] * 0.6, top.pts[i + 1] * 5.5); }
+    this.edge.geometry.dispose(); const e = this.edge.geometry = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) e.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); this.edge.visible = pos.length > 0;
+    this.track = s.loops.map(q => q.p).filter(q => q.length > 3); this.lap = Math.min(this.lap, Math.max(0, this.track.length - 1)); drawScreen(this);
+  }
+  trace(dt) { // la buse suit le contour de la couche en cours
+    const t = this.track; if (!t?.length) return; let d = dt * 1.6, p = t[this.lap % t.length], n = p.length / 2;
+    for (let i = 0; i < 400 && d > 0; i++) { const a = this.step0 % n, b = (a + 1) % n, L = Math.hypot(p[2 * b] - p[2 * a], p[2 * b + 1] - p[2 * a + 1]), left = L * (1 - this.along); if (d < left) { this.along += d / L; d = 0; } else { d -= left; this.along = 0; if (++this.step0 >= n) { this.step0 = 0; this.lap = (this.lap + 1) % t.length; p = t[this.lap]; n = p.length / 2; } } }
+    const a = this.step0 % n, b = (a + 1) % n, k = 1 - Math.exp(-dt * 16), x = p[2 * a] + (p[2 * b] - p[2 * a]) * this.along, z = p[2 * a + 1] + (p[2 * b + 1] - p[2 * a + 1]) * this.along; this.head.x += (x - this.head.x) * k; this.head.z += (z - this.head.z) * k;
   }
   step(dt, printing = !this.hs && (!this.live || this.live.running)) {
     let v = 0; const len = 9;
@@ -190,8 +215,8 @@ export class Machine {
       else if (printing) {
         v = FEED; this.time += dt; if (!this.live) this.progress += dt / this.seconds;
         if (this.progress > 1) { this.progress = 0.02; this.bands = []; }
-        const color = new THREE.Color(this.loaded[this.active].color); if (!this.bands.at(-1)?.color.equals(color)) { this.bands.push({ y: this.bands.length ? this.progress * PART_H : 0, color }); this.layer = -1; }
-        this.pose(); this.grow();
+        const color = new THREE.Color(this.loaded[this.active].color); if (!this.bands.at(-1)?.color.equals(color)) { this.bands.push({ y: this.bands.length ? this.piece.high(this.at) : 0, color }); this.layer = -1; }
+        this.trace(dt); this.pose(); this.grow();
       }
     }
     if (!v || this.active < 0) return;

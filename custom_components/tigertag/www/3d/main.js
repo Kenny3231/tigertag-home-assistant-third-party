@@ -15,6 +15,7 @@ import { scene, racks, slots, pivots, machines, gear, things, preview, glide, sl
 import { GEAR, bandAt, onReset } from './gear.js';
 import { PRINTERS, BRANDS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
+import { MODELS, current } from './pieces.js';
 import { fixed as hung, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
 import { TYPES, flatTop } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
@@ -199,7 +200,7 @@ const hsl = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, 
 const colorsOf = d => d.colors || [d.color], grey = c => c.s < 16 || c.l < 8 || c.l > 95;
 const inZone = d => !zone || colorsOf(d).map(hsl).some(c => zone.mode === 'mono' ? c.s <= 22 && c.l >= (1 - zone.b) * 100 - 4 && c.l <= (1 - zone.a) * 100 + 4 : !grey(c) && c.h >= zone.a * 360 && c.h <= zone.b * 360);
 // Écrans des appareils : redessinés seulement quand leur contenu change
-const printerInfo = m => { const l = m.live, on = !m.hs && (!l || working(l)), pct = m.hs ? null : l ? on ? l.pct ?? 0 : 0 : Math.round(m.progress * 100), left = !on ? null : l ? l.left : Math.round((1 - m.progress) * 180), end = left === null ? null : new Date(Date.now() + left * 60000); return { name: m.name, status: m.hs || l?.status || 'Impression', bad: !!m.hs, running: on, pct, left: left === null ? '' : duration(left), end: end && hm(end), layers: !on ? '' : l ? l.layers ? `${l.layer ?? 0} / ${l.layers}` : '' : `${Math.round(m.progress * 340)} / 340`, nozzle: m.hs ? null : l ? l.nozzle : '220 °C', bed: m.hs ? null : l ? l.bed : '55 °C', chamber: m.hs ? null : l?.chamber }; };
+const printerInfo = m => { const l = m.live, on = !m.hs && (!l || working(l)), pct = m.hs ? null : l ? on ? l.pct ?? 0 : 0 : Math.round(m.progress * 100), left = !on ? null : l ? l.left : Math.round((1 - m.progress) * 180), end = left === null ? null : new Date(Date.now() + left * 60000); return { name: m.name, status: m.hs || l?.status || 'Impression', bad: !!m.hs, running: on, pct, left: left === null ? '' : duration(left), end: end && hm(end), layers: !on ? '' : l ? l.layers ? `${l.layer ?? 0} / ${l.layers}` : '' : `${m.at} / ${m.piece.layers}`, nozzle: m.hs ? null : l ? l.nozzle : '220 °C', bed: m.hs ? null : l ? l.bed : '55 °C', chamber: m.hs ? null : l?.chamber }; };
 function screens() {
   for (const g of gear.values()) {
     if (!g.screen) continue; let s = null; const o = g.o;
@@ -415,7 +416,8 @@ function drawItem() {
       ...(P.ams.length ? [choice(`${unit} 1`, [['', tl('Aucun')], ...P.ams.map(T)], o.ams[0] || '', v => set(o => { if (v) o.ams[0] = v; else o.ams.shift(); if (!second(o).length) o.ams.splice(1); unhang(o); }))] : []));
     if (more.length) form.push(choice(`${unit} 2`, [['', tl('Aucun')], ...more.map(T)], o.ams[1] || '', v => set((o, n) => { o.ams = v ? [o.ams[0], v] : [o.ams[0]]; if (v && plan(n, id).error) o.mount = 'etagere'; })));
     if (canShelf(o)) form.push(choice(tl('Pose'), [['cote', o.ams[1] ? tl('Côte à côte') : P.open ? tl('À côté') : tl('Sur l’imprimante')], ['etagere', tl('Sur une étagère')]], o.mount, v => set(o => { o.mount = v; })));
-    form.push(...(hung(o) ? [] : [choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; }))]), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })));
+    form.push(...(hung(o) ? [] : [choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; }))]), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })), choice(tl('Pièce imprimée'), Object.entries(MODELS).map(([k, t]) => [k, t.name]), o.piece || 'vase', v => set(o => { o.piece = v; })));
+    if (real) form.push(el('p', { className: 'hint', textContent: tl('Ce modèle s’affiche quand la vraie pièce en cours n’est pas disponible.') }));
   }
   if (kind === 'rack') {
     const wall = o.type === 'mural', t = TYPES[o.type], max = t.max, over = q => { while (q) { if (q.id === id) return true; q = below(layout, q); } return false; };
@@ -704,13 +706,18 @@ function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de
   drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`étage ${String.fromCharCode(65 + z.l)}`}`) + (z.d === null ? '' : ` · ${tl`rang ${z.d + 1}`}`), z.why])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
   $('#probes').replaceChildren(...bad.map(([level, name, why]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }))));
 }
+function seek(h, m, l) { // vraie pièce en cours : le fichier arrive parfois après le début, on réessaie chaque minute
+  if (l?.off) return; const job = l?.task && l.layers ? [l.id, l.task, l.layers].join('|') : ''; if (job !== m.job) { Object.assign(m, { job, tries: 0, next: 0 }); m.setReal(null); }
+  if (!job || m.actual || m.seeking || m.tries > 9 || Date.now() < m.next) return; m.seeking = true; m.tries++; m.next = Date.now() + 60000;
+  current(h, l.id, l.task, l.layers).then(p => { if (p && m.job === job) { m.setReal(p); stale = true; } }).catch(e => console.warn('Pièce en cours :', e)).finally(() => { m.seeking = false; });
+}
 function readHa() {
   if (photo) return; screens(); const h = hass(); sense(h);
   if (h && !real && stock(h)) { location.reload(); return; } // TigerTag vient de démarrer
   const found = h && match(placed.printers.map(p => PRINTERS[p.printer].name), readPrinters(h)); let changed = false;
   if (h && real) { const now = placed; readStock(h, found); if (placed !== now) return; }
   machines.forEach(m => { const i = placed.printers.findIndex(p => p.id === m.id), t = h && found[i] && trays(h, found[i].id), k = t && Object.keys(t).find(k => t[k].active); m.real = t ? k || '' : null; });
-  placed.printers.forEach((p, i) => { const l = found?.[i] || (h && real ? UNLINKED : null), set = layout.printers.find(o => o.id === p.id).state, hs = set === 'hs' ? 'Hors service' : set === 'ok' || !l ? '' : l.off ? 'Hors ligne' : l.error ? 'Erreur' : ''; changed = machines.find(m => m.id === p.id).status(l, hs) || changed; });
+  placed.printers.forEach((p, i) => { const l = found?.[i] || (h && real ? UNLINKED : null), set = layout.printers.find(o => o.id === p.id).state, hs = set === 'hs' ? 'Hors service' : set === 'ok' || !l ? '' : l.off ? 'Hors ligne' : l.error ? 'Erreur' : ''; const m = machines.find(m => m.id === p.id); changed = m.status(l, hs) || changed; if (h && real) seek(h, m, l); });
   if (!changed) return;
   stale = true; $('#note').hidden = !!h;
   $('#prints').replaceChildren(...machines.filter(m => m.live || m.hs).map(m => { const l = m.live, on = working(l) && !m.hs; return el('li', { className: m.hs ? 'hs' : '' }, el('b', { textContent: m.name }), el('span', { textContent: [tl(m.hs || l.status), on && l.pct !== null && `${Math.round(l.pct)} %`, on && l.left !== null && tl`reste ${duration(l.left)}`, l && !l.off && l.nozzle && tl`buse ${l.nozzle}`, l && !l.off && l.bed && tl`plateau ${l.bed}`, l && !l.off && l.chamber && tl`chambre ${l.chamber}`, l?.alert && tl('alerte en cours')].filter(Boolean).join(' · ') })); }));

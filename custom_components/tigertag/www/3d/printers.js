@@ -111,6 +111,7 @@ function closed(t, g) {
     top, bed, seat: V(0, top + (t.tools ? -0.3 : 0.06), t.tools ? 0 : -0.35),
     // du dos de l'AMS au dos de l'imprimante, puis à l'intérieur
     inlet: [V(1.35, top + 0.5, -hd - 0.27), V(1.75, top - 0.35, -hd - 0.42), V(1.3, top - 1.1, -hd - 0.24), V(1.1, top - 0.95, -hd + 0.3)], arch: top - 0.2,
+    room: gy - 1 - y0, // course du plateau dessiné
     pose(x, z, h) { bed.position.y = gy - 0.6 - h; head.position.x = x; bridge.position.z = z - 0.1; }, mouth: () => V(head.position.x, gy + 0.34, bridge.position.z + 0.1),
   });
 }

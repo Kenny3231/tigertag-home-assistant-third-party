@@ -1,6 +1,6 @@
 // Formes communes aux imprimantes ajoutées, toutes marques. 1 unité = 100 mm, origine au centre de la base, comme demo-3d/printers.js.
 import * as THREE from 'three';
-import { M, phys, glass, glow, reg, box, rod, extr, rr, plate, cable } from '../parts.js';
+import { M, phys, glass, glow, reg, box, rod, extr, rr, plate } from '../parts.js';
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z), Y0 = 0.14; // Y0 : même garde au sol que la démo, le haut d'une machine est à Y0 + H
 export const metal = (color, metalness = 0.6, roughness = 0.42) => phys({ color, metalness, roughness, normalMap: M.shell.normalMap, normalScale: new THREE.Vector2(0.15, 0.15) });
@@ -84,7 +84,6 @@ export function coreXY(p, { W, D, H, y0, bed: b, head, drop = 0.8, wall = M.inne
   if (label) plate(plateau, W - 1.2, 0.17, 0, -0.16, hd - 0.557, label, 200);
   if (shut) box(p, glow(0xf4f8ff, 9), 0.03, 0.06, D * 0.5, -iw / 2 + 0.04, gy + 0.32, 0.1, 0);
   const pl = new THREE.PointLight(0xeef4ff, shut ? 14 : 6, W * 0.95, 1.7); pl.position.set(-0.9, gy + 0.05, hd - 0.7); p.add(pl);
-  if (shut) cable(p, [[-1.2, 0.6, -hd + 0.02], [-1.2, 0.3, -hd - 0.3], [-0.9, 0.06, -hd - 0.38], [1.0, 0.05, -hd - 0.42]], 0.045);
   return {
     top, gy, bed: plateau, docks: [], seat: V(0, top + 0.03, -0.3), arch: top - 0.2,
     inlet: [V(1.35, top + 0.5, -hd - 0.27), V(1.75, top - 0.35, -hd - 0.42), V(1.3, top - 1.1, -hd - 0.24), V(1.1, top - 0.95, -hd + 0.3)],

@@ -1,5 +1,5 @@
 // Lecture de Home Assistant, et déplacement des bobines par les services de l'intégration TigerTag : imprimantes Bambu Lab (intégration bambu_lab), racks, bobines et TigerSquad (intégration TigerTag).
-// La page doit être affichée dans HA (carte « Page web ») : elle lit les états déjà chargés par HA, sans jeton ni requête.
+// La page doit être affichée dans HA (carte « Page web ») : elle lit les états déjà chargés par HA ; seul le fichier de l'impression en cours est demandé, avec la session de l'utilisateur (pieces.js).
 import { tl, num } from './i18n.js';
 // tl-dynamique: Impression | En pause | Préparation | Terminée | Échec | Prête | Hors ligne | Hors service | Erreur | Non reliée
 const plain = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -16,7 +16,7 @@ export function printers(h) {
     const temp = (a, b) => num(a) === null ? null : `${Math.round(num(a))}${num(b) ? ` / ${Math.round(num(b))}` : ''} ${a.attributes.unit_of_measurement || '°C'}`;
     const st = k.print_status.state, off = ['offline', 'unavailable', 'unknown'].includes(st) || k.online?.state === 'off', u = k.remaining_time?.attributes.unit_of_measurement, t = num(k.remaining_time);
     return { id, model: plain(d.model), name: d.name_by_user || d.name || '', off, running: st === 'running', error: !off && (on(k.print_error) || st === 'failed'), alert: !off && on(k.hms_errors), status: off ? 'Hors ligne' : BUSY[st] || st,
-      pct: num(k.print_progress), left: t === null ? null : Math.round(t * (u === 'h' ? 60 : u === 's' ? 1 / 60 : 1)), nozzle: temp(k.nozzle_temp, k.target_nozzle_temp), bed: temp(k.bed_temp, k.target_bed_temp), chamber: temp(k.chamber_temp), layer: num(k.current_layer), layers: num(k.total_layers) };
+      pct: num(k.print_progress), left: t === null ? null : Math.round(t * (u === 'h' ? 60 : u === 's' ? 1 / 60 : 1)), nozzle: temp(k.nozzle_temp, k.target_nozzle_temp), bed: temp(k.bed_temp, k.target_bed_temp), chamber: temp(k.chamber_temp), layer: num(k.current_layer), layers: num(k.total_layers), task: ['unknown', 'unavailable'].includes(k.subtask_name?.state) ? '' : k.subtask_name?.state || '', mapping: k.subtask_name?.attributes.ams_mapping || null };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 // la première P2S de l'atelier prend la première P2S de HA, la deuxième la suivante… shortcut: par ordre de nom, un choix à la main servira si deux modèles identiques sont mélangés

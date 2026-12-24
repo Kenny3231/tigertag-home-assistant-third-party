@@ -7,6 +7,19 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b4] — 2026-12-24 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : les imprimantes Bambu Lab montrent la vraie pièce en cours, à la vraie couche et aux couleurs des bobines chargées. La pièce est lue dans le fichier d'impression gardé par l'intégration Bambu Lab ; rien n'est envoyé à l'imprimante.
+- Atelier 3D : sans ce fichier (certaines impressions lancées depuis le cloud) ou avec une autre marque, 11 modèles au choix pour chaque imprimante : vase, mascotte TigerTag, bateau, cube, fusée, sapin, cactus, pieuvre, engrenage, nœud et tour d'échecs.
+
+### Corrections
+- Atelier 3D : un câble restait visible derrière les imprimantes fermées d'autres marques.
+
+---
+
 ## [3.10.0b3] — 2026-12-23 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
