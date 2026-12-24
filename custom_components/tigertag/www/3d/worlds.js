@@ -1,4 +1,4 @@
-// Univers de l'atelier : murs, sol, plan de travail et décor. desk() dessine un plan de travail de largeur w ; side reçoit le décor de droite, décalé quand on ajoute des meubles. 1 unité = 100 mm.
+// Univers de l'atelier : murs, sol, plan de travail et décor. board reçoit le panneau d'outils, qui se déplace à part ; led : place du bandeau sous un plateau (sous le dessus, vers l'avant). desk() dessine un plan de travail de largeur w ; side reçoit le décor de droite, décalé quand on ajoute des meubles. 1 unité = 100 mm.
 import * as THREE from 'three';
 import * as T from './textures.js';
 import { M, FONT, phys, rep, box, rod, extr, rr, glow, plate, text, glass, reg, side as prof, cable } from './parts.js';
@@ -101,7 +101,6 @@ function plant(p, x, y, z, s) {
   for (let i = 0; i < 17; i++) { const m = new THREE.Mesh(leaf, mats[i % 3]); m.position.y = 1.8; m.rotation.set(-0.1 + T.rnd() * 0.45, i * 2.4, 0, 'YXZ'); m.scale.setScalar(0.72 + T.rnd() * 0.42); m.castShadow = m.receiveShadow = true; g.add(m); }
 }
 function books(p, x, y, z, n) { let u = x; const C = [0x7a2e24, 0xd8cfbb, 0x24465c, 0x3d5a40, 0xc08a3a, 0x2a2b2e, 0x8c8f93]; for (let i = 0; i < n; i++) { const w = 0.2 + T.rnd() * 0.22, h = 1.7 + T.rnd() * 0.7; box(p, plastic(C[Math.floor(T.rnd() * C.length)]), w, h, 1.5, u + w / 2, y + h / 2, z, 0.02); u += w + 0.01; } }
-function strip(p, color, w, x, y, z, k) { box(p, glow(color, 2.2), w, 0.06, 0.12, x, y, z, 0.02); box(p, M.alu, w + 0.1, 0.14, 0.04, x, y - 0.03, z - 0.09, 0.01); box(p, M.alu, w + 0.1, 0.03, 0.2, x, y - 0.055, z - 0.02, 0.008); for (const o of [-0.3, 0.3]) { const l = new THREE.PointLight(color, k, 14, 2); l.position.set(x + o * w, y - 0.5, z + 0.6); p.add(l); } }
 
 // sign : style du panneau TigerSquad (squad.js), accroché en SIGN_AT
 export const SIGN_AT = [14.4, 15.1, -4];
@@ -123,15 +122,14 @@ export const WORLDS = {
     name: tl('Bureau maker'), sign: 'neon',
     wall: () => paint(0x3a424c), floor: () => phys({ color: 0x9da3a8, map: rep(T.concrete(), 10, 4.4), roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
     desk(g, D, w) { box(g, INK, w, 0.36, 7.15, 0, D - 0.18, -0.45, 0.05); legs(g, D, M.shell, w); deskFit(g, D, w, M.alu, INK, M.rubber); box(g, plastic(0x2a2d30), w - 2.7, 0.5, 0.9, 0, D - 0.61, -2.9, 0.04); }, // + goulotte sous le plateau
-    build(g, D, side) {
+    build(g, D, side, board) {
       skirting(g, M.black);
-      pegboard(g, 18, 6.8, 0, 11.7, '#c9ced1', '#4a5055');
-      const z = -3.86; let x = -2.4; for (const [c, n] of [[ORA, 0.7], [ORA, 0.9], [BLU, 0.7], [BLU, 1]]) { hung(g, x, 14.4, z, q => TOOLS.driver(q, c, n)); x += 0.5; }
-      hung(g, 0.4, 14.4, z, q => TOOLS.pliers(q, RED)); hung(g, 1.4, 14.4, z, q => TOOLS.pliers(q, BLU)); hung(g, 2.5, 14.5, z, TOOLS.caliper); hung(g, 6.4, 14.4, z, q => TOOLS.spanner(q, 0.8)); hung(g, 7.1, 14.4, z, q => TOOLS.spanner(q, 0.65)); hung(g, 8, 14.4, z, TOOLS.square);
-      for (let i = 0; i < 4; i++) bac(g, [ORA, YEL, BLU, RED][i], 5.9 + i * 0.98, 10.9, -3.5); box(g, M.alu, 4.1, 0.05, 0.9, 7.37, 10.575, -3.45, 0.01); // bacs à vis à bec sur leur tablette
-      strip(g, 0x23c8ff, 17, 0, 17.2, -3.6, 5); strip(g, 0x9a4dff, 17, 0, D - 0.42, 2.7, 4);
+      pegboard(board, 18, 6.8, 0, 11.7, '#c9ced1', '#4a5055');
+      const z = -3.86; let x = -2.4; for (const [c, n] of [[ORA, 0.7], [ORA, 0.9], [BLU, 0.7], [BLU, 1]]) { hung(board, x, 14.4, z, q => TOOLS.driver(q, c, n)); x += 0.5; }
+      hung(board, 0.4, 14.4, z, q => TOOLS.pliers(q, RED)); hung(board, 1.4, 14.4, z, q => TOOLS.pliers(q, BLU)); hung(board, 2.5, 14.5, z, TOOLS.caliper); hung(board, 6.4, 14.4, z, q => TOOLS.spanner(q, 0.8)); hung(board, 7.1, 14.4, z, q => TOOLS.spanner(q, 0.65)); hung(board, 8, 14.4, z, TOOLS.square);
+      for (let i = 0; i < 4; i++) bac(board, [ORA, YEL, BLU, RED][i], 5.9 + i * 0.98, 10.9, -3.5); box(board, M.alu, 4.1, 0.05, 0.9, 7.37, 10.575, -3.45, 0.01); // bacs à vis à bec sur leur tablette
       drawers(g, M.black, ORA, 5, -6.2, -0.6, 4, 5.9, 5);
-      box(g, M.black, 2.2, 4.6, 4.8, 6.9, 2.4, -0.6, 0.06); for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 10, 40), glow([0x23c8ff, 0x9a4dff, 0xff4fa0][i], 2)); r.position.set(6.9, 1.2 + i * 1.25, 1.83); g.add(r); } // PC à ventilateurs lumineux
+      box(g, M.black, 2.2, 4.6, 4.8, 6.9, 2.4, -0.6, 0.06); const tour = g.userData.pc = new THREE.Group(); g.add(tour); for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 10, 40), glow([0x23c8ff, 0x9a4dff, 0xff4fa0][i], 2, true)); r.position.set(6.9, 1.2 + i * 1.25, 1.83); tour.add(r); } const hit = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4.8, 5.2)); hit.position.set(6.9, 2.4, -0.6); hit.visible = false; hit.userData.lamp = 'pc'; tour.add(hit); // PC à ventilateurs lumineux
       pc(g, 6.9, 2.4, -0.6);
       for (const [dx, c] of [[-0.5, M.rubber], [0, M.rubber], [0.5, M.alu]]) cable(g, [[6.9 + dx, 6.62, -2.9], [6.9 + dx * 1.1, 5.9, -2.8], [6.9 + dx * 0.8, 5.2, -2.2], [6.9 + dx * 0.6, 4.72, -1.6]], 0.03, c); // câbles goulotte → PC
       box(side, M.powder, 6.6, 0.16, 2.8, 21.2, 11, -2.6, 0.03); // étagère : casier à petites pièces
@@ -150,10 +148,11 @@ export const WORLDS = {
       for (const x of [-w / 4, w / 4]) box(g, BEAM, 0.5, 0.35, 5.6, x, D - 0.875, -0.45, 0.03); // traverses sous le plateau
       box(g, ZINC, w - 1.4, 0.45, 0.05, 0, 1.58, 2.38, 0.01); box(g, ZINC, w - 1.4, 0.04, 0.4, 0, 1.77, 2.15, 0.01); // cornière de la tablette
     },
-    build(g, D, side) {
-      pegboard(g, 18, 6.8, 0, 11.7, '#4b5a52', '#1d2420');
-      const z = -3.86; [1, 0.9, 0.78, 0.68, 0.58].forEach((s, i) => hung(g, -2.7 + i * 0.68, 14.4, z, q => TOOLS.spanner(q, s)));
-      hung(g, 1.2, 14.4, z, TOOLS.hammer); hung(g, 2.4, 14.4, z, q => TOOLS.pliers(q, RED)); hung(g, 5.5, 14.5, z, TOOLS.saw); [RED, YEL, RED].forEach((c, i) => hung(g, 5.7 + i * 0.6, 12.6, z, q => TOOLS.driver(q, c, 0.8))); hung(g, 8, 12.8, z, TOOLS.square);
+    led: [1.64, 2.88],
+    build(g, D, side, board) {
+      pegboard(board, 18, 6.8, 0, 11.7, '#4b5a52', '#1d2420');
+      const z = -3.86; [1, 0.9, 0.78, 0.68, 0.58].forEach((s, i) => hung(board, -2.7 + i * 0.68, 14.4, z, q => TOOLS.spanner(q, s)));
+      hung(board, 1.2, 14.4, z, TOOLS.hammer); hung(board, 2.4, 14.4, z, q => TOOLS.pliers(q, RED)); hung(board, 5.5, 14.5, z, TOOLS.saw); [RED, YEL, RED].forEach((c, i) => hung(board, 5.7 + i * 0.6, 12.6, z, q => TOOLS.driver(q, c, 0.8))); hung(board, 8, 12.8, z, TOOLS.square);
       { // étau
         const v = new THREE.Group(), blue = phys({ color: 0x23466b, roughness: 0.45, metalness: 0.3 }); v.position.set(-8.3, D, 2.5); g.add(v);
         rod(v, blue, 0.55, 0.2, 'y', 0, 0.1, 0, 32); box(v, blue, 0.7, 0.8, 0.9, 0, 0.55, 0, 0.1); for (const k of [-0.1, 0.75]) { box(v, blue, 1.25, 0.6, 0.35, 0, 1.15, k, 0.06); box(v, M.steel, 1.25, 0.22, 0.07, 0, 1.36, k + (k < 0 ? 0.2 : -0.2), 0.01); } rod(v, M.steel, 0.1, 1.5, 'z', 0, 0.75, 0.9, 16); rod(v, M.steel, 0.045, 1.2, 'x', 0, 0.75, 1.6, 12);

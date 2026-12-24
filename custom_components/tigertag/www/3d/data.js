@@ -8,7 +8,8 @@ export const LAYOUT = { furniture: [{ id: 'principal', type: 'etabli' }, { id: '
   { id: 'box1', name: 'Box1', type: 'armoire', levels: 3, positions: 5, depths: 3, temp: 13.8, hum: 26, on: 'sol' },
 ], order: ['box1', 'f1'],
   // appareils : x depuis le milieu du meuble, z vers l'avant ; turn en degrés ; 'mur' : x et y sur le mur
-  gear: [
+  blue: true, gear: [
+    { id: 'g20', type: 'led', on: 'mur', only: 'maker', x: 0, y: 17.2, w: 17, led: { color: '#23c8ff', fx: 'fixe', k: 0.5 } },
     { id: 'g1', type: 'scale', on: 'principal', x: 2, z: 1.3, turn: -35 }, { id: 'g2', type: 'podmini', on: 'principal', x: 8.1, z: 1.7, turn: -45 }, { id: 'g3', type: 'spool', on: 'principal', x: -0.3, z: 1.6, turn: -20 },
     { id: 'g4', type: 'touch', on: 'principal', x: 4.4, z: 2.3, turn: -15 }, { id: 'g5', type: 'nuancier', on: 'mur', x: 0, y: 21.6, w: 9 }, { id: 'g6', type: 'lampe', on: 'f1', x: 4.6, z: -2.6, turn: 0 }, { id: 'g7', type: 'tapis', on: 'f1', x: 3.4, z: 1.5, turn: 0 }, { id: 'g8', type: 'benchy', on: 'f1', x: 1.4, z: 2.2, turn: -30 },
   ] };

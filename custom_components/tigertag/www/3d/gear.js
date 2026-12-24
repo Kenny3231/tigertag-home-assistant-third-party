@@ -5,6 +5,7 @@ import * as T from './textures.js';
 import { MASCOTTE } from './mascotte.js';
 import { M, phys, glow, printed, box, rod, extr, rr, side, plate, cut, drawLogo, cable, FONT } from './parts.js';
 import { PORTABLES } from './portables.js';
+import { strip } from './lumieres.js';
 import { tl } from './i18n.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GREEN = '#2fd08a', AMBER = '#f2a93b', INK = '#15171b', CARD = '#20232a', DIM = '#8d939c';
@@ -133,7 +134,7 @@ function lamp(g, { color }) {
   const A = V(0, 0.2, -0.1), B = V(0, 2.5, -0.55), C = V(0, 3.75, 0.95); rod(g, c1, 0.62, 0.12, 'y', 0, 0.06, 0, 64); rod(g, c1, 0.12, 0.16, 'y', 0, 0.18, -0.1, 24);
   for (const x of [-0.07, 0.07]) { const o = V(x, 0, 0); arm(A.clone().add(o), B.clone().add(o)); arm(B.clone().add(o), C.clone().add(o)); } for (const p of [B, C]) rod(g, c1, 0.09, 0.26, 'x', 0, p.y, p.z, 24);
   const h = group(g, 0, 3.7, 1.0, 0.35), pts = [[0.12, 0.2], [0.16, 0.18], [0.2, 0], [0.56, -0.48], [0.58, -0.52], [0.54, -0.5], [0.18, -0.02]].map(p => new THREE.Vector2(...p)), shade = new THREE.Mesh(new THREE.LatheGeometry(pts, 56), c1); c1.side = THREE.DoubleSide; shade.castShadow = shade.receiveShadow = true; h.add(shade);
-  const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), glow(0xffd6a0, 5)); b.position.y = -0.3; h.add(b); const l = new THREE.PointLight(0xffc98a, 9, 13, 1.8); l.position.set(0, 3.1, 1.2); g.add(l); return { port: [0, 0.08, -0.6] };
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), glow(0xffd6a0, 5, true)); b.position.y = -0.3; h.add(b); const l = new THREE.PointLight(0xffc98a, 9, 13, 1.8); l.position.set(0, 3.1, 1.2); g.add(l); return { port: [0, 0.08, -0.6] };
 }
 function cuttingMat(g, { color }) { // tapis A4, spatule et réglet
   box(g, phys({ color, roughness: 0.85 }), 3, 0.03, 2.1, 0, 0.015, 0, 0.012); const m = cut(g, 2.94, 2.04, 0, 0.032, 0, (c, w, h) => { const k = w / 29.4; c.strokeStyle = c.fillStyle = '#e8e6d8'; for (let i = 0; i <= 28; i++) { c.lineWidth = i % 5 ? 1.6 : 4; c.beginPath(); c.moveTo((0.7 + i) * k, 0.7 * k); c.lineTo((0.7 + i) * k, h - 0.7 * k); c.stroke(); } for (let i = 0; i <= 19; i++) { c.lineWidth = i % 5 ? 1.6 : 4; c.beginPath(); c.moveTo(0.7 * k, (0.7 + i) * k); c.lineTo(w - 0.7 * k, (0.7 + i) * k); c.stroke(); } }, 240); m.rotation.x = -Math.PI / 2;
@@ -165,6 +166,19 @@ function swatch(g, { color, w }) {
 }
 
 // rect : emprise au sol [x0, x1, z0, z1], bobine comprise. h : hauteur, bobine comprise. c : couleurs de départ. wall : accroché au mur
+// ── Télé murale 16/9 : w = grand côté de l'image, portrait = tournée d'un quart de tour ; même écran que les portables (ecrans.js)
+export const INCH = 0.22138, TV = [19, 100]; // grand côté pour un pouce de diagonale ; tailles possibles, en pouces
+export const tvSize = o => { const L = Math.max(TV[0] * INCH, Math.min(TV[1] * INCH, +o.w || 55 * INCH)), S = L * 9 / 16; return o.portrait ? [S, L] : [L, S]; };
+function tv(g, o) {
+  const [W, H] = tvSize(o), q = Math.min(W, H) * 0.5, s = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+  box(g, M.black, q, q, 0.15, 0, 0, 0.075, 0.02); box(g, phys({ color: o.color, roughness: 0.35, metalness: 0.5 }), W + 0.06, H + 0.06, 0.12, 0, 0, 0.2, 0.025); // fixation, puis dalle : 3 mm de bord
+  s.position.z = 0.2645; g.add(s); return { screen: s, sees: 'dash', view: [W, H] };
+}
+
+// ── Bandeau LED mural : w = longueur ; portrait = vertical ──────────────────
+function ledStrip(g, { w, portrait }) { if (portrait) g.rotation.z = Math.PI / 2; return { strip: strip(g, +w || 10, 0.15), sees: 'led' }; }
+export const LED = [2, 40]; // longueurs possibles
+
 export const GEAR = {
   scale: { name: 'TigerScale', build: tigerScale, rect: [-0.66, 0.66, -1.24, 0.95], h: 2.77, c: ['#0b57c4', '#1b1c1f'], names: [tl('Coque'), tl('Façade')], turn: -35 },
   podmini: { name: 'TigerPOD Mini', build: podMini, rect: [-0.66, 0.66, -1.02, 1.02], h: 2.55, c: ['#0b57c4'], names: [tl('Couleur')], turn: -45 },
@@ -173,6 +187,8 @@ export const GEAR = {
   touch: { name: 'Tiger Touch', build: tigerTouch, rect: [-0.72, 0.72, -0.5, 0.34], h: 1.03, c: ['#e8e8e4'], names: [tl('Coque')], turn: -15 },
   mascotte: { ...MASCOTTE, h: 1.2, free: true, grow: [0.4, 4] }, // free : se pose aussi par terre et sur un rangement ; grow : tailles possibles
   nuancier: { name: tl('Nuancier'), build: swatch, wall: true, size: o => [(+o.w || 8) + 0.4, (+o.w || 8) * 0.17 + 0.4], c: ['#17181a'], names: [tl('Cadre')] },
+  tv: { name: tl('Télé murale'), build: tv, wall: true, high: true, size: o => tvSize(o).map(v => v + 0.3), c: ['#17181a'], names: [tl('Cadre')] }, // high : peut monter plus haut et plus loin sur le mur
+  led: { name: tl('Bandeau LED'), build: ledStrip, wall: true, high: true, thin: true, size: o => { const w = (+o.w || 10) + 0.1; return o.portrait ? [0.2, w] : [w, 0.2]; }, c: [], names: [] }, // thin : passe derrière ce qui est posé devant le mur
   ...PORTABLES,
   lampe: { name: tl('Lampe'), build: lamp, rect: [-0.65, 0.65, -0.65, 0.65], h: 4.1, c: ['#c8401f'], names: [tl('Couleur')], turn: 0 },
   tapis: { name: tl('Tapis de découpe'), build: cuttingMat, rect: [-1.52, 1.52, -1.07, 1.07], h: 0.2, c: ['#1d5a45'], names: [tl('Couleur')], turn: 0 },

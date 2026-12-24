@@ -7,6 +7,23 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b7] — 2026-12-24 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : l'écran d'un portable peut montrer les caméras de vos imprimantes Bambu Lab, jusqu'à 4 côte à côte, avec cinq dispositions au choix.
+- Atelier 3D : une télé murale à bords très fins, de 19 à 100 pouces, en paysage ou en portrait. Elle affiche la même chose que les portables : tableau de bord, site internet, vidéo YouTube ou caméras.
+- Atelier 3D : des bandeaux LED à accrocher au mur. Longueur, sens, couleur, luminosité et cinq effets : fixe, respiration, arc-en-ciel, défilement et clignotement doux.
+- Atelier 3D : une LED sous chaque établi et chaque table, dans les trois décors, avec les mêmes réglages.
+- Atelier 3D : le panneau d'outils des décors « Bureau maker » et « Garage avec établi » se déplace, se retire et se remet.
+- Atelier 3D : toutes les lumières s'allument et s'éteignent, d'un clic sur la lampe, le bandeau ou le PC du décor, ou depuis l'onglet « Pièce », avec « Tout allumer » et « Tout éteindre ». Ces lumières n'existent que dans la vue 3D.
+
+### Modifications
+- Atelier 3D : le bandeau bleu du « Bureau maker » est maintenant un bandeau comme les autres : il se règle, se déplace et se retire. Les bandeaux font une lueur sur le mur.
+
+---
+
 ## [3.10.0b6] — 2026-12-24 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

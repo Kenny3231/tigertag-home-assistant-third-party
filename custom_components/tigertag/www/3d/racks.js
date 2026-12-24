@@ -159,7 +159,7 @@ function armoire({ cfg, t, g: root, add, paint }) {
   rod(door, M.steel, 0.05, 2.2, 'y', -W + 0.24, dh / 2, 0.3); for (const s of [-1, 1]) rod(door, M.steel, 0.035, 0.2, 'z', -W + 0.24, dh / 2 + s * 0.95, 0.2);
   plate(g, 1.5, 0.34, -W / 2 + 1.05, 0.28, D / 2 + 0.006, text(cfg.name.toUpperCase(), 48, '#e9e7e0', '#1d1f21'));
   if (cfg.hum != null) plate(g, 1.7, 0.34, W / 2 - 1.1, 0.28, D / 2 + 0.007, text(`${cfg.hum} %   ${num(+cfg.temp)} °C`, 46, '#9fe0c0', '#050606'), 200, { glow: 1.6 });
-  for (const s of [-1, 1]) box(g, glow(0xfff1dc, 5), 0.04, H - 1, 0.05, s * (W / 2 - 0.13), H / 2 + 0.2, D / 2 - 0.12, 0);
+  for (const s of [-1, 1]) box(g, glow(0xfff1dc, 5, true), 0.04, H - 1, 0.05, s * (W / 2 - 0.13), H / 2 + 0.2, D / 2 - 0.12, 0);
   const pt = new THREE.PointLight(0xffecd2, 13, 6.3, 1.6); pt.position.set(0, H * 0.62, D / 2 - 0.35); root.add(pt);
   for (let l = 0; l < L; l++) {
     const y = 0.72 + (L - 1 - l) * P; // étage A en haut

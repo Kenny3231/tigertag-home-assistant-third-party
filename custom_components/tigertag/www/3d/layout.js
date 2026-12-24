@@ -3,13 +3,15 @@ import { PRINTERS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
 import { MODELS } from './pieces.js';
 import { PATH, address } from './ecrans.js';
+import { cleanCams } from './cameras.js';
 import { LAYOUT } from './data.js';
 import { TYPES, sizeOf, flatTop } from './racks.js';
 import { GEAR } from './gear.js';
+import { cleanLed, newLed } from './lumieres.js';
 import { tl } from './i18n.js';
 
 export const FURNITURE = { etabli: { name: tl('Établi'), w: 19 }, table: { name: tl('Table'), w: 11 } };
-export const MAX = { furniture: 6, printers: 6, racks: 10, gear: 16 };
+export const MAX = { furniture: 6, printers: 6, racks: 10, gear: 24 };
 const FIRST_X = 10.45, GAP = 1.2, box = a => AMS_TYPES[a]?.kind === 'caisse';
 
 // Emprise d'une imprimante avec ses AMS, origine au centre de l'imprimante. Un AMS se pose sur l'imprimante, à côté, ou sur une étagère au-dessus.
@@ -53,8 +55,11 @@ export const boxOf = r => { const s = sizeOf(r); return r.type !== 'mural' && r.
 // imprimante, rangement ou appareil posé : x depuis le milieu du meuble, z vers l'avant ; meuble ou rangement au sol : x le long du mur ; 'mur' : x et y.
 export const DESK = 7.5;
 export const site = { world: 'classique' }; // l'univers affiché : son décor occupe des places
-const SHELF = s => [17.6 + s, 25 + s, 10.8, 15.2], BOARD = [-9.2, 9.2, 8.2, 15.3]; // étagère de droite, panneau d'outils
-const DECOR = { classique: { wall: s => [SHELF(s)] }, maker: { wall: s => [BOARD, SHELF(s)] }, garage: { wall: s => [BOARD, [18.9 + s, 45 + s, 0, 21.7], [-12.9, -10.7, 12.1, 14.3]], desk: [[-9.5, -7.3, 1, 3.2]] } }; // garage : porte, horloge, étau
+export const BOARD_Y = 11.7, hasBoard = w => !!DECOR[w].board; // hauteur d'origine du panneau d'outils ; il existe dans cet univers
+const VIOLET = { ...newLed(), color: '#9a4dff' }; export const ledOf = f => f.led || (site.world === 'maker' && f.id === 'principal' ? VIOLET : null); // bandeau sous un plateau, ou rien
+const SHELF = s => [17.6 + s, 25 + s, 10.8, 15.2], BOARD = [-9.2, 9.2, -3.5, 3.6]; // étagère de droite, panneau d'outils autour de son centre
+const DECOR = { classique: { wall: s => [SHELF(s)] }, maker: { board: true, wall: s => [SHELF(s)] }, garage: { board: true, wall: s => [[18.9 + s, 45 + s, 0, 21.7], [-12.9, -10.7, 12.1, 14.3]], desk: [[-9.5, -7.3, 1, 3.2]] } }; // garage : porte, horloge, étau
+const BLUE = { type: 'led', on: 'mur', only: 'maker', x: 0, y: 17.2, w: 17, led: newLed() };
 export const below = (l, r) => l.racks.find(o => o.id === r.on); // rangement sur lequel r est empilé
 export function stations(l) {
   const ids = [...l.furniture.slice(1).map(f => f.id), ...l.racks.filter(r => r.on === 'sol').map(r => r.id)], known = (l.order || []).filter(id => ids.includes(id)); return [...new Set([...known, ...ids])];
@@ -176,16 +181,19 @@ export function plan(l, first) {
     // Au mur : l'affiche TigerSquad, les racks accrochés librement, le nuancier
     const tops = [...racks.map(r => [r.x - r.size[0] / 2, r.x + r.size[0] / 2, r.y + r.size[1]]), ...printers.map(p => [p.x + p.foot.x0, p.x + p.foot.x1, DESK + p.foot.h])].filter(([a, b]) => a < 16.9 && b > 11.9).map(t => t[2]);
     const shift = Math.max(0, x - 18), sign = { id: 'sign', x: 14.4, y: Math.max(15.1, ...tops.map(t => t + 3.6)) }, S = [-2.5, 2.5, -3.3, 3.4]; // l'affiche remonte si quelque chose de haut passe devant
-    const flat = [...decor.wall(shift), ...racks.map(r => [r.x - r.size[0] / 2 - 0.2, r.x + r.size[0] / 2 + 0.2, r.type === 'mural' ? r.y - 0.6 : 0, r.y + r.size[1] + 0.3]), ...printers.map(p => [p.x + p.foot.x0, p.x + p.foot.x1, 0, DESK + p.foot.h + 0.3])];
-    const hang = (o, size) => { const at = nearest([o.x ?? 0, o.y ?? 20], [-13, 16 + Math.max(4, shift), 8, 27.5], size, flat, 0.25); if (at) flat.push([at[0] + size[0], at[0] + size[1], at[1] + size[2], at[1] + size[3]]); return at; };
+    const board = decor.board && !l.board?.out ? { x: 0, y: BOARD_Y } : null, side = r => [r.x - r.size[0] / 2 - 0.2, r.x + r.size[0] / 2 + 0.2, r.type === 'mural' ? r.y - 0.6 : 0, r.y + r.size[1] + 0.3];
+    const flat = [...decor.wall(shift), ...racks.filter(r => r.type === 'mural').map(side)], front = [...racks.filter(r => r.type !== 'mural').map(side), ...printers.map(p => [p.x + p.foot.x0, p.x + p.foot.x1, 0, DESK + p.foot.h + 0.3])];
+    const hang = (o, size) => { const thin = GEAR[o.type]?.thin, tools = o.id === 'board', far = GEAR[o.type]?.high || tools, at = nearest([o.x ?? 0, o.y ?? 20], [-13, 16 + Math.max(4, shift) + (far ? 24 : 0), thin ? 1.2 : 8, far ? 42 : 27.5], size, thin || tools ? flat : [...flat, ...front], 0.25); if (at) flat.push([at[0] + size[0], at[0] + size[1], at[1] + size[2], at[1] + size[3]]); return at; };
     if (!l.sign) flat.push([sign.x + S[0], sign.x + S[1], sign.y + S[2], sign.y + S[3]]);
-    for (const o of ahead([...(l.sign ? [{ ...l.sign, id: 'sign' }] : []), ...l.racks.filter(r => r.on === 'mur'), ...(l.gear || []).filter(o => GEAR[o.type].wall)], first)) {
+    if (board && !l.board) flat.push([board.x + BOARD[0], board.x + BOARD[1], board.y + BOARD[2], board.y + BOARD[3]]);
+    for (const o of ahead([...(l.sign ? [{ ...l.sign, id: 'sign' }] : []), ...(board && l.board ? [{ ...l.board, id: 'board' }] : []), ...l.racks.filter(r => r.on === 'mur'), ...(l.gear || []).filter(o => GEAR[o.type].wall && (!o.only || o.only === site.world))], first)) { // only : objet propre à un univers
       if (o.id === 'sign') { const at = hang(o, S); if (at) [sign.x, sign.y] = at; }
+      else if (o.id === 'board') { const at = hang(o, BOARD); if (at) [board.x, board.y] = at; }
       else if (o.positions) { const [w, h] = sizeOf(o), at = hang(o, [-w / 2 - 0.2, w / 2 + 0.2, -0.6, h + 0.3]); if (!at) throw tl`Pas assez de place au mur pour ${o.name}`; put(o, at[0], at[1], -2.55); }
       else { const [w, h] = GEAR[o.type].size(o), at = hang(o, [-w / 2, w / 2, -h / 2, h / 2]); if (at) gear.push({ ...o, x: at[0], y: at[1], h }); }
     }
     if (racks.length < l.racks.length) throw tl('Un rangement n’est posé sur rien');
-    return { furniture, printers, racks, gear, spots, shift, signX: sign.x, signY: sign.y };
+    return { furniture, printers, racks, gear, spots, shift, signX: sign.x, signY: sign.y, boardX: board?.x, boardY: board?.y };
   } catch (e) { if (typeof e === 'string') return err(e); throw e; }
 }
 // pourquoi r ne peut pas être empilé sur q, ou rien
@@ -198,12 +206,12 @@ export function bake(l, p, turns = 3) {
   for (const q of p.printers) keep(l.printers.find(o => o.id === q.id), { x: q.x - mid(q.on), z: q.z });
   for (const q of p.racks) { const o = l.racks.find(r => r.id === q.id); if (o.on === 'mur') keep(o, { x: q.x, y: q.y }); else if (o.on === 'sol') keep(o, { x: q.x }); else if (o.type !== 'mural' && mid(o.on) !== undefined) keep(o, { x: q.x - mid(o.on), z: q.z }); else keep(o, {}); }
   for (const q of p.gear) { const o = l.gear.find(g => g.id === q.id); if (o.on === 'mur') Object.assign(o, { x: at3(q.x), y: at3(q.y) }); else Object.assign(o, { x: at3(q.rel), z: at3(q.relz ?? q.z) }); }
-  if (l.sign) l.sign = { x: at3(p.signX), y: at3(p.signY) };
+  if (l.sign) l.sign = { x: at3(p.signX), y: at3(p.signY) }; if (l.board && p.boardX !== undefined) l.board = { x: at3(p.boardX), y: at3(p.boardY) };
   if (turns) { const q = plan(l); if (!q.error) bake(l, q, turns - 1); } // ce qui est gardé doit redonner la même chose au prochain chargement
   return l;
 }
 // oublie les places choisies : retour au rangement automatique
-export function tidy(l) { for (const o of [...l.furniture, ...l.printers, ...l.racks]) { if (o.on === 'mur') o.on = 'principal'; delete o.x; delete o.y; delete o.z; delete o.turn; } delete l.sign; return l; }
+export function tidy(l) { for (const o of [...l.furniture, ...l.printers, ...l.racks]) { if (o.on === 'mur') o.on = 'principal'; delete o.x; delete o.y; delete o.z; delete o.turn; } delete l.sign; if (!l.board?.out) delete l.board; return l; }
 // retire un meuble ou un rangement ; ce qui était dessus descend d'un cran
 export function drop(l, id) {
   const r = l.racks.find(o => o.id === id), to = r ? r.on : 'sol'; l.racks = l.racks.filter(o => o.id !== id); l.racks.forEach(o => { if (o.on === id) rehome(o, to); });
@@ -216,7 +224,7 @@ export function adopt(l, real) {
   const n = structuredClone(l), ids = {}, keep = n.racks.filter(r => r.mine), old = n.racks.filter(r => !r.mine);
   n.racks = real.map(t => {
     const o = old.find(r => r.id === t.id) || old.find(r => r.name.toLowerCase() === t.name.toLowerCase() && !real.some(q => q.id === r.id)), box = t.levels === 1 && t.depths <= 2, type = o && fits(o.type, t) ? o.type : t.levels === 1 && t.positions > 8 && t.depths === 1 ? 'mural' : box ? 'boite' : 'armoire';
-    if (o) ids[o.id] = t.id; const q = { ...t, type, on: o ? o.on : type === 'mural' || box ? 'principal' : 'sol', tt: true }; for (const k of ['x', 'y', 'z', 'turn']) if (o?.[k] !== undefined) q[k] = o[k]; return q;
+    if (o) ids[o.id] = t.id; const q = { ...t, type, on: o ? o.on : type === 'mural' || box ? 'principal' : 'sol', tt: true }; for (const k of ['x', 'y', 'z', 'turn', 'dark']) if (o?.[k] !== undefined) q[k] = o[k]; return q;
   }).concat(keep);
   const known = new Set([...n.furniture, ...n.racks].map(o => o.id));
   n.racks.forEach(r => { r.on = ids[r.on] || r.on; if (r.on !== 'sol' && r.on !== 'mur' && !known.has(r.on)) rehome(r, 'sol'); }); n.gear?.forEach(o => { o.on = ids[o.on] || o.on; if (GEAR[o.type]?.free && o.on !== 'sol' && !known.has(o.on)) Object.assign(o, { on: 'sol', x: 0, z: 6 }); }); n.order = stations({ ...n, order: (n.order || []).map(id => ids[id] || id) });
@@ -227,9 +235,14 @@ export const canShelf = p => p.ams.length > 0 && p.ams.every(box);
 export const second = p => box(p.ams[0]) ? PRINTERS[p.printer].ams.filter(box) : []; // AMS possibles en deuxième
 export const newId = (list, k) => { let n = 1; while (list.some(o => o.id === k + n)) n++; return k + n; };
 
+export const LAMPS = ['plafond', 'pc', 'sign']; // lumières sans objet dans l'aménagement : celles qui sont éteintes sont listées dans l.dark
 export function valid(l) {
+  if (!l.blue && Array.isArray(l.gear)) { l.blue = true; if (l.gear.length < MAX.gear) l.gear.push({ id: newId(l.gear, 'g'), ...BLUE }); } // aménagement d'avant les bandeaux réglables : le bleu du Bureau maker devient un objet
+  if (l.dark !== undefined) l.dark = Array.isArray(l.dark) ? LAMPS.filter(k => l.dark.includes(k)) : [];
+  if (l.board !== undefined && !l.board?.out && !(Number.isFinite(l.board?.x) && Number.isFinite(l.board?.y))) delete l.board;
+  l.furniture?.forEach?.(f => { if (f.led !== undefined && !(f.led = cleanLed(f.led))) delete f.led; }); l.gear?.forEach?.(o => { if (o.type === 'led') { o.led = cleanLed(o.led) || newLed(); if (!(o.w >= 2 && o.w <= 40)) o.w = 10; } if (o.only !== undefined && !Object.hasOwn(DECOR, o.only)) delete o.only; });
   if (Array.isArray(l.gear)) l.gear = l.gear.filter(o => Object.hasOwn(GEAR, o.type)); // objet inconnu de cette version : retiré, le reste de l'aménagement est gardé
-  l.gear?.forEach?.(o => { if (o.dash !== undefined && !PATH.test(o.dash)) delete o.dash; if (o.web !== undefined && (!o.web || address(o.web) !== o.web)) delete o.web; });
+  l.gear?.forEach?.(o => { if (o.dash !== undefined && !PATH.test(o.dash)) delete o.dash; if (o.web !== undefined && (!o.web || address(o.web) !== o.web)) delete o.web; if (o.cams !== undefined && !(o.cams = cleanCams(o.cams))) delete o.cams; });
   if (Array.isArray(l.printers)) l.printers.forEach(p => { if (p.piece !== undefined && !Object.hasOwn(MODELS, p.piece)) delete p.piece; });
   const ids = l.furniture.map(f => f.id), num = o => ['x', 'y', 'z', 'turn'].every(k => o[k] === undefined || Number.isFinite(o[k]));
   if (![...l.furniture, ...l.printers, ...l.racks, ...(l.gear || [])].every(num) || !l.racks.every(r => !(r.turn % 90)) || (l.sign && !(Number.isFinite(l.sign.x) && Number.isFinite(l.sign.y))) || !l.gear?.every(o => o.k === undefined || (o.k >= 0.3 && o.k <= 5))) return false;
@@ -240,7 +253,7 @@ export function valid(l) {
 }
 // aménagement d'avant les appareils : ils arrivent là où il reste de la place
 function equip(l) {
-  l.gear = []; for (const o of LAYOUT.gear) if (!['benchy', 'cube', 'tapis', 'lampe'].includes(o.type)) for (const on of o.on === 'mur' ? ['mur'] : l.furniture.map(f => f.id)) { l.gear.push({ ...o, on }); if (plan(l).gear?.some(g => g.id === o.id)) break; l.gear.pop(); }
+  l.gear = []; for (const o of LAYOUT.gear) if (!['benchy', 'cube', 'tapis', 'lampe', 'led'].includes(o.type)) for (const on of o.on === 'mur' ? ['mur'] : l.furniture.map(f => f.id)) { l.gear.push({ ...o, on }); if (plan(l).gear?.some(g => g.id === o.id)) break; l.gear.pop(); }
 }
 const read = key => { try { const l = JSON.parse(localStorage.getItem(key)); if (!l) return null; l.racks ??= structuredClone(LAYOUT.racks); if (!l.gear) equip(l); return valid(l) ? l : null; } catch { return null; } }; // illisible ou d'une version trop ancienne
 const HA = 'amenagement-ha', DEMO = 'amenagement'; // celui de HA porte les racks TigerTag, il ne se mélange pas à la démo

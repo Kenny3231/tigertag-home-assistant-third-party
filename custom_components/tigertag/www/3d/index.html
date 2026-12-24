@@ -30,6 +30,8 @@
 <link rel="modulepreload" href="pieces.js">
 <link rel="modulepreload" href="portables.js">
 <link rel="modulepreload" href="ecrans.js">
+<link rel="modulepreload" href="cameras.js">
+<link rel="modulepreload" href="lumieres.js">
 <link rel="modulepreload" href="marques/base.js">
 <link rel="modulepreload" href="marques/creality.js">
 <link rel="modulepreload" href="marques/elegoo.js">
@@ -62,7 +64,7 @@
 <canvas id="view" aria-label="Atelier en 3D : racks, imprimante et bobines"></canvas>
 <img id="me" alt="" hidden referrerpolicy="no-referrer">
 <div id="ecrans" inert></div>
-<div id="ecran" role="toolbar" aria-label="Écran du portable" hidden><span id="e-src"></span><form><input type="text" inputmode="url" autocomplete="url" aria-label="Adresse du site"><button>Aller</button></form><button id="e-out">Quitter l’écran</button></div>
+<div id="ecran" role="toolbar" aria-label="Écran" hidden><span id="e-src"></span><form><input type="text" inputmode="url" autocomplete="url" aria-label="Adresse du site"><button>Aller</button></form><button id="e-out">Quitter l’écran</button></div>
 
 <aside id="stock">
   <header><div class="line"><h1>Stock</h1><button id="mini" aria-expanded="true" aria-controls="stock">Réduire</button></div><p id="totals"></p></header>
@@ -112,7 +114,7 @@
     </section>
     <section data-panel="objects"><p class="hint">Glisse n’importe quoi dans la pièce : les autres objets s’écartent. Touche un objet pour le régler, puis ← → pour le pivoter.</p><div id="o-list"></div><button id="p-auto">Ranger automatiquement</button></section>
     <section data-panel="add" hidden><p class="hint">Touche une image pour l’ajouter, ou glisse-la à l’endroit voulu.</p><div id="a-tiles"></div></section>
-    <section data-panel="room" hidden><div id="s-list"></div></section>
+    <section data-panel="room" hidden><div id="s-list"></div><div id="l-list"></div></section>
   </div>
 </section>
 

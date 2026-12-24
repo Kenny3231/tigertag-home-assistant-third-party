@@ -11,14 +11,16 @@ import { axisHeight } from './machine.js';
 import { SQUAD } from './data.js';
 import { WORLDS } from './worlds.js';
 import { TIERS } from './squad.js';
-import { scene, racks, slots, pivots, machines, gear, things, preview, glide, slide, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace } from './room.js';
-import { GEAR, bandAt, onReset } from './gear.js';
+import { scene, racks, slots, pivots, machines, gear, things, preview, glide, slide, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace, desks, decor } from './room.js';
+import { FX, newLed, shine } from './lumieres.js';
+import { GEAR, bandAt, onReset, INCH, TV, tvSize, LED } from './gear.js';
 import { PRINTERS, BRANDS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
 import { MODELS, current } from './pieces.js';
 import { PORTABLES } from './portables.js';
+import { cameras, DISPLAYS, MAX_CAMS } from './cameras.js';
 import { dashboards, views, address, syncScreens, placeScreens, screenOf, openScreen, reload } from './ecrans.js';
-import { fixed as hung, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
+import { fixed as hung, site, ledOf, hasBoard, BOARD_Y, LAMPS, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below } from './layout.js';
 import { TYPES, flatTop } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
 import { hass, printers as readPrinters, match, duration, working, trays, stock, owned, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
@@ -61,10 +63,26 @@ let night = false, photo = false;
 // en lancer de rayons les murs cachent réellement le ciel : l'ambiance doit être plus forte
 const setAmbient = () => { scene.environmentIntensity = ({ jour: 0.42, dore: 0.3, soir: 0.2 })[roomPrefs.light] * (photo ? 3.6 : 1); };
 function setLight() {
-  const l = roomPrefs.light; night = l === 'soir'; sun.visible = !night; ceiling.visible = night; sun.intensity = l === 'dore' ? 4.6 : 5.2; sun.color.set(l === 'dore' ? 0xff9a4d : 0xffdcb0); scene.background.set({ jour: 0xdce8f0, dore: 0xf3c9a0, soir: 0x0a1220 }[l]);
-  setAmbient(); scene.traverse(o => { if (o.isPointLight) { o.userData.k ??= o.intensity; o.intensity = o.userData.k * (night ? 2 : 1); } });
+  const l = roomPrefs.light; night = l === 'soir'; sun.visible = !night; ceiling.visible = night; ceiling.intensity = dark('plafond') ? 0 : ceiling.userData.k ?? ceiling.intensity; sun.intensity = l === 'dore' ? 4.6 : 5.2; sun.color.set(l === 'dore' ? 0xff9a4d : 0xffdcb0); scene.background.set({ jour: 0xdce8f0, dore: 0xf3c9a0, soir: 0x0a1220 }[l]);
+  setAmbient(); wire(); scene.traverse(o => { if (o.isPointLight && !o.userData.led) { o.userData.k ??= o.intensity; o.intensity = o.userData.off ? 0 : o.userData.k * (night ? 2 : 1); } });
   renderer.toneMappingExposure = night ? 1.25 : l === 'dore' ? 1.18 : 1.12; bloom.strength = night ? 0.34 : 0.2;
   $('#night').setAttribute('aria-pressed', night); invalidatePhoto();
+}
+
+// ── Interrupteurs : lampes, bandeaux LED, enseigne, imprimantes, armoires et décor ──
+let leds = []; // bandeaux affichés : { id, s, led, on }
+const dark = id => LAMPS.includes(id) ? !!layout.dark?.includes(id) : !!itemOf(layout, id)?.o.dark;
+function wire() { // chaque lumière suit son interrupteur
+  const flip = (id, group, all) => { const off = dark(id); group?.traverse(o => { const m = o.material; if (o.isPointLight) o.userData.off = off; else if (m?.emissive && (all || m.userData.lamp)) { m.userData.k ??= m.emissiveIntensity; m.emissiveIntensity = off ? 0 : m.userData.k; } }); };
+  for (const o of [...layout.printers, ...layout.racks, ...layout.gear]) if (o.type !== 'led') flip(o.id, things.get(o.id)?.group); flip('sign', things.get('sign')?.group, true); flip('pc', decor().userData.pc);
+  leds = [...layout.gear.filter(o => gear.get(o.id)?.strip).map(o => ({ id: o.id, s: gear.get(o.id).strip, led: o.led, on: !o.dark })), ...layout.furniture.filter(f => desks.get(f.id)?.strip).map(f => ({ id: f.id, s: desks.get(f.id).strip, led: ledOf(f), on: !f.dark }))]; glimmer();
+}
+const glimmer = () => shine(scene, leds, calm ? 0 : time, night, photo);
+const hasLamp = id => { let y = gear.get(id)?.sees === 'led' || !!desks.get(id)?.strip; if (!y) things.get(id)?.group.traverse(o => { y ||= !!o.isPointLight; }); return y; };
+const lamps = () => ['plafond', ...[...layout.gear, ...layout.furniture, ...layout.printers, ...layout.racks].map(o => o.id), 'sign', ...(decor().userData.pc ? ['pc'] : [])].filter(id => id === 'plafond' || id === 'pc' || hasLamp(id));
+function turn(ids, on) { // tout de suite, sans refaire l'aménagement
+  for (const id of ids) if (LAMPS.includes(id)) layout.dark = [...(layout.dark || []).filter(k => k !== id), ...(on ? [] : [id])]; else { const { o } = itemOf(layout, id); if (on) delete o.dark; else o.dark = true; }
+  save(layout, inHa); keep(); setLight(); drawPlan();
 }
 
 const stockWidth = () => innerWidth > 760 && !document.body.classList.contains('mini') ? 288 : 0;
@@ -207,8 +225,8 @@ const printerInfo = m => { const l = m.live, on = !m.hs && (!l || working(l)), p
 const sheet = d => d && { name: d.name, brand: d.brand, material: d.material, color: d.color, colors: d.colors, weight: d.weight, cap: d.cap, unknown: d.unknown, nozzle: d.nozzle, bed: d.bed, img: d.img, fond: css(d) };
 const closest = (o, list, on, away) => [...list].sort((a, b) => (on(b) === o.on) - (on(a) === o.on) || away(a) - away(b))[0], gap = (o, x, z) => Math.hypot(x - o.x, z - o.z); // d'abord sur le même meuble, puis le plus proche dans la pièce
 function screens() {
-  const laptops = [...gear.values()].filter(g => g.sees === 'dash'), lit = laptops.filter(g => !g.o.off); laptops.forEach(g => { g.card = null; });
-  for (const { o } of gear.values()) { const d = o.type.startsWith('pod') && at(`table:${o.id}`)?.data, pc = d && closest(o, lit, g => g.o.on, g => gap(o, g.o.x, g.o.z)); if (pc) pc.card ??= sheet(d); } // TigerPOD : la fiche s'affiche sur l'ordinateur voisin
+  const laptops = [...gear.values()].filter(g => g.sees === 'dash'), on = laptops.filter(g => !g.o.off), pcs = on.filter(g => g.o.on !== 'mur'), lit = pcs.length ? pcs : on; laptops.forEach(g => { g.card = null; }); // une télé murale ne sert que sans ordinateur allumé
+  for (const { o } of gear.values()) { const d = o.type.startsWith('pod') && at(`table:${o.id}`)?.data, pc = d && closest(o, lit, g => g.o.on, g => gap(o, g.o.x, g.o.z ?? -4)); if (pc) pc.card ??= sheet(d); } // TigerPOD : la fiche s'affiche sur l'ordinateur voisin
   if (syncScreens(gear, real ? hass() : null)) stale = true;
   for (const g of gear.values()) {
     if (!g.screen || g.sees === 'dash') continue; let s = null; const o = g.o;
@@ -338,9 +356,10 @@ function flyTo(pos, tgt) {
 }
 function viewOf(z) {
   if (z === 'all') { const e = placed.shift, k = 1 + e / 34; return [[11 + e * 0.52, 10.2 + 5 * k, 45 * k - 1], [3 + e / 2, 10.2, -1]]; }
-  const a = z.startsWith('gear:') && placed.gear.find(o => o.id === z.slice(5)); if (a) { if (a.on === 'mur') { const d = (+a.w || 8) * 1.5 + 2; return [[a.x + d * 0.15, a.y - d * 0.1, d - 4], [a.x, a.y, -4]]; } const y = a.y ?? DESK, k = Math.max(1, a.k || 1); return [[a.x + 2.2 * k, y + 0.85 + 2.6 * k, a.z + 8.2 * k], [a.x, y + 0.85 * k, a.z]]; }
+  const a = z.startsWith('gear:') && placed.gear.find(o => o.id === z.slice(5)); if (a) { if (a.on === 'mur') { const [w, h] = GEAR[a.type].size(a), d = Math.max(w, h * 1.6) * 1.5 + 2; return [[a.x + d * 0.15, a.y - d * 0.1, d - 4], [a.x, a.y, -4]]; } const y = a.y ?? DESK, k = Math.max(1, a.k || 1); return [[a.x + 2.2 * k, y + 0.85 + 2.6 * k, a.z + 8.2 * k], [a.x, y + 0.85 * k, a.z]]; }
   const f = z.startsWith('desk:') && placed.furniture.find(f => f.id === z.slice(5)); if (f) return [[f.x + 5, 17, f.w * 1.1 + 13], [f.x, 8.6, 0]];
   const r = placed.racks.find(r => r.id === z); if (r) { const [w, h] = r.size, y = r.y + h / 2, d = Math.max(h * 1.9, w * 1.2) + 5; return [[r.x + d * 0.25, y + d * 0.2, r.z + d], [r.x, y, r.z]]; }
+  if (z === 'board') return [[placed.boardX + 4, placed.boardY + 3, 24], [placed.boardX, placed.boardY, -4]];
   if (z === 'squad') { const [p, t] = VIEWS.squad, e = placed.signY - 15.1, u = placed.signX - 14.4; return [[p[0] + u, p[1] + e, p[2]], [t[0] + u, t[1] + e, t[2]]]; }
   const m = z.startsWith('ams') && machines.find(m => m.id === z.split(':')[1]); if (!m) return VIEWS[z];
   const { x0, x1, h } = m.foot, g = m.group.position, x = g.x + (x0 + x1) / 2, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return [[x + d * 0.36, g.y + h * 0.5 + d * 0.24, g.z + d], [x, g.y + h * 0.5, g.z]];
@@ -349,24 +368,32 @@ function flyZone(z) { const [p, t] = viewOf(z); flyTo(new THREE.Vector3(...p), n
 // Installé devant l'écran d'un portable : la souris et le clavier vont à la page affichée, jusqu'à un clic à côté
 const HOME = `https://${lang.split('-')[0]}.wikipedia.org/`, LIMITS = ['minAzimuthAngle', 'maxAzimuthAngle', 'maxPolarAngle', 'minDistance'].map(k => [k, controls[k]]); let inside = null; // { id, p, t } : portable utilisé, et vue à retrouver
 function enter(id) {
-  const g = gear.get(id), f = g && screenOf(id); if (!f || inside || photo) return false; if (selected) select(null); if (!$('#plan').hidden) showPlan(false); showTip(null); inside = { id, p: camera.position.clone(), t: controls.target.clone() };
-  const c = g.screen.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(g.screen.matrixWorld), k = 2 * Math.tan(camera.fov * Math.PI / 360), d = Math.max(g.view[1] * 1.3 / k, g.view[0] * 1.1 / k * innerHeight / (innerWidth - stockWidth()));
+  const g = gear.get(id), f = g && screenOf(id); if (!f || inside || photo) return false; if (selected) select(null); if (!$('#plan').hidden) showPlan(false); showTip(null); inside = { id, p: camera.position.clone(), t: controls.target.clone() }; bar(); $('#ecran').hidden = false;
+  const c = g.screen.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(g.screen.matrixWorld), k = 2 * Math.tan(camera.fov * Math.PI / 360), free = Math.max($('#ecran').getBoundingClientRect().top / innerHeight, 0.4), d = Math.max(g.view[1] * 1.1 / k / free, g.view[0] * 1.1 / k * innerHeight / (innerWidth - stockWidth()));
+  c.addScaledVector(new THREE.Vector3(0, 1, 0).transformDirection(g.screen.matrixWorld), -k * d * (1 - free) / 2); // l'écran tient en entier au-dessus de la barre
   Object.assign(controls, { enabled: false, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI, minDistance: 0.5 }); cam = { p0: camera.position.clone(), t0: inside.t.clone(), p: c.clone().addScaledVector(n, d), t: c, k: 0, ms: calm ? 1 : 1100 };
-  bar(); $('#ecran').hidden = false; document.body.classList.add('inside'); openScreen(id); screens(); return true;
+  document.body.classList.add('inside'); openScreen(id); screens(); return true;
 }
 function leave() { if (!inside) return; const { p, t } = inside; inside = null; openScreen(null); $('#ecran').hidden = true; document.body.classList.remove('inside'); controls.enabled = true; LIMITS.forEach(([k, v]) => { controls[k] = v; }); cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t, k: 0, ms: calm ? 1 : 1100 }; }
 // ce que l'écran affiche : rien, un site ou un tableau de bord et sa vue ; dans la fiche du portable et dans la barre de l'écran
 function sources(id) {
-  const { o } = itemOf(layout, id), h = real && hass(), list = h ? dashboards(h) : [], [dash, view = ''] = (o.dash || '').split('/'), redraw = () => { drawPlan(); bar(); }, tabs = dash && !o.web ? views(h, dash, redraw) : [];
+  const { o } = itemOf(layout, id), h = real && hass(), list = h ? dashboards(h) : [], eyes = cameras(h), [dash, view = ''] = (o.dash || '').split('/'), redraw = () => { drawPlan(); bar(); }, tabs = dash && !o.web ? views(h, dash, redraw) : [];
   const set = fn => { change(n => fn(itemOf(n, id).o), null, id); syncScreens(gear, real ? hass() : null); bar(); };
   if (dash && !list.some(([k]) => k === dash)) list.push([dash, dash]); // retiré de HA, ou réservé à un autre compte
-  return [choice(tl('Écran'), [['fond:', tl('Fond d’écran')], ['', tl('Éteint')], ['web:', tl('Site ou vidéo YouTube')], ...list.map(([k, t]) => [k, tl`Tableau : ${t}`])], o.web ? 'web:' : dash || (o.off ? '' : 'fond:'), v => { set(q => { delete q.web; delete q.dash; delete q.off; if (v === 'web:') q.web = HOME; else if (!v) q.off = true; else if (v !== 'fond:') q.dash = v; }); if (inside && v === 'web:') $('#ecran input').select(); }),
-    ...(tabs.length > 1 ? [choice(tl('Vue'), tabs, view || tabs[0][0], v => set(q => { q.dash = `${dash}/${v}`; }))] : [])];
+  return [choice(tl('Écran'), [['fond:', tl('Fond d’écran')], ['', tl('Éteint')], ['web:', tl('Site ou vidéo YouTube')], ...(eyes.length || o.cams ? [['cams:', tl('Caméras')]] : []), ...list.map(([k, t]) => [k, tl`Tableau : ${t}`])], o.web ? 'web:' : o.cams ? 'cams:' : dash || (o.off ? '' : 'fond:'), v => { set(q => { delete q.web; delete q.dash; delete q.cams; delete q.off; if (v === 'web:') q.web = HOME; else if (v === 'cams:') q.cams = { ids: eyes.slice(0, MAX_CAMS).map(p => p.id), view: 'auto' }; else if (!v) q.off = true; else if (v !== 'fond:') q.dash = v; }); if (inside && v === 'web:') $('#ecran input').select(); }),
+    ...(tabs.length > 1 ? [choice(tl('Vue'), tabs, view || tabs[0][0], v => set(q => { q.dash = `${dash}/${v}`; }))] : []), ...(o.cams ? [choice(tl('Disposition'), Object.entries(DISPLAYS), o.cams.view, v => set(q => { q.cams.view = v; })), pickCams(o.cams.ids, eyes, ids => set(q => { q.cams.ids = ids; }))] : [])];
+}
+function pickCams(ids, eyes, done) { // caméras cochées d'abord, dans l'ordre d'affichage
+  const names = Object.fromEntries(eyes.map(p => [p.id, p.name])), rest = eyes.map(p => p.id).filter(id => !ids.includes(id)), full = ids.length >= MAX_CAMS, swap = (i, j) => { const n = [...ids]; [n[i], n[j]] = [n[j], n[i]]; done(n); };
+  return el('div', { className: 'cams', role: 'group', ariaLabel: tl('Caméras') }, ...[...ids, ...rest].map((id, i) => {
+    const on = i < ids.length, name = names[id] || tl('Non reliée'), move = (text, label, j) => el('button', { type: 'button', textContent: text, ariaLabel: label, title: label, disabled: j < 0 || j >= ids.length, onclick: () => swap(i, j) });
+    return el('div', {}, el('label', { title: !on && full ? tl('Quatre caméras au plus par écran') : '' }, el('input', { type: 'checkbox', checked: on, disabled: !on && full, onchange: () => done(on ? ids.filter(k => k !== id) : [...ids, id]) }), name), ...(on && ids.length > 1 ? [move('‹', tl`Avancer ${name}`, i - 1), move('›', tl`Reculer ${name}`, i + 1)] : []));
+  }));
 }
 function bar() { if (!inside) return; const o = itemOf(layout, inside.id)?.o; if (!o || o.off) return leave(); $('#e-src').replaceChildren(...sources(inside.id)); $('#ecran form').hidden = !o.web; $('#ecran input').value = o.web || ''; } // éteint ou retiré : on s'en va
 function browse(id, text) { const u = address(text.trim()); if (!u) { toast(tl('Cette adresse n’est pas valable')); return false; } if (itemOf(layout, id).o.web === u) reload(id); else { change(n => { itemOf(n, id).o.web = u; }, null, id); syncScreens(gear, real ? hass() : null); } return true; }
 $('#ecran form').onsubmit = e => { e.preventDefault(); if (inside && browse(inside.id, $('#ecran input').value)) bar(); };
-$('#e-out').onclick = leave; document.addEventListener('pointerdown', e => { if (inside && !e.target.closest('#ecran, iframe')) leave(); }, true);
+$('#e-out').onclick = leave; document.addEventListener('pointerdown', e => { if (inside && !e.target.closest('#ecran, iframe, .cameras')) leave(); }, true);
 $('#views').addEventListener('click', e => { const z = e.target.dataset.view; if (z) { if (selected) select(null); flyZone(z); showSquad(z === 'squad'); } });
 $('#night').onclick = () => setRoom({ light: night ? 'jour' : 'soir' });
 $('#photo').onclick = () => setPhoto(!photo);
@@ -374,7 +401,8 @@ $('#photo').onclick = () => setPhoto(!photo);
 // ── Aménager ────────────────────────────────────────────────────────────────
 const past = [], future = []; // aménagements précédents, pour annuler et rétablir
 let gliding = false, pick3d = null; // objets en mouvement ; objet choisi dans « Aménager »
-const itemOf = (l, id) => { for (const [kind, list] of [['furniture', l.furniture], ['printer', l.printers], ['rack', l.racks], ['gear', l.gear]]) { const o = list.find(o => o.id === id); if (o) return { kind, o }; } const sign = l.sign || { x: placed.signX, y: placed.signY }; if (id === 'sign' && l !== layout) l.sign = sign; return id === 'sign' ? { kind: 'sign', o: sign } : null; };
+const away = o => !!o.only && o.only !== site.world; // objet d'un autre univers
+const itemOf = (l, id) => { if (id === 'board') { if (placed.boardX === undefined) return null; const o = l.board && !l.board.out ? l.board : { x: placed.boardX, y: placed.boardY }; if (l !== layout) l.board = o; return { kind: 'board', o }; } for (const [kind, list] of [['furniture', l.furniture], ['printer', l.printers], ['rack', l.racks], ['gear', l.gear]]) { const o = list.find(o => o.id === id); if (o) return { kind, o }; } const sign = l.sign || { x: placed.signX, y: placed.signY }; if (id === 'sign' && l !== layout) l.sign = sign; return id === 'sign' ? { kind: 'sign', o: sign } : null; };
 const draft = () => bake(structuredClone(layout), placed); // copie de travail : chaque objet y a sa place actuelle
 // Applique un aménagement s'il tient ; sinon l'ancien reste en place. first : l'objet qui garde sa place, les autres s'écartent.
 // mode : 'sync' (relu depuis HA, la fiche ouverte reste), 'soft' (changement d'univers, rien n'est enregistré)
@@ -406,16 +434,17 @@ const ETAGE = n => n > 1 ? tl`${n} étages` : tl`${n} étage`, PLACE = n => n > 
 const rackHint = o => o.depths > 1 ? tl`${ETAGE(o.levels)} × ${PLACE(o.positions)} × ${o.depths} rangs, réglé dans TigerTag` : tl`${ETAGE(o.levels)} × ${PLACE(o.positions)}, réglé dans TigerTag`, picture = k => el('img', { src: `assets/vignettes/${k}.webp`, alt: '', loading: 'lazy', draggable: false, onerror: e => { e.target.style.visibility = 'hidden'; } });
 
 // Catalogue : tout ce qui peut entrer dans l'atelier
-const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], ofGear = keep => Object.entries(GEAR).filter(([k]) => !Object.hasOwn(PORTABLES, k) && TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
-const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Ordinateurs'), Object.entries(PORTABLES).map(([k, t]) => ['gear', k, t.name])], [tl('Objets'), ofGear(false)]];
+const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], LIGHT = ['led', 'lampe'], isScreen = k => k === 'tv' || Object.hasOwn(PORTABLES, k), ofGear = keep => Object.entries(GEAR).filter(([k]) => !isScreen(k) && !LIGHT.includes(k) && TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
+const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Ordinateurs et télés'), Object.keys(GEAR).filter(isScreen).map(k => ['gear', k, GEAR[k].name])], [tl('Lumières'), LIGHT.map(k => ['gear', k, GEAR[k].name])], [tl('Objets'), [...ofGear(false), ['board', 'board', tl('Panneau d’outils')]]]];
 const LISTS = { furniture: 'furniture', printer: 'printers', rack: 'racks', gear: 'gear' }, LIMIT = { furniture: n => tl`Maximum atteint : ${n} meubles`, printer: n => tl`Maximum atteint : ${n} imprimantes`, rack: n => tl`Maximum atteint : ${n} rangements ajoutés`, gear: n => tl`Maximum atteint : ${n} appareils et objets` };
 function add(kind, key) { // pose l'objet à la première place libre, sans rien pousser ; ajoute une table s'il n'y en a plus
+  if (kind === 'board') { if (!hasBoard(site.world)) { toast(tl('Ce décor n’a pas de panneau d’outils : choisis « Bureau maker » ou « Garage avec établi ».')); return null; } if (placed.boardX === undefined && !change(n => { n.board = { x: 0, y: BOARD_Y }; })) return null; return 'board'; }
   const list = LISTS[kind], n0 = draft(); if (n0[list].filter(o => !o.tt).length >= MAX[list]) { toast(LIMIT[kind](MAX[list])); return null; }
   const id = newId(kind === 'rack' ? [...n0.racks, ...n0.furniture] : n0[list], { furniture: 'f', printer: 'm', rack: 'r', gear: 'g' }[kind]), desk = n0.furniture.map(f => f.id), t = kind === 'rack' ? TYPES[key] : GEAR[key]; let o, ons = [null];
   if (kind === 'furniture') o = { id, type: key };
   if (kind === 'printer') { o = { id, printer: key, ams: PRINTERS[key].solo ? [] : PRINTERS[key].ams.slice(0, 1), ext: !!PRINTERS[key].solo, mount: 'cote' }; ons = desk; }
   if (kind === 'rack') { const [levels, positions, depths] = t.def; let k = 1; while (n0.racks.some(r => r.name === tl`Rangement ${k}`)) k++; o = { id, name: tl`Rangement ${k}`, type: key, levels, positions, depths, mine: true }; ons = t.wall ? ['mur'] : t.table ? [...desk, 'sol'] : ['sol']; }
-  if (kind === 'gear') { o = t.wall ? { id, type: key, x: 0, y: 21, w: 6 } : { id, type: key, x: 0, z: 1.2, turn: t.turn }; ons = t.wall ? ['mur'] : desk; }
+  if (kind === 'gear') { o = t.wall ? { id, type: key, x: 0, y: 21, w: key === 'tv' ? 55 * INCH : key === 'led' ? 10 : 6, ...(key === 'led' ? { led: newLed() } : {}) } : { id, type: key, x: 0, z: 1.2, turn: t.turn }; ons = t.wall ? ['mur'] : desk; }
   const put = (n, on) => { n[list].push(on ? { ...o, on } : { ...o }); const p = plan(n); return !p.error && (kind !== 'gear' || p.gear.some(g => g.id === id)) && arrange(n); };
   for (const on of ons) if (put(structuredClone(n0), on)) return id;
   if (['printer', 'gear'].includes(kind) && !t?.wall && n0.furniture.length < MAX.furniture) { const f = newId(n0.furniture, 'f'), n = structuredClone(n0); n.furniture.push({ id: f, type: 'table' }); if (put(n, f)) { toast(tl('Plus de place : une table a été ajoutée')); return id; } }
@@ -429,14 +458,14 @@ function drawTiles() {
   }))]));
 }
 // Noms affichés
-const nameOf = id => { const r = itemOf(layout, id); if (!r) return ''; const { kind, o } = r; if (kind === 'furniture') return placed.furniture.find(f => f.id === id).name; if (kind === 'printer') return placed.printers.find(p => p.id === id).name; if (kind === 'rack') return o.name; if (kind === 'sign') return tl('Affiche TigerSquad'); const twin = layout.gear.filter(q => q.type === o.type).sort((a, b) => a.id.slice(1) - b.id.slice(1)); return twin.length > 1 ? `${GEAR[o.type].name} ${twin.indexOf(o) + 1}` : GEAR[o.type].name; };
+const nameOf = id => { const r = itemOf(layout, id); if (!r) return ''; const { kind, o } = r; if (kind === 'furniture') return placed.furniture.find(f => f.id === id).name; if (kind === 'printer') return placed.printers.find(p => p.id === id).name; if (kind === 'rack') return o.name; if (kind === 'sign') return tl('Affiche TigerSquad'); if (kind === 'board') return tl('Panneau d’outils'); const twin = layout.gear.filter(q => q.type === o.type && !away(q)).sort((a, b) => a.id.slice(1) - b.id.slice(1)); return twin.length > 1 ? `${GEAR[o.type].name} ${twin.indexOf(o) + 1}` : GEAR[o.type].name; };
 const whereIs = on => on === 'sol' ? tl('Par terre') : on === 'mur' ? tl('Au mur') : layout.racks.some(r => r.id === on) ? tl`Empilé sur ${nameOf(on)}` : nameOf(on);
 const detail = ({ kind, o }) => kind === 'printer' ? o.ams.map(a => AMS_TYPES[a].name).join(' + ') || tl('Sans AMS') : kind === 'rack' ? TYPES[o.type].name : kind === 'gear' && !placed.gear.some(g => g.id === o.id) ? tl('Pas de place ici') : '';
-const imageOf = ({ kind, o }) => kind === 'sign' ? 'sign' : `${kind}-${kind === 'printer' ? o.printer : o.type}`;
+const imageOf = ({ kind, o }) => kind === 'sign' ? 'sign' : kind === 'board' ? 'board-board' : `${kind}-${kind === 'printer' ? o.printer : o.type}`;
 function drawItems() { // tout l'atelier, meuble par meuble
   const row = (id, head) => { const it = itemOf(layout, id), d = detail(it); return el('button', { className: head ? 'row head' : 'row', onclick: () => showItem(id, true) }, picture(imageOf(it)), el('span', {}, el('b', { textContent: nameOf(id) }), ...(d ? [el('small', { textContent: d })] : []))); };
-  const on = (id, head) => { const list = [...layout.printers, ...layout.racks, ...layout.gear].filter(o => o.on === id), all = [...layout.racks, ...layout.gear]; for (const o of list) list.push(...all.filter(q => q.on === o.id)); return el('section', {}, head, ...list.map(o => row(o.id))); }; // avec ce qui est empilé dessus
-  $('#o-list').replaceChildren(...layout.furniture.map(f => on(f.id, row(f.id, true))), on('sol', el('h3', { textContent: tl('Par terre') })), (() => { const s = on('mur', el('h3', { textContent: tl('Au mur') })); s.append(row('sign')); return s; })());
+  const on = (id, head) => { const list = [...layout.printers, ...layout.racks, ...layout.gear].filter(o => o.on === id && !away(o)), all = [...layout.racks, ...layout.gear]; for (const o of list) list.push(...all.filter(q => q.on === o.id)); return el('section', {}, head, ...list.map(o => row(o.id))); }; // avec ce qui est empilé dessus
+  $('#o-list').replaceChildren(...layout.furniture.map(f => on(f.id, row(f.id, true))), on('sol', el('h3', { textContent: tl('Par terre') })), (() => { const s = on('mur', el('h3', { textContent: tl('Au mur') })); s.append(row('sign')); if (placed.boardX !== undefined) s.append(row('board')); return s; })());
 }
 // Fiche d'un objet
 function drawItem() {
@@ -465,30 +494,51 @@ function drawItem() {
     if (t.grow) form.push(field(tl('Taille'), 'range', 1, i => live('k', true)(Object.assign(i, { min: t.grow[0], max: t.grow[1], step: 0.05, value: o.k || 1 }))));
     if (o.type === 'spool') form.push(choice(tl('Bobine'), [['', tl('À gauche')], ['droite', tl('À droite')]], o.hand || '', v => set(q => { q.hand = v; })), choice(tl('Suit'), [['', tl('La plus proche')], ...placed.printers.map(p => [p.id, p.name])], o.printer || '', v => set(q => { q.printer = v; })));
     if (o.type === 'touch') form.push(choice(tl('Écran'), [['', tl('Automatique')], ['cards', tl('Cartes')], ['list', tl('Liste')]], o.view || '', v => set(q => { q.view = v; })));
-    if (Object.hasOwn(PORTABLES, o.type)) {
+    if (isScreen(o.type)) {
       form.push(...sources(id));
       if (o.web) form.push(field(tl('Adresse'), 'text', o.web, i => Object.assign(i, { inputMode: 'url', onchange: () => browse(id, i.value) || (i.value = o.web) })));
-      if (o.web || o.dash) form.push(el('button', { textContent: tl('Utiliser l’écran'), onclick: () => enter(id) || toast(tl('L’écran n’est pas encore prêt')) }));
-      form.push(el('p', { className: 'hint', textContent: o.web ? tl('Certains sites refusent de s’afficher dans une autre page : l’écran reste alors gris. Pour YouTube, colle le lien d’une vidéo.') : real && hass() ? tl('Deux portables allumés au plus en même temps.') : tl('Les tableaux de bord viennent de ton Home Assistant.') }));
+      if (o.web || o.dash || o.cams) form.push(el('button', { textContent: tl('Utiliser l’écran'), onclick: () => enter(id) || toast(tl('L’écran n’est pas encore prêt')) }));
+      form.push(el('p', { className: 'hint', textContent: o.web ? tl('Certains sites refusent de s’afficher dans une autre page : l’écran reste alors gris. Pour YouTube, colle le lien d’une vidéo.') : real && hass() ? tl('Allumés en même temps, au plus : deux pages et deux écrans de caméras.') : tl('Les tableaux de bord viennent de ton Home Assistant.') }));
     }
-    if (t.wall) form.push(choice(tl('Largeur'), [['4', '40 cm'], ['6', '60 cm'], ['9', '90 cm'], ['12', '120 cm']], String(o.w || 8), v => set(q => { q.w = +v; })));
+    if (o.type === 'tv') { // la taille se voit pendant le réglage ; elle est posée au relâchement
+      const w0 = Math.max(...tvSize(o)), out = el('p', { className: 'hint' }), tell = w => { const [a, b] = tvSize({ ...o, w }); out.textContent = `${Math.round(w / INCH)}″ · ${Math.round(a * 10)} × ${Math.round(b * 10)} cm`; }; tell(w0);
+      form.push(choice(tl('Format'), [['', tl('Paysage')], ['1', tl('Portrait')]], o.portrait ? '1' : '', v => set(q => { if (v) q.portrait = true; else delete q.portrait; })),
+        field(tl('Taille'), 'range', 0, i => Object.assign(i, { min: TV[0], max: TV[1], step: 1, value: Math.round(w0 / INCH), oninput: () => { const g = gear.get(id); tell(i.value * INCH); if (!g) return; g.group.scale.setScalar(i.value * INCH / w0); stale = true; }, onchange: () => set(q => { q.w = +(i.value * INCH).toFixed(3); }) })), out);
+    } else if (o.type === 'led') { // la longueur se voit pendant le réglage
+      const w0 = +o.w || 10, out = el('p', { className: 'hint', textContent: `${Math.round(w0 * 10)} cm` });
+      form.push(...ledForm(id, set), choice(tl('Sens'), [['', tl('Horizontal')], ['1', tl('Vertical')]], o.portrait ? '1' : '', v => set(q => { if (v) q.portrait = true; else delete q.portrait; })),
+        field(tl('Longueur'), 'range', 0, i => Object.assign(i, { min: LED[0], max: LED[1], step: 0.5, value: w0, oninput: () => { const g = gear.get(id); out.textContent = `${Math.round(i.value * 10)} cm`; if (!g) return; g.group.scale.x = i.value / w0; stale = true; }, onchange: () => set(q => { q.w = +i.value; }) })), out, el('p', { className: 'hint', textContent: tl('Panneau « Aménager » fermé, un clic sur la lampe ou le bandeau l’allume ou l’éteint.') }));
+    } else if (t.wall) form.push(choice(tl('Largeur'), [['4', '40 cm'], ['6', '60 cm'], ['9', '90 cm'], ['12', '120 cm']], String(o.w || 8), v => set(q => { q.w = +v; })));
     form.push(el('div', { className: 'hues' }, ...t.names.map((n, i) => { const k = i ? 'color2' : 'color'; return field(n, 'color', o[k] || t.c[i], e => Object.assign(e, { onchange: () => set(q => { q[k] = e.value; }) })); }), ...(o.color || o.color2 ? [el('button', { textContent: tl('D’origine'), onclick: () => set(q => { delete q.color; delete q.color2; }) })] : [])));
   }
   if (kind === 'furniture' && id !== 'principal') form.push(choice(tl('Modèle'), Object.entries(FURNITURE).map(([k, t]) => [k, t.name]), o.type, v => set(o => { o.type = v; })));
+  if (kind === 'furniture') form.push(...ledForm(id, set)); else if (o.type !== 'led' && hasLamp(id)) form.push(choice(tl('Lumière'), [['1', tl('Allumée')], ['', tl('Éteinte')]], dark(id) ? '' : '1', v => turn([id], !!v)));
   if (kind === 'sign') form.push(el('button', { textContent: tl('Style, photo et niveau'), onclick: () => showSquad(true) }));
   // déplacement précis, au clavier ou au doigt
-  const fixed = id === 'principal' || (kind === 'gear' && !placed.gear.some(g => g.id === id)), flat = kind === 'sign' || o.on === 'mur' || (kind === 'rack' && o.type === 'mural'), along = kind === 'furniture' || (kind === 'rack' && o.on === 'sol' && !flat), piled = kind === 'rack' && !!below(layout, o);
+  const fixed = id === 'principal' || (kind === 'gear' && !placed.gear.some(g => g.id === id)), flat = kind === 'sign' || kind === 'board' || o.on === 'mur' || (kind === 'rack' && o.type === 'mural'), along = kind === 'furniture' || (kind === 'rack' && o.on === 'sol' && !flat), piled = kind === 'rack' && !!below(layout, o);
   const push = (dx, dy) => change(n => { const o = itemOf(n, id).o, q = placed.racks.find(r => r.id === id); if (kind === 'rack' && flat && o.on !== 'mur') Object.assign(rehome(o, 'mur'), { x: q.x, y: q.y }); o.x += dx; if (dy) { if (flat) o.y -= dy; else o.z += dy; } }, null, id), arrow = (t, n, x, y) => el('button', { className: 'icon', textContent: t, ariaLabel: tl`${n} de 5 cm`, onclick: () => push(x, y) });
   if (!fixed && !piled) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Déplacer') }, el('span', { textContent: tl('Déplacer') }), arrow('◀', tl('À gauche'), -0.5, 0), ...(along ? [] : [arrow('▲', flat ? tl('Plus haut') : tl('Vers le mur'), 0, -0.5), arrow('▼', flat ? tl('Plus bas') : tl('Vers l’avant'), 0, 0.5)]), arrow('▶', tl('À droite'), 0.5, 0)));
   if (!fixed && !held(it)) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Pivoter') }, el('span', { textContent: tl('Pivoter') }), ...[['↺', tl('Pivoter vers la gauche'), -1], ['↻', tl('Pivoter vers la droite'), 1]].map(([t, n, d]) => el('button', { className: 'icon', textContent: t, ariaLabel: n, onclick: () => spin(id, d) })), el('small', { textContent: tl('ou touches ← →') })));
-  const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (kind === 'furniture' && mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'gear' || kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); }); };
-  const zone = kind === 'printer' ? `ams:${id}:0` : kind === 'gear' ? `gear:${id}` : kind === 'sign' ? 'squad' : kind === 'furniture' ? `desk:${id}` : id;
-  $('#i-name').textContent = nameOf(id); $('#i-where').textContent = kind === 'furniture' || kind === 'sign' ? '' : whereIs(o.on); $('#i-pic').replaceChildren(picture(imageOf(it))); $('#i-form').replaceChildren(...form);
+  const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (kind === 'furniture' && mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'board') n.board = { out: true }; else if (kind === 'gear' || kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); }); };
+  const zone = kind === 'board' ? 'board' : kind === 'printer' ? `ams:${id}:0` : kind === 'gear' ? `gear:${id}` : kind === 'sign' ? 'squad' : kind === 'furniture' ? `desk:${id}` : id;
+  $('#i-name').textContent = nameOf(id); $('#i-where').textContent = kind === 'furniture' || kind === 'sign' || kind === 'board' ? '' : whereIs(o.on); $('#i-pic').replaceChildren(picture(imageOf(it))); $('#i-form').replaceChildren(...form);
   $('#i-see').onclick = () => flyZone(zone); $('#i-out').hidden = id === 'principal' || kind === 'sign' || !!o.tt; $('#i-out').onclick = out;
 }
+function ledForm(id, set) { // bandeau mural, ou sous un plateau
+  const { kind, o } = itemOf(layout, id), desk = kind === 'furniture', led = desk ? ledOf(o) : o.led, on = !!led && !o.dark, edit = c => set(q => { q.led = { ...(led || { ...newLed(), color: '#ffb46b' }), ...c }; delete q.dark; }), live = c => { const q = leds.find(q => q.id === id); if (q) q.led = { ...q.led, ...c }; };
+  return [choice(desk ? tl('LED dessous') : tl('Lumière'), [['1', tl('Allumée')], ['', tl('Éteinte')]], on ? '1' : '', v => { if (led) turn([id], !!v); else edit({}); }), ...(on ? [choice(tl('Effet'), Object.entries(FX), led.fx, fx => edit({ fx })),
+    ...(led.fx === 'arc' ? [] : [field(tl('Couleur'), 'color', led.color, i => Object.assign(i, { oninput: () => live({ color: i.value }), onchange: () => edit({ color: i.value }) }))]),
+    field(tl('Luminosité'), 'range', 0, i => Object.assign(i, { min: 10, max: 100, step: 5, value: Math.round(led.k * 100), oninput: () => live({ k: i.value / 100 }), onchange: () => edit({ k: i.value / 100 }) }))] : [])];
+}
+// onglet « Pièce » : toutes les lumières de l'atelier
+function drawLamps() {
+  const ids = lamps(), name = id => id === 'plafond' ? tl('Plafonnier (le soir)') : id === 'pc' ? tl('PC du décor') : itemOf(layout, id).kind === 'furniture' ? tl`LED : ${nameOf(id)}` : nameOf(id);
+  $('#l-list').replaceChildren(el('h3', { textContent: tl('Lumières') }), el('div', { className: 'line' }, el('button', { textContent: tl('Tout allumer'), onclick: () => turn(ids, true) }), el('button', { textContent: tl('Tout éteindre'), onclick: () => turn(ids, false) })),
+    el('div', { className: 'cams' }, ...ids.map(id => el('label', {}, el('input', { type: 'checkbox', checked: !dark(id), onchange: e => turn([id], e.target.checked) }), name(id)))));
+}
 function drawPlan() {
-  if ($('#plan').hidden) return; if (pick3d && !itemOf(layout, pick3d)) pick3d = null; const keep = [...$('#plan').querySelectorAll('button, input, select')], i = keep.indexOf(document.activeElement), y = $('#p-all').scrollTop;
-  $('#plan').classList.toggle('one', !!pick3d); drawItem(); drawItems(); $('#p-undo').disabled = !past.length; $('#p-redo').disabled = !future.length; frameItem();
+  if ($('#plan').hidden) return; if (pick3d && (!itemOf(layout, pick3d) || away(itemOf(layout, pick3d).o))) pick3d = null; const keep = [...$('#plan').querySelectorAll('button, input, select')], i = keep.indexOf(document.activeElement), y = $('#p-all').scrollTop;
+  $('#plan').classList.toggle('one', !!pick3d); drawItem(); drawItems(); drawLamps(); $('#p-undo').disabled = !past.length; $('#p-redo').disabled = !future.length; frameItem();
   $('#p-all').scrollTop = y; if (i >= 0 && !document.contains(keep[i])) $('#plan').querySelectorAll('button, input, select')[i]?.focus({ preventScroll: true });
 }
 function drawNav() {
@@ -510,7 +560,7 @@ $('#p-undo').onclick = () => undo(past, future); $('#p-redo').onclick = () => un
 $('#i-back').onclick = () => { pick3d = null; drawPlan(); };
 addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); if (k === 'y' || e.shiftKey) undo(future, past); else undo(past, future); } });
 // Pivoter l'objet choisi : 15° par appui, un quart de tour pour un rangement ; les angles qui ne tiennent pas sont sautés
-const held = ({ kind, o }) => kind === 'furniture' ? tl('Les meubles restent le long du mur') : kind === 'sign' || o.type === 'mural' || (kind === 'gear' && GEAR[o.type].wall) ? tl('Cet objet est accroché au mur') : kind === 'printer' && canShelf(o) && o.mount === 'etagere' ? tl('Son étagère est fixée au mur : mets d’abord l’AMS sur l’imprimante') : ''; // pourquoi l'objet ne tourne pas, ou rien
+const held = ({ kind, o }) => kind === 'furniture' ? tl('Les meubles restent le long du mur') : kind === 'sign' || kind === 'board' || o.type === 'mural' || (kind === 'gear' && GEAR[o.type].wall) ? tl('Cet objet est accroché au mur') : kind === 'printer' && canShelf(o) && o.mount === 'etagere' ? tl('Son étagère est fixée au mur : mets d’abord l’AMS sur l’imprimante') : ''; // pourquoi l'objet ne tourne pas, ou rien
 function spin(id, dir, again) {
   const it = itemOf(layout, id), no = it && held(it), step = it?.kind === 'rack' ? 90 : 15; if (!it) return; if (no) return toast(no);
   for (let k = 1; k * step < 360; k++) {
@@ -563,10 +613,10 @@ function carryMove(e) {
   const { id } = carry, t = things.get(id); if (!t) return; carry.base ??= draft();
   if (!carry.grip) { const p = screen(t.group.position); carry.grip = [p[0] - carry.x, p[1] - carry.y]; if (editing() && pick3d !== id) { pick3d = id; drawPlan(); } }
   aim(e.clientX + carry.grip[0], e.clientY + carry.grip[1]);
-  const { kind, o } = itemOf(carry.base, id), flat = kind === 'sign' || (kind === 'gear' ? GEAR[o.type].wall : o.type === 'mural'), tries = [];
+  const { kind, o } = itemOf(carry.base, id), flat = kind === 'sign' || kind === 'board' || (kind === 'gear' ? GEAR[o.type].wall : o.type === 'mural'), tries = [];
   const desk = () => { let z = 9; if (onPlane(UP, DESK)) z = hit.z; if (z > 3.4 && z < 9) return { x: hit.x, z: 3.4, out: hit.z > 4.2 }; if (z === 9 || z < -3.6) { if (!onPlane(FRONT, -3.6)) return null; return { x: hit.x, z: -3.6 }; } return { x: hit.x, z }; }; // au-delà du bord, l'objet reste au bord
   const near = x => placed.furniture.reduce((a, f) => Math.abs((carry.p || placed).furniture.find(q => q.id === f.id).x - x) - f.w / 2 < Math.abs((carry.p || placed).furniture.find(q => q.id === a.id).x - x) - a.w / 2 ? f : a), midOf = id => (carry.p || placed).furniture.find(f => f.id === id).x;
-  if (flat) { if (onPlane(FRONT, t.rest.z)) { const { x, y } = hit; tries.push(o => Object.assign(o, kind === 'sign' ? { x, y } : { on: 'mur', x, y })); } }
+  if (flat) { if (onPlane(FRONT, t.rest.z)) { const { x, y } = hit; tries.push(o => Object.assign(o, kind === 'sign' || kind === 'board' ? { x, y } : { on: 'mur', x, y })); } }
   else if (kind === 'furniture') { if (onPlane(FRONT, 0)) { const { x } = hit; tries.push(o => { o.x = x; }); } }
   else {
     const d = desk();
@@ -626,12 +676,13 @@ canvas.addEventListener('pointermove', e => {
     if (target) { const o = at(target.id); toast(why(dragging, target) || (!o ? target.label : inRack(target) && inRack(slotById.get(dragging.data.slot)) ? tl`${target.label} : échange avec ${o.data.name}` : tl`${target.label} : occupé par ${o.data.name}`)); }
   } else if (!press && !e.buttons) { hover = photo ? null : pick(e); const ph = !hover && !photo && phantomAt(); showTip(e.buttons || e.pointerType === 'touch' ? null : hover || ph || null, !!ph, e); aim(e.clientX, e.clientY); const bad = !hover && !ph && !photo && e.pointerType !== 'touch' && signAt(); if (bad) showWhy(bad, e); const gr = !hover && !ph && !photo && e.pointerType !== 'touch' && thingAt(); canvas.style.cursor = gr?.id === 'principal' ? 'pointer' : hover || gr ? 'grab' : ph ? 'pointer' : !photo && !e.buttons && signHit(ray) ? 'pointer' : ''; }
 });
+const lampAt = () => ray.intersectObjects([...[...things.values()].filter(t => t.kind !== 'decor' && t.kind !== 'board').map(t => t.group), decor()], true)[0]?.object.userData.lamp; // bandeau d'un établi ou PC, si rien ne le cache
 let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
-canvas.addEventListener('click', e => { if (photo || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
+canvas.addEventListener('click', e => { if (photo || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); const k = !editing() && lampAt(); if (k) return turn([k], dark(k)); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
 canvas.addEventListener('pointerleave', () => showTip(null));
 const release = e => {
   controls.enabled = true; if (paint) { paint = null; return; }
-  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup' && (editing() || gear.get(id)?.sees !== 'dash' || !enter(id))) showItem(id); return; }
+  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup' && !editing() && LIGHT.includes(gear.get(id)?.o.type)) turn([id], dark(id)); else if (!on && e.type === 'pointerup' && (editing() || gear.get(id)?.sees !== 'dash' || !enter(id))) showItem(id); return; }
   if (!press) return;
   const s = press.s, d = dragging; press = dragging = null; showGhosts(false);
   if (!d) { if (e.type === 'pointerup') select(s === selected ? null : s); return; }
@@ -646,7 +697,7 @@ const SAMPLES = 250;
 let tracer = null, stale = true, busy = false;
 function invalidatePhoto() { stale = true; }
 async function setPhoto(on) {
-  photo = on; stale = true; showTip(null); shade(); setAmbient(); hover = null; $('#photo').setAttribute('aria-pressed', on); if (!on) $('#photo').textContent = tl('Rendu photo');
+  photo = on; stale = true; showTip(null); shade(); glimmer(); setAmbient(); hover = null; $('#photo').setAttribute('aria-pressed', on); if (!on) $('#photo').textContent = tl('Rendu photo');
   if (on && !tracer) {
     const { WebGLPathTracer } = await import('three-gpu-pathtracer');
     tracer = new WebGLPathTracer(renderer);
@@ -695,7 +746,7 @@ function step(dt) {
     if (next !== cur) { pv.obj.rotation[pv.axis] = next; moving = true; stale = true; }
   }
   for (const m of machines) if (m.signal(dt, time)) moving = stale = true;
-  pulse(time, photo); if (photo) return;
+  pulse(time, photo); if (photo) return; glimmer();
   // la première bobine présente alimente la pièce ; sortie de l'AMS pour être regardée, elle met l'impression en pause
   for (const m of machines) {
     const trays = m.slots.map(s => at(`ams:${m.id}:${s.unit}:${s.tray}`)), feed = real && m.real !== null ? m.slots.findIndex((s, i) => trays[i] && `${s.unit}:${s.tray}` === m.real) : trays.findIndex(Boolean); // dans HA, l'emplacement réellement utilisé

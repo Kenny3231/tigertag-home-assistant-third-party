@@ -102,11 +102,11 @@ function closed(t, g) {
   out.docks = [];
   for (let i = 0; i < (t.tools || 0); i++) { // têtes en attente derrière le haut de la porte, chacune avec son filament
     const x = (i - (t.tools - 1) / 2) * (W - 1.0) / t.tools, z = hd - 0.62, y = gy + 0.5, d = new THREE.Group(); d.position.set(x, y, z); g.add(d);
-    box(g, M.black, 0.36, 0.62, 0.3, x, y + 0.72, z - 0.1, 0.05); box(g, glow(0xdfeaff, 3), 0.1, 0.05, 0.02, x, y + 0.55, z + 0.06, 0);
+    box(g, M.black, 0.36, 0.62, 0.3, x, y + 0.72, z - 0.1, 0.05); box(g, glow(0xdfeaff, 3, true), 0.1, 0.05, 0.02, x, y + 0.55, z + 0.06, 0);
     box(d, M.black, 0.3, 0.44, 0.3, 0, 0.1, 0, 0.05); box(d, face, 0.22, 0.24, 0.04, 0, 0.1, 0.16, 0.02); box(d, M.alu, 0.1, 0.12, 0.12, 0, -0.18, 0, 0.02);
     out.docks.push({ obj: d, at: V(x, y + 0.34, z) });
   }
-  box(g, glow(0xf4f8ff, 9), 0.03, 0.06, D * 0.54, -iw / 2 + 0.03, gy + 0.3, 0.2, 0); box(g, glow(0xf4f8ff, 9), W * 0.6, 0.05, 0.03, 0, gy + 0.42, hd - 0.28, 0);
+  box(g, glow(0xf4f8ff, 9, true), 0.03, 0.06, D * 0.54, -iw / 2 + 0.03, gy + 0.3, 0.2, 0); box(g, glow(0xf4f8ff, 9, true), W * 0.6, 0.05, 0.03, 0, gy + 0.42, hd - 0.28, 0);
   const pl = new THREE.PointLight(0xeef4ff, 14, W * 0.95, 1.7); pl.position.set(-0.9, gy + 0.05, hd - 0.58); g.add(pl);
   return Object.assign(out, {
     top, bed, seat: V(0, top + (t.tools ? -0.3 : 0.06), t.tools ? 0 : -0.35),

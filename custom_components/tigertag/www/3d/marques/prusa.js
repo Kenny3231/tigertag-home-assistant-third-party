@@ -95,7 +95,7 @@ function core(t, g) {
   door(g, { w: dw, h: dh, r: 0.06, y: dy, z: hd + 0.004, rim: 0.2, tint: 0.24 }); box(g, orange, 0.17, dh, 0.09, dw / 2 - 0.09, dy, hd + 0.07, 0.02);
   for (const [y, a, b] of [[dy + dh / 2 - 0.65, 'CORE', 'ONE'], [dy - dh / 2 + 0.55, 'PRUSA', '']]) { const s = cut(g, 0.9, 0.15, -dw / 2 + 0.1, y, hd + 0.06, (c, w, h) => { word(c, a, 2, h * 0.55, h * 0.9, b ? OR : '#eef0f1'); word(c, b, w * 0.98, h * 0.55, h * 0.9, '#eef0f1', 'right'); }, 260); s.rotation.z = Math.PI / 2; }
   const o = coreXY(g, { ...t, H, y0: f, drop: 1.05, wall: M.inner, sheet: M.gold, head: { w: 0.66, h: 1.0, d: 0.54, y: 0.08, r: 0.05, mat: M.black, fan: [-0.14, 0.17], draw: tag('CORE', 0.22) } });
-  box(g, glow(0x59a8ff, 4), dw - 1.0, 0.03, 0.03, 0, dy - dh / 2 + 0.16, hd - 0.4, 0);
+  box(g, glow(0x59a8ff, 4, true), dw - 1.0, 0.03, 0.03, 0, dy - dh / 2 + 0.16, hd - 0.4, 0);
   o.screen = panel(g, 'C1', -0.35, 0.52, hd + 0.13, { tilt: -0.35, k: 0.95 }); return o;
 }
 // ── XL : cadre ouvert, deux gros longerons en haut, têtes garées au fond, faisceaux en boucle ──

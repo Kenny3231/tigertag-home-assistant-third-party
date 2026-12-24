@@ -82,7 +82,7 @@ export function coreXY(p, { W, D, H, y0, bed: b, head, drop = 0.8, wall = M.inne
   const h = toolhead(bridge, head);
   box(plateau, sheet, b, 0.02, b, 0, -0.01, 0.08, 0); box(plateau, M.black, b + 0.06, 0.1, b + 0.06, 0, -0.075, 0.08, 0.03); box(plateau, M.black, W - 0.86, 0.22, 0.12, 0, -0.16, front - 0.02, 0.02);
   if (label) plate(plateau, W - 1.2, 0.17, 0, -0.16, hd - 0.557, label, 200);
-  if (shut) box(p, glow(0xf4f8ff, 9), 0.03, 0.06, D * 0.5, -iw / 2 + 0.04, gy + 0.32, 0.1, 0);
+  if (shut) box(p, glow(0xf4f8ff, 9, true), 0.03, 0.06, D * 0.5, -iw / 2 + 0.04, gy + 0.32, 0.1, 0);
   const pl = new THREE.PointLight(0xeef4ff, shut ? 14 : 6, W * 0.95, 1.7); pl.position.set(-0.9, gy + 0.05, hd - 0.7); p.add(pl);
   return {
     top, gy, bed: plateau, docks: [], seat: V(0, top + 0.03, -0.3), arch: top - 0.2,

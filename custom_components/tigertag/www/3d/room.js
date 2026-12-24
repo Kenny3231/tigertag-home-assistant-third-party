@@ -9,7 +9,8 @@ import { buildRack } from './racks.js';
 import { Machine } from './machine.js';
 import { WORLDS, SIGN_AT } from './worlds.js';
 import { buildSign, prefs } from './squad.js';
-import { plan, DESK, site } from './layout.js';
+import { plan, DESK, site, ledOf, hasBoard, BOARD_Y } from './layout.js';
+import { strip } from './lumieres.js';
 import { tl } from './i18n.js';
 
 export const scene = new THREE.Scene();
@@ -40,7 +41,7 @@ const facing = (out, a) => { const v = out.clone().applyAxisAngle(Y, a); if (v.z
 export const things = new Map(); // id -> { id, kind, group, rest, goal }
 const seat = (id, kind, group, x, y, z) => { const t = things.get(id), rest = new THREE.Vector3(x, y, z), shown = t?.kind === kind ? t.group.position.clone() : null; group.userData.thing = id; group.position.copy(rest); group.updateMatrixWorld(true); things.set(id, { id, kind, group, rest, goal: rest, shown, live: true }); };
 // place les objets selon p sans rien reconstruire : aperçu pendant un déplacement
-export function preview(p) { const to = (id, x, y, z) => { const t = things.get(id); if (t) t.goal = new THREE.Vector3(x, y, z); }; p.furniture.forEach(f => to(f.id, f.x, 0, 0)); p.printers.forEach(q => to(q.id, q.x, DESK, q.z)); p.racks.forEach(q => to(q.id, q.x, q.y, q.z)); p.gear.forEach(o => to(o.id, o.x, o.y ?? DESK, o.on === 'mur' ? -4 : o.z)); to('sign', p.signX, p.signY, SIGN_AT[2]); to('decor', p.shift, 0, 0); }
+export function preview(p) { const to = (id, x, y, z) => { const t = things.get(id); if (t) t.goal = new THREE.Vector3(x, y, z); }; p.furniture.forEach(f => to(f.id, f.x, 0, 0)); p.printers.forEach(q => to(q.id, q.x, DESK, q.z)); p.racks.forEach(q => to(q.id, q.x, q.y, q.z)); p.gear.forEach(o => to(o.id, o.x, o.y ?? DESK, o.on === 'mur' ? -4 : o.z)); to('sign', p.signX, p.signY, SIGN_AT[2]); to('board', p.boardX, p.boardY, -4); to('decor', p.shift, 0, 0); }
 export function glide(dt) { // vrai tant que quelque chose bouge
   let on = false; const k = 1 - Math.exp(-dt * 16);
   for (const t of things.values()) { const d = t.group.position.distanceTo(t.goal); if (d > 0) { if (d < 0.004) t.group.position.copy(t.goal); else t.group.position.lerp(t.goal, k); on = true; } }
@@ -65,10 +66,10 @@ function placeGear(p) {
     if (g.slot) slots.push({ id: `table:${o.id}`, own: o.id, label: g.slot.label, zone: 'table', gear: true, stand: true, yaw: g.group.rotation.y, base: g.group.localToWorld(g.slot.base.clone()), out: g.slot.out, locked: false });
   }
 }
-const look = o => JSON.stringify([o.type, o.color, o.color2, o.hand, o.w]);
+const look = o => JSON.stringify([o.type, o.color, o.color2, o.hand, o.w, o.portrait]);
 export const racks = new Map(); // id -> { key, group, slots, pivot }
 function placeRacks(p) { // ne redessine que ce qui a changé ; un déplacement ne change rien
-  const sig = ({ x, y, z, on, turn, size, temp, hum, ...q }) => JSON.stringify([q, y === 0]);
+  const sig = ({ x, y, z, on, turn, size, temp, hum, dark, ...q }) => JSON.stringify([q, y === 0]);
   for (const [id, r] of racks) if (!p.racks.some(q => q.id === id && sig(q) === r.key)) { scene.remove(r.group); forget(r.group); racks.delete(id); }
   for (const id of Object.keys(pivots)) if (!id.startsWith('ams')) delete pivots[id];
   for (const q of p.racks) {
@@ -113,7 +114,8 @@ export const TOPS = { '': { name: tl('D’origine') }, chene: { name: tl('Chêne
 const look3d = { wall: '', top: '' };
 export function setLook(o) { Object.assign(look3d, o); if (world) paintWalls(); if (current) furnish(); }
 function paintWalls() { for (const m of [world.back, world.left, world.high]) { m.userData.c0 ??= m.color.getHex(); if (look3d.wall) m.color.set(look3d.wall); else m.color.setHex(m.userData.c0); } }
-const desks = new Map(); // id -> { key, g }
+export const desks = new Map(); // id -> { key, g, strip }
+export const decor = () => world.g;
 function furnish() { // meubles dans le style de l'univers, reconstruits seulement si leur aspect change ; le décor de droite se décale
   for (const [id, d] of desks) if (!current.furniture.some(f => f.id === id)) { scene.remove(d.g); d.g.traverse(o => o.geometry?.dispose()); desks.delete(id); }
   for (const f of current.furniture) {
@@ -123,12 +125,16 @@ function furnish() { // meubles dans le style de l'univers, reconstruits seuleme
       const g = new THREE.Group(); scene.add(g); desks.set(f.id, d = { key, g }); WORLDS[wid].desk(g, DESK, f.w); const mat = TOPS[look3d.top]?.mat;
       if (mat) { const big = g.children.reduce((a, m) => { m.geometry?.computeBoundingBox?.(); const s = m.geometry?.boundingBox?.getSize(new THREE.Vector3()), v = s ? s.x * s.y * s.z : 0; return v > a.v ? { v, m } : a; }, { v: 0 }).m, old = big.material; g.traverse(m => { if (m.material === old) m.material = mat; }); } // le plus gros volume est le plateau
     }
+    if (!!ledOf(f) !== !!d.strip) { // bandeau LED sous le plateau
+      if (d.strip) { d.g.remove(d.under); forget(d.under); d.strip = null; } else { const [down, z] = WORLDS[wid].led || [0.42, 2.7]; d.under = new THREE.Group(); d.under.userData.loose = true; d.under.position.set(0, DESK - down, z); d.g.add(d.under); d.strip = strip(d.under, f.w - 2, 0, [down - 2.6, -3.97 - z]); d.strip.hit.userData.lamp = f.id; }
+    }
     seat(f.id, 'furniture', d.g, f.x, 0, 0);
   }
+  if (world.board) { world.board.visible = current.boardX !== undefined; if (world.board.visible) seat('board', 'board', world.board, current.boardX, current.boardY, -4); }
   seat('decor', 'decor', world.side, current.shift, 0, 0); seat('sign', 'sign', sign, current.signX, current.signY, SIGN_AT[2]);
 }
 export function setWorld(id, tier) {
-  const w = WORLDS[id], b = built[id] ??= (() => { const g = new THREE.Group(), side = new THREE.Group(), m = w.wall(), [s, t] = w.scale || [[10, 6], [0.09, 0.09]]; g.add(side); w.build(g, DESK, side); scene.add(g); return { g, side, back: scaled(m, s), left: scaled(m, t), high: scaled(m, w.scale ? [6, 3.75] : [5.4, 2.7]), floor: w.floor() }; })();
+  const w = WORLDS[id], b = built[id] ??= (() => { const g = new THREE.Group(), side = new THREE.Group(), m = w.wall(), [s, t] = w.scale || [[10, 6], [0.09, 0.09]]; g.add(side); let board = null; const tools = new THREE.Group(); if (hasBoard(id)) { board = new THREE.Group(); board.position.set(0, BOARD_Y, -4); tools.position.set(0, -BOARD_Y, 4); board.add(tools); g.add(board); } w.build(g, DESK, side, tools); scene.add(g); return { g, side, board, back: scaled(m, s), left: scaled(m, t), high: scaled(m, w.scale ? [6, 3.75] : [5.4, 2.7]), floor: w.floor() }; })();
   if (world) world.g.visible = false; world = b; wid = site.world = id; b.g.visible = true; back.material = b.back; left.material = b.left; high.material = b.high; ground.material = b.floor; paintWalls();
   drawSign(tier); if (current) furnish();
 }
@@ -139,7 +145,7 @@ export function setLayout(l) { // l : aménagement déjà vérifié par plan()
   current = plan(l); for (const t of things.values()) t.live = false; slots.length = 0; placeGear(current); for (const p of current.spots) for (let k = 0; k < (p.lean ? 2 : 3); k++) slots.push({ id: `${p.id}:${k}`, own: p.on, label: p.label, zone: 'table', pile: p.id, level: k, lean: p.lean, base: new THREE.Vector3(p.x, DESK, p.z), out: new THREE.Vector3(0, 2.6, 1), flat: true, locked: false }); placeRacks(current); placeMachines(current); furnish();
   for (const [id, t] of things) if (!t.live) things.delete(id); else if (t.shown) t.group.position.copy(t.shown); // repart d'où il est affiché
   const e = current.shift, c = sun.shadow.camera; sun.target.position.x = 3 + e / 2; sun.position.set(sun.target.position.x - 30 * (1 + e / 60), 9 + 13.5 * (1 + e / 60), -1 + 30 * (1 + e / 60));
-  ceiling.position.set(3 + e / 2, 29 + e * 0.3, 15 + e * 0.2); ceiling.target.position.set(3 + e / 2, 7, -2); ceiling.intensity = 2100 * (1 + e / 34) ** 2; ceiling.angle = Math.min(1, 0.68 + e * 0.006);
+  ceiling.position.set(3 + e / 2, 29 + e * 0.3, 15 + e * 0.2); ceiling.target.position.set(3 + e / 2, 7, -2); ceiling.userData.k = 2100 * (1 + e / 34) ** 2; if (ceiling.intensity) ceiling.intensity = ceiling.userData.k; ceiling.angle = Math.min(1, 0.68 + e * 0.006);
   Object.assign(c, { left: -21 - e / 2, right: 21 + e / 2, far: 75 + e * 1.6 }); c.updateProjectionMatrix();
   return current;
 }

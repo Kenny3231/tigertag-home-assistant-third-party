@@ -21,7 +21,7 @@ export const M = {
   gold: phys({ color: 0xb8862f, metalness: 0.65, roughness: 0.62, normalMap: rep(T.grainNormal, 5, 5), normalScale: new THREE.Vector2(0.8, 0.8) }),
 };
 export const glass = (color, opacity, rough = 0.03) => phys({ color, transparent: true, opacity, roughness: rough, depthWrite: false, side: THREE.DoubleSide });
-export const glow = (color, k) => phys({ color: 0x000000, emissive: color, emissiveIntensity: k });
+export const glow = (color, k, lamp) => { const m = phys({ color: 0x000000, emissive: color, emissiveIntensity: k }); if (lamp) m.userData.lamp = true; return m; }; // lamp : s'éteint avec l'interrupteur de l'objet
 
 export const glassMeshes = [];
 export const reg = (m, cast = true) => { m.castShadow = cast; m.receiveShadow = true; if (m.material.transparent) { m.castShadow = false; m.renderOrder = 2; glassMeshes.push(m); } return m; };
