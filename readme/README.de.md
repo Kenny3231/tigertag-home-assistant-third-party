@@ -85,7 +85,7 @@ ein Firebase-Sitzungstoken zu erhalten: Es wird **nie** in Home Assistant **gesp
 Läuft die Sitzung ab, zeigt Home Assistant die Benachrichtigung „Erneute Authentifizierung erforderlich“ an.
 
 #### Modus Token
-Fügen Sie das Firebase-Refresh-Token ein, das Sie mit der Anwendung [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) (Quellcode: [tools/tigertag-token](../tools/tigertag-token)) erhalten, die auf GitHub verfügbar ist. Die E-Mail-Adresse ist in diesem Modus optional.
+Fügen Sie das Firebase-Refresh-Token ein, das Sie mit der Anwendung [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) (Quellcode: [tools/tigertag-token](../tools/tigertag-token)) erhalten, die auf GitHub verfügbar ist. Die E-Mail-Adresse ist in diesem Modus optional.
 
 ### 2. Optionen
 

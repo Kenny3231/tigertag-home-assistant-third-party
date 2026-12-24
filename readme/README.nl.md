@@ -85,7 +85,7 @@ een Firebase-sessietoken te verkrijgen: het wordt **nooit opgeslagen** in Home A
 Verloopt de sessie, dan toont Home Assistant de melding ‘Herauthenticatie vereist’.
 
 #### Modus token
-Plak het Firebase-refreshtoken dat u verkrijgt met de toepassing [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) (broncode: [tools/tigertag-token](../tools/tigertag-token)), beschikbaar op GitHub. Het e-mailadres is in deze modus optioneel.
+Plak het Firebase-refreshtoken dat u verkrijgt met de toepassing [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) (broncode: [tools/tigertag-token](../tools/tigertag-token)), beschikbaar op GitHub. Het e-mailadres is in deze modus optioneel.
 
 ### 2. Opties
 

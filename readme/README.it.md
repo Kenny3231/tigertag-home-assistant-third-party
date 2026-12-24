@@ -85,7 +85,7 @@ un token di sessione Firebase: **non viene mai salvata** in Home Assistant (dall
 Se la sessione scade, Home Assistant mostra una notifica «Richiesta nuova autenticazione».
 
 #### Modalità token
-Incollate il refresh token Firebase ottenuto con l'applicazione [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) (sorgente: [tools/tigertag-token](../tools/tigertag-token)) disponibile su GitHub. In questa modalità l'indirizzo e-mail è facoltativo.
+Incollate il refresh token Firebase ottenuto con l'applicazione [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) (sorgente: [tools/tigertag-token](../tools/tigertag-token)) disponibile su GitHub. In questa modalità l'indirizzo e-mail è facoltativo.
 
 ### 2. Opzioni
 

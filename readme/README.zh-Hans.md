@@ -85,7 +85,7 @@ Firebase 会话令牌：它**从不保存**在 Home Assistant 中（自 v3 起�
 如果会话过期，Home Assistant 会显示“需要重新认证”通知。
 
 #### 令牌模式
-粘贴使用 GitHub 上提供的 [TigerTag-Token 1.1.0.exe](../TigerTag-Token%201.1.0.exe) 应用（源码：[tools/tigertag-token](../tools/tigertag-token)）获取的 Firebase 刷新令牌。此模式下邮箱地址为可选项。
+粘贴使用 GitHub 上提供的 [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigertag-home-assistant-third-party/releases) 应用（源码：[tools/tigertag-token](../tools/tigertag-token)）获取的 Firebase 刷新令牌。此模式下邮箱地址为可选项。
 
 ### 2. 选项
 
