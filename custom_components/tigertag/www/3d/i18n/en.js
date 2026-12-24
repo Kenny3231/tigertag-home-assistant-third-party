@@ -341,7 +341,7 @@ export default {
   "Vue": "View",
   "Vue {0}": "View {0}",
   "Vue d’ensemble": "Overview",
-  "Choisis ce qu’il affiche dans « Aménager »": "Choose what it shows in “Arrange”",
+  "Fond d’écran": "Wallpaper",
   "Tableau de bord indisponible ici": "Dashboard not available here",
   "{0} écrans allumés au plus": "At most {0} screens on",
   "Deux portables allumés au plus en même temps.": "At most two laptops on at the same time.",

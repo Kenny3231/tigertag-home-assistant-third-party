@@ -341,7 +341,7 @@ export default {
   "Vue": "Görünüm",
   "Vue {0}": "Görünüm {0}",
   "Vue d’ensemble": "Genel bakış",
-  "Choisis ce qu’il affiche dans « Aménager »": "“Düzenle” içinden ne göstereceğini seç",
+  "Fond d’écran": "Duvar kâğıdı",
   "Tableau de bord indisponible ici": "Panel burada kullanılamıyor",
   "{0} écrans allumés au plus": "En fazla {0} ekran açık",
   "Deux portables allumés au plus en même temps.": "Aynı anda en fazla iki dizüstü bilgisayar açık.",

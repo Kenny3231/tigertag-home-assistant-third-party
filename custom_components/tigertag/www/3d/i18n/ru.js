@@ -341,7 +341,7 @@ export default {
   "Vue": "Вкладка",
   "Vue {0}": "Вкладка {0}",
   "Vue d’ensemble": "Обзор",
-  "Choisis ce qu’il affiche dans « Aménager »": "Выбери в «Обустроить», что показывать",
+  "Fond d’écran": "Обои",
   "Tableau de bord indisponible ici": "Панель здесь недоступна",
   "{0} écrans allumés au plus": "Включено не более {0} экранов",
   "Deux portables allumés au plus en même temps.": "Одновременно включено не более двух ноутбуков.",

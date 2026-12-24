@@ -341,7 +341,7 @@ export default {
   "Vue": "Widok",
   "Vue {0}": "Widok {0}",
   "Vue d’ensemble": "Przegląd",
-  "Choisis ce qu’il affiche dans « Aménager »": "Wybierz w „Urządź”, co ma pokazywać",
+  "Fond d’écran": "Tapeta",
   "Tableau de bord indisponible ici": "Pulpit jest tutaj niedostępny",
   "{0} écrans allumés au plus": "Najwyżej {0} włączone ekrany",
   "Deux portables allumés au plus en même temps.": "Najwyżej dwa laptopy włączone jednocześnie.",

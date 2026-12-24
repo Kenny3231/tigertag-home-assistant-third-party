@@ -341,7 +341,7 @@ export default {
   "Vue": "视图",
   "Vue {0}": "视图 {0}",
   "Vue d’ensemble": "概览",
-  "Choisis ce qu’il affiche dans « Aménager »": "在“布置”中选择显示内容",
+  "Fond d’écran": "壁纸",
   "Tableau de bord indisponible ici": "此处无法显示仪表盘",
   "{0} écrans allumés au plus": "最多开启 {0} 个屏幕",
   "Deux portables allumés au plus en même temps.": "最多同时开启两台笔记本电脑。",

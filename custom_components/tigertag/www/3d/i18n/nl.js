@@ -341,7 +341,7 @@ export default {
   "Vue": "Weergave",
   "Vue {0}": "Weergave {0}",
   "Vue d’ensemble": "Overzicht",
-  "Choisis ce qu’il affiche dans « Aménager »": "Kies in ‘Inrichten’ wat hij toont",
+  "Fond d’écran": "Achtergrond",
   "Tableau de bord indisponible ici": "Dashboard hier niet beschikbaar",
   "{0} écrans allumés au plus": "Hoogstens {0} schermen aan",
   "Deux portables allumés au plus en même temps.": "Hoogstens twee laptops tegelijk aan.",

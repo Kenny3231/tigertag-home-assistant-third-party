@@ -341,7 +341,7 @@ export default {
   "Vue": "Vista",
   "Vue {0}": "Vista {0}",
   "Vue d’ensemble": "Panoramica",
-  "Choisis ce qu’il affiche dans « Aménager »": "Scegli cosa mostra in “Allestisci”",
+  "Fond d’écran": "Sfondo",
   "Tableau de bord indisponible ici": "Plancia non disponibile qui",
   "{0} écrans allumés au plus": "Al massimo {0} schermi accesi",
   "Deux portables allumés au plus en même temps.": "Al massimo due portatili accesi contemporaneamente.",

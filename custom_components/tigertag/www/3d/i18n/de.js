@@ -341,7 +341,7 @@ export default {
   "Vue": "Ansicht",
   "Vue {0}": "Ansicht {0}",
   "Vue d’ensemble": "Übersicht",
-  "Choisis ce qu’il affiche dans « Aménager »": "Wähle unter „Einrichten“, was er anzeigt",
+  "Fond d’écran": "Hintergrundbild",
   "Tableau de bord indisponible ici": "Dashboard hier nicht verfügbar",
   "{0} écrans allumés au plus": "Höchstens {0} Bildschirme an",
   "Deux portables allumés au plus en même temps.": "Höchstens zwei Laptops gleichzeitig an.",

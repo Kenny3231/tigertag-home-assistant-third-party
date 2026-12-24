@@ -60,8 +60,8 @@ export function syncScreens(gear, h) {
     host.append(el); frames.set(g.o.id, f);
   }
   for (const g of all) {
-    const f = frames.get(g.o.id), text = g.o.off ? '' : f ? tl('Chargement…') : !g.o.web && !PATH.test(g.o.dash || '') ? tl('Choisis ce qu’il affiche dans « Aménager »') : can || g.o.web ? tl`${LIVE} écrans allumés au plus` : tl('Tableau de bord indisponible ici'), key = f?.ready ? 'live' : text;
-    if (g.shown === key) continue; g.shown = key; const old = g.screen.material; g.screen.material = f?.ready ? HOLE : text ? wallpaper(g.view, text) : new THREE.MeshBasicMaterial({ color: 0x030304 }); if (old !== HOLE) { old.map?.dispose(); old.dispose(); } changed = true;
+    const f = frames.get(g.o.id), text = f ? tl('Chargement…') : !g.o.web && !PATH.test(g.o.dash || '') ? '' : can || g.o.web ? tl`${LIVE} écrans allumés au plus` : tl('Tableau de bord indisponible ici'), key = f?.ready ? 'live' : g.o.off ? 'off' : text;
+    if (g.shown === key) continue; g.shown = key; const old = g.screen.material; g.screen.material = f?.ready ? HOLE : g.o.off ? new THREE.MeshBasicMaterial({ color: 0x030304 }) : wallpaper(g.view, text); if (old !== HOLE) { old.map?.dispose(); old.dispose(); } changed = true;
   }
   return changed;
 }

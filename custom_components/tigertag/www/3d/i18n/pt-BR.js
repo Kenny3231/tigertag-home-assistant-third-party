@@ -341,7 +341,7 @@ export default {
   "Vue": "Visualização",
   "Vue {0}": "Visualização {0}",
   "Vue d’ensemble": "Visão geral",
-  "Choisis ce qu’il affiche dans « Aménager »": "Escolha em “Organizar” o que ele mostra",
+  "Fond d’écran": "Papel de parede",
   "Tableau de bord indisponible ici": "Painel indisponível aqui",
   "{0} écrans allumés au plus": "No máximo {0} telas ligadas",
   "Deux portables allumés au plus en même temps.": "No máximo dois notebooks ligados ao mesmo tempo.",

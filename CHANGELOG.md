@@ -14,7 +14,7 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 ### Ajouts
 - Atelier 3D : 10 ordinateurs portables à poser sur les bureaux. MacBook Air 13" et 15", MacBook Pro 14" et 16" (Liquid Retina XDR et PROLED), MacBook Neo ; Asus 17" : ROG Strix G17, TUF Gaming A17 et Vivobook 17.
 - Atelier 3D : l'écran d'un portable affiche un de vos tableaux de bord Home Assistant, un site internet ou une vidéo YouTube. Un clic sur le portable place la vue devant l'écran, et la page s'utilise à la souris et au clavier. Deux écrans allumés au plus en même temps.
-- Atelier 3D : la barre sous l'écran change ce qu'il affiche ou l'éteint, sans passer par « Aménager ».
+- Atelier 3D : la barre sous l'écran change ce qu'il affiche, remet le fond d'écran TigerHA ou l'éteint, sans passer par « Aménager ».
 
 ### Corrections
 - Atelier 3D : le total du stock ne compte plus les bobines de l'AMS inconnues de TigerTag. Elles restent visibles dans l'AMS et dans la liste, avec « ? » à la place du poids.

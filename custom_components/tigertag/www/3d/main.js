@@ -352,10 +352,10 @@ function sources(id) {
   const { o } = itemOf(layout, id), h = real && hass(), list = h ? dashboards(h) : [], [dash, view = ''] = (o.dash || '').split('/'), redraw = () => { drawPlan(); bar(); }, tabs = dash && !o.web ? views(h, dash, redraw) : [];
   const set = fn => { change(n => fn(itemOf(n, id).o), null, id); syncScreens(gear, real ? hass() : null); bar(); };
   if (dash && !list.some(([k]) => k === dash)) list.push([dash, dash]); // retiré de HA, ou réservé à un autre compte
-  return [choice(tl('Écran'), [['', tl('Éteint')], ['web:', tl('Site ou vidéo YouTube')], ...list.map(([k, t]) => [k, tl`Tableau : ${t}`])], o.web ? 'web:' : dash, v => { set(q => { delete q.web; delete q.dash; delete q.off; if (v === 'web:') q.web = HOME; else if (v) q.dash = v; else q.off = true; }); if (inside && v === 'web:') $('#ecran input').select(); }),
+  return [choice(tl('Écran'), [['fond:', tl('Fond d’écran')], ['', tl('Éteint')], ['web:', tl('Site ou vidéo YouTube')], ...list.map(([k, t]) => [k, tl`Tableau : ${t}`])], o.web ? 'web:' : dash || (o.off ? '' : 'fond:'), v => { set(q => { delete q.web; delete q.dash; delete q.off; if (v === 'web:') q.web = HOME; else if (!v) q.off = true; else if (v !== 'fond:') q.dash = v; }); if (inside && v === 'web:') $('#ecran input').select(); }),
     ...(tabs.length > 1 ? [choice(tl('Vue'), tabs, view || tabs[0][0], v => set(q => { q.dash = `${dash}/${v}`; }))] : [])];
 }
-function bar() { if (!inside) return; const o = itemOf(layout, inside.id)?.o; if (!o?.web && !o?.dash) return leave(); $('#e-src').replaceChildren(...sources(inside.id)); $('#ecran form').hidden = !o.web; $('#ecran input').value = o.web || ''; } // éteint ou retiré : on s'en va
+function bar() { if (!inside) return; const o = itemOf(layout, inside.id)?.o; if (!o || o.off) return leave(); $('#e-src').replaceChildren(...sources(inside.id)); $('#ecran form').hidden = !o.web; $('#ecran input').value = o.web || ''; } // éteint ou retiré : on s'en va
 function browse(id, text) { const u = address(text.trim()); if (!u) { toast(tl('Cette adresse n’est pas valable')); return false; } if (itemOf(layout, id).o.web === u) reload(id); else { change(n => { itemOf(n, id).o.web = u; }, null, id); syncScreens(gear, real ? hass() : null); } return true; }
 $('#ecran form').onsubmit = e => { e.preventDefault(); if (inside && browse(inside.id, $('#ecran input').value)) bar(); };
 $('#e-out').onclick = leave; document.addEventListener('pointerdown', e => { if (inside && !e.target.closest('#ecran, iframe')) leave(); }, true);
