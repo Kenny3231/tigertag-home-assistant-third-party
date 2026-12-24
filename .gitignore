@@ -10,3 +10,7 @@ mobile/**/android/local.properties
 mobile/**/android/key.properties
 mobile/**/*.jks
 mobile/**/*.keystore
+
+# Windows executables (distribute via GitHub Releases, not git)
+*.exe
+
