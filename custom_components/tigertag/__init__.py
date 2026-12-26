@@ -129,7 +129,7 @@ def _setup_3d_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_register_built_in_panel(
         hass,
         "iframe",
-        sidebar_title=f"{PANEL_3D_TITLES.get(hass.config.language.split('-')[0], '3D Workshop')} (beta)",
+        sidebar_title=PANEL_3D_TITLES.get(hass.config.language.split("-")[0], "3D Workshop"),
         sidebar_icon="mdi:cube-scan",
         frontend_url_path=PANEL_3D_URL_PATH,
         config={"url": f"{_PANEL_3D_BASE}/index.html"},

@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b8";
-import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b8";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b9";
+import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b9";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Niveau TigerSquad dédié — 100 % personnalisable + aligné sur la grille HA Sections.
 class TigerTagSquadCard extends HTMLElement {

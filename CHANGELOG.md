@@ -7,6 +7,15 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b9] — 2026-12-26 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Modifications
+- Atelier 3D : l'entrée de la barre latérale s'appelle « Atelier 3D », sans la mention « (beta) ».
+
+---
+
 ## [3.10.0b8] — 2026-12-26 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
