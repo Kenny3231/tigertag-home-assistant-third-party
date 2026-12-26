@@ -26,6 +26,7 @@
 <link rel="modulepreload" href="squad.js">
 <link rel="modulepreload" href="room.js">
 <link rel="modulepreload" href="gear.js">
+<link rel="modulepreload" href="decors.js"><link rel="modulepreload" href="textes.js"><link rel="modulepreload" href="polices.js">
 <link rel="modulepreload" href="printers.js">
 <link rel="modulepreload" href="pieces.js">
 <link rel="modulepreload" href="portables.js">
@@ -113,7 +114,7 @@
       <div class="line"><button id="i-see">Voir de près</button><button id="i-out">Retirer</button></div>
     </section>
     <section data-panel="objects"><p class="hint">Glisse n’importe quoi dans la pièce : les autres objets s’écartent. Touche un objet pour le régler, puis ← → pour le pivoter.</p><div id="o-list"></div><button id="p-auto">Ranger automatiquement</button></section>
-    <section data-panel="add" hidden><p class="hint">Touche une image pour l’ajouter, ou glisse-la à l’endroit voulu.</p><div id="a-tiles"></div></section>
+    <section data-panel="add" hidden><input id="a-search" type="search" placeholder="Modèle, marque, objet" aria-label="Rechercher un objet à ajouter"><p class="hint">Touche une image pour l’ajouter, ou glisse-la à l’endroit voulu.</p><div id="a-tiles"></div><p id="a-none" class="hint" role="status"></p></section>
     <section data-panel="room" hidden><div id="s-list"></div><div id="l-list"></div></section>
   </div>
 </section>
@@ -126,8 +127,15 @@
 </section>
 
 <nav id="views" aria-label="Vues">
-  <button data-view="all" aria-pressed="true">Atelier</button><div id="machines" role="group" aria-label="Imprimantes"></div><div id="stores" role="group" aria-label="Rangements"></div><button data-view="squad">TigerSquad</button>
-  <span></span><select id="world" aria-label="Univers de la pièce"></select><button id="arrange" aria-pressed="false" aria-controls="plan">Aménager</button><button id="night" aria-pressed="false">Soir</button><button id="photo" hidden aria-pressed="false">Rendu photo</button>
+  <button id="wheel" aria-expanded="false" aria-controls="menu" aria-label="Vues et réglages" title="Vues et réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M9.9 4.3L10.3 1.5L13.7 1.5L14.1 4.3L16.0 5.1L18.2 3.4L20.6 5.8L18.9 8.0L19.7 9.9L22.5 10.3L22.5 13.7L19.7 14.1L18.9 16.0L20.6 18.2L18.2 20.6L16.0 18.9L14.1 19.7L13.7 22.5L10.3 22.5L9.9 19.7L8.0 18.9L5.8 20.6L3.4 18.2L5.1 16.0L4.3 14.1L1.5 13.7L1.5 10.3L4.3 9.9L5.1 8.0L3.4 5.8L5.8 3.4L8.0 5.1ZM12 8.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 1 0 0-7.2Z"/></svg></button>
+  <div id="menu" inert>
+    <div id="where">
+      <div><button data-view="all" aria-pressed="true">Atelier</button><button data-view="squad" aria-pressed="false">TigerSquad</button></div>
+      <h3>Imprimantes</h3><div id="machines" role="group" aria-label="Imprimantes"></div>
+      <h3>Rangements</h3><div id="stores" role="group" aria-label="Rangements"></div>
+    </div>
+    <div id="tools"><select id="world" aria-label="Univers de la pièce"></select><button id="arrange" aria-pressed="false" aria-controls="plan">Aménager</button><button id="night" aria-pressed="false">Soir</button><button id="photo" hidden aria-pressed="false">Rendu photo</button></div>
+  </div>
 </nav>
 <p id="toast" role="status"></p>
 <p id="loading">Préparation de l’atelier…</p>

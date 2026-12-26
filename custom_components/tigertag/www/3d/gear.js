@@ -5,6 +5,8 @@ import * as T from './textures.js';
 import { MASCOTTE } from './mascotte.js';
 import { M, phys, glow, printed, box, rod, extr, rr, side, plate, cut, drawLogo, cable, FONT } from './parts.js';
 import { PORTABLES } from './portables.js';
+import { DECORS } from './decors.js';
+import { TEXTS } from './textes.js';
 import { strip } from './lumieres.js';
 import { tl } from './i18n.js';
 
@@ -192,10 +194,11 @@ export const GEAR = {
   ...PORTABLES,
   lampe: { name: tl('Lampe'), build: lamp, rect: [-0.65, 0.65, -0.65, 0.65], h: 4.1, c: ['#c8401f'], names: [tl('Couleur')], turn: 0 },
   tapis: { name: tl('Tapis de découpe'), build: cuttingMat, rect: [-1.52, 1.52, -1.07, 1.07], h: 0.2, c: ['#1d5a45'], names: [tl('Couleur')], turn: 0 },
-  benchy: { name: 'Benchy', build: benchy, rect: [-0.32, 0.34, -0.18, 0.18], h: 0.5, c: ['#e06a1c'], names: [tl('Couleur')], turn: -30 },
-  cube: { name: tl('Cube de calibration'), build: cube, rect: [-0.12, 0.12, -0.12, 0.12], h: 0.22, c: ['#c32222'], names: [tl('Couleur')], turn: 25 },
+  benchy: { name: 'Benchy', build: benchy, free: true, rect: [-0.32, 0.34, -0.18, 0.18], h: 0.5, c: ['#e06a1c'], names: [tl('Couleur')], turn: -30 },
+  cube: { name: tl('Cube de calibration'), build: cube, free: true, rect: [-0.12, 0.12, -0.12, 0.12], h: 0.22, c: ['#c32222'], names: [tl('Couleur')], turn: 25 },
+  ...DECORS, ...TEXTS,
 };
-export function buildGear(o) { const t = GEAR[o.type], g = new THREE.Group(), out = t.build(g, { ...o, color: o.color || t.c[0], color2: o.color2 || t.c[1] }); g.userData.gear = o.id; return Object.assign(out, { group: g }); }
+export function buildGear(o) { const t = GEAR[o.type], g = new THREE.Group(), out = t.build(g, { ...o, color: o.color || t.c[0], color2: o.color2 || t.c[1] }); g.userData.gear = o.id; return { ...out, group: g }; }
 export const onReset = b => b.u > 0.78 && b.u < 0.975 && b.v > 0.68; // le bouton « Réinitialiser » du nuancier
 // zone touchée sur le nuancier : { mode, at } ou null
 export const bandAt = u => { for (const [mode, [a, b]] of Object.entries(BAND)) if (u >= a - 0.012 && u <= b + 0.012) return { mode, at: Math.max(0, Math.min(1, (u - a) / (b - a))) }; return null; };

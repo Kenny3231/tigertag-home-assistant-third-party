@@ -7,6 +7,26 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b8] — 2026-12-26 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : tout le décor s'ajoute, se déplace, se règle et se retire en mode « Aménager » : cartons, plantes, tapis, caissons, servantes, corbeilles, étagères, casiers, PC fixe, étau, boîte à outils, pot de peinture, pneus et horloge.
+- Atelier 3D : des textes à accrocher au mur, en affiche, en lettres en relief ou en néon. Texte, police (10 au choix), couleur et taille se règlent, et un clic allume ou éteint le néon.
+- Atelier 3D : des objets et jusqu'à trois bobines se posent sur un carton, et les cartons s'empilent. Déplacer un carton emporte ce qu'il porte.
+- Atelier 3D : le catalogue a une recherche et des catégories repliables.
+- Atelier 3D : le logo TigerSystem est imprimé sur les cartons.
+
+### Modifications
+- Atelier 3D : une roue remplace la grande barre du bas. Elle ouvre un menu avec les vues, l'univers, « Aménager » et « Soir », et se referme toute seule. Il reste lisible avec beaucoup de racks et d'imprimantes.
+- Atelier 3D : la carte graphique travaille moins. L'image n'est recalculée que lorsque quelque chose bouge, et les ombres comme les bobines sont plus légères à dessiner.
+
+### Corrections
+- Atelier 3D : la troisième colonne du catalogue n'est plus coupée.
+
+---
+
 ## [3.10.0b7] — 2026-12-24 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

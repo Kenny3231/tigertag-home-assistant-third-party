@@ -219,11 +219,12 @@ export class Machine {
     for (let i = 0; i < 400 && d > 0; i++) { const a = this.step0 % n, b = (a + 1) % n, L = Math.hypot(p[2 * b] - p[2 * a], p[2 * b + 1] - p[2 * a + 1]), left = L * (1 - this.along); if (d < left) { this.along += d / L; d = 0; } else { d -= left; this.along = 0; if (++this.step0 >= n) { this.step0 = 0; this.lap = (this.lap + 1) % t.length; p = t[this.lap]; n = p.length / 2; } } }
     const a = this.step0 % n, b = (a + 1) % n, k = 1 - Math.exp(-dt * 16), x = p[2 * a] + (p[2 * b] - p[2 * a]) * this.along, z = p[2 * a + 1] + (p[2 * b + 1] - p[2 * a + 1]) * this.along; this.head.x += (x - this.head.x) * k; this.head.z += (z - this.head.z) * k;
   }
+  // vrai tant que quelque chose bouge
   step(dt, printing = !this.hs && (!this.live || this.live.running)) {
     let v = 0; const len = 9;
     if (this.wanted !== this.active) {
       if (this.active >= 0 && this.reach > 0 && this.loaded[this.active]) { this.reach = calm ? 0 : Math.max(0, this.reach - dt / 1.1); v = -len / 1.1; }
-      else { this.active = this.wanted; this.reach = calm ? 1 : 0; this.layer = -1; this.refresh(); }
+      else { this.active = this.wanted; this.reach = calm ? 1 : 0; this.layer = -1; this.refresh(); return true; }
     } else if (this.active >= 0 && this.loaded[this.active]) {
       if (this.reach < 1) { this.reach = Math.min(1, this.reach + dt / 1.4); v = len / 1.4; }
       else if (printing) {
@@ -233,10 +234,11 @@ export class Machine {
         this.trace(dt); this.pose(); this.grow();
       }
     }
-    if (!v || this.active < 0) return;
+    if (!v || this.active < 0) return false;
     const l = this.loaded[this.active], c = this.path(this.active);
     l.body.rotation.x += this.slots[this.active].dir * v * dt / l.r; this.map.offset.x -= v * dt / 0.8;
     this.drawLine(this.active, c);
     if (this.ams.direct) this.slots.forEach((_, i) => this.drawSleeve(i)); else this.drawSleeve(this.active, c); // les tubes suivent la tête
+    return true;
   }
 }

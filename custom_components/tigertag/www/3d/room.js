@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { buildBlock } from './cales.js';
 import { M, phys, rep, box, rod, extr, cable, glassMeshes } from './parts.js';
-import { buildGear } from './gear.js';
+import { GEAR, buildGear } from './gear.js';
+import { drawn } from './textes.js';
 import { PRINTERS } from './printers.js';
 import { buildRack } from './racks.js';
 import { Machine } from './machine.js';
@@ -57,7 +58,8 @@ function placeGear(p) {
   for (const [id, g] of gear) { const o = p.gear.find(o => o.id === id); if (!o || look(o) !== g.key) { scene.remove(g.group); forget(g.group); g.group.traverse(o => o.material?.dispose && !Object.values(M).includes(o.material) && o.material.dispose()); gear.delete(id); } if (g.wire) { scene.remove(g.wire); forget(g.wire); g.wire = null; } }
   for (const o of p.gear) {
     let g = gear.get(o.id); if (!g) { g = buildGear(o); g.key = look(o); scene.add(g.group); gear.set(o.id, g); } g.o = o;
-    if (o.on === 'mur') { seat(o.id, 'gear', g.group, o.x, o.y, -4); continue; }
+    if (g.cables) g.cables.visible = wid === 'maker' && !!o.under && !o.y && Math.abs(o.z + 0.6) < 0.3 && !o.turn;
+    if (o.on === 'mur') { if (GEAR[o.type].grow) g.group.scale.setScalar(o.k || 1); seat(o.id, 'gear', g.group, o.x, o.y, -4); continue; }
     g.group.rotation.y = rad(o); g.group.scale.setScalar(o.k || 1); seat(o.id, 'gear', g.group, o.x, o.y ?? DESK, o.z);
     if (g.port && o.lane !== undefined) { // câble USB jusqu'au passe-câble, au fond du plateau
       const w = g.wire = new THREE.Group(), a = g.group.localToWorld(new THREE.Vector3(...g.port)), y = DESK + 0.03, back = o.rect[2] - 0.12; cable(w, [g.group.localToWorld(new THREE.Vector3(g.port[0], g.port[1], g.port[2] + 0.12)), a, new THREE.Vector3(o.x + (a.x - o.x) * 0.7, y, back + 0.02), new THREE.Vector3(o.lane, y, Math.min(back - 0.05, -2.9 + (back + 2.9) * 0.6)), new THREE.Vector3(o.lane, y, -3.55), new THREE.Vector3(o.lane, y, -3.68), new THREE.Vector3(o.lane, DESK - 0.2, -3.72)].map(v => v.toArray()));
@@ -66,7 +68,8 @@ function placeGear(p) {
     if (g.slot) slots.push({ id: `table:${o.id}`, own: o.id, label: g.slot.label, zone: 'table', gear: true, stand: true, yaw: g.group.rotation.y, base: g.group.localToWorld(g.slot.base.clone()), out: g.slot.out, locked: false });
   }
 }
-const look = o => JSON.stringify([o.type, o.color, o.color2, o.hand, o.w, o.portrait]);
+const look = o => JSON.stringify([o.type, o.color, o.color2, o.hand, o.w, o.portrait, ...(GEAR[o.type].text ? [drawn(o)] : [])]);
+export function sketch(o) { const g = gear.get(o.id); if (!g) return; forget(g.group); g.group.clear(); g.group.add(...buildGear(o).group.children); g.key = ''; } // aperçu d'un texte pendant la frappe ; redessiné pour de bon à l'enregistrement
 export const racks = new Map(); // id -> { key, group, slots, pivot }
 function placeRacks(p) { // ne redessine que ce qui a changé ; un déplacement ne change rien
   const sig = ({ x, y, z, on, turn, size, temp, hum, dark, ...q }) => JSON.stringify([q, y === 0]);
@@ -77,7 +80,6 @@ function placeRacks(p) { // ne redessine que ce qui a changé ; un déplacement 
     if (!r) {
       r = buildRack({ ...q, hum: null, locked: null }); r.key = sig(q); scene.add(r.group); racks.set(q.id, r); r.slots.forEach(s => { s.zone = s.own = q.id; s.local = s.base.clone(); if (shut) s.out.set(0, 0, 3.2); s.front = s.out; });
       r.blocks = r.slots.filter(s => q.locked?.includes(s.id.split(':').slice(-3).join(':'))).map(s => { s.locked = true; const b = buildBlock(s.half); b.position.copy(s.local); b.userData.slot = s; r.group.add(b); return b; });
-      if (q.type === 'armoire' && !q.loaded && q.y === 0) { box(r.group, phys({ color: 0xd8c8b4, roughness: 0.85, map: T.kraftMap }), 3.1, 1.5, 3.4, 0.1, q.size[1] + 0.75, 0.3, 0.03); box(r.group, phys({ color: 0xc9b089, roughness: 0.6 }), 0.5, 0.012, 3.42, 0.1, q.size[1] + 1.505, 0.3, 0); } // un carton posé dessus
     }
     r.group.rotation.y = rad(q); seat(q.id, 'rack', r.group, q.x, q.y, q.z); r.slots.forEach(s => { s.base.copy(r.group.localToWorld(s.local.clone())); s.out = facing(s.front, rad(q)); s.yaw = rad(q); });
     slots.push(...r.slots); if (r.pivot && !shut) pivots[q.id] = r.pivot;
@@ -142,7 +144,7 @@ export function drawSign(tier) { if (sign) { scene.remove(sign); forget(sign); }
 export const signFace = () => { let f = null; sign?.traverse(o => { if (o.userData.face) f = o; }); return f; };
 export const signHit = ray => ray.intersectObject(sign, true).length > 0;
 export function setLayout(l) { // l : aménagement déjà vérifié par plan()
-  current = plan(l); for (const t of things.values()) t.live = false; slots.length = 0; placeGear(current); for (const p of current.spots) for (let k = 0; k < (p.lean ? 2 : 3); k++) slots.push({ id: `${p.id}:${k}`, own: p.on, label: p.label, zone: 'table', pile: p.id, level: k, lean: p.lean, base: new THREE.Vector3(p.x, DESK, p.z), out: new THREE.Vector3(0, 2.6, 1), flat: true, locked: false }); placeRacks(current); placeMachines(current); furnish();
+  current = plan(l); for (const t of things.values()) t.live = false; slots.length = 0; placeGear(current); for (const p of current.spots) for (let k = 0; k < (p.lean ? 2 : 3); k++) slots.push({ id: `${p.id}:${k}`, own: p.on, label: p.label, zone: 'table', pile: p.id, level: k, lean: p.lean, base: new THREE.Vector3(p.x, p.y ?? DESK, p.z), under: p.under, out: p.under ? new THREE.Vector3(0, 0.4, 5.5) : new THREE.Vector3(0, 2.6, 1), flat: true, locked: false }); placeRacks(current); placeMachines(current); furnish();
   for (const [id, t] of things) if (!t.live) things.delete(id); else if (t.shown) t.group.position.copy(t.shown); // repart d'où il est affiché
   const e = current.shift, c = sun.shadow.camera; sun.target.position.x = 3 + e / 2; sun.position.set(sun.target.position.x - 30 * (1 + e / 60), 9 + 13.5 * (1 + e / 60), -1 + 30 * (1 + e / 60));
   ceiling.position.set(3 + e / 2, 29 + e * 0.3, 15 + e * 0.2); ceiling.target.position.set(3 + e / 2, 7, -2); ceiling.userData.k = 2100 * (1 + e / 34) ** 2; if (ceiling.intensity) ceiling.intensity = ceiling.userData.k; ceiling.angle = Math.min(1, 0.68 + e * 0.006);

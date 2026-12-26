@@ -55,12 +55,14 @@ export function drawProbes(list, envs) {
   }
   pulse(0);
 }
-// effets de la carte : 'pulse' respire, 'blink' clignote, 'subtle' reste allumé et seul l'écran bat ; sans alerte, rien autour du rack
+// effets de la carte : 'pulse' respire, 'blink' clignote, 'subtle' reste allumé et seul l'écran bat ; sans alerte, rien autour du rack. Vrai tant qu'un effet bouge
 export function pulse(time, photo = false) {
+  let alive = false;
   for (const { zones } of shown.values()) for (const v of zones) {
-    const on = v.level !== 'ok', wave = (1 - Math.cos(time * 2 * Math.PI / BEAT[v.level])) / 2, still = calm || v.effect === 'subtle', k = !on ? 0 : still ? 0.6 : v.effect === 'blink' ? +(time % BLINK[v.level] < BLINK[v.level] / 2) : 0.15 + 0.85 * wave;
+    const on = v.level !== 'ok'; alive ||= on && !calm; const wave = (1 - Math.cos(time * 2 * Math.PI / BEAT[v.level])) / 2, still = calm || v.effect === 'subtle', k = !on ? 0 : still ? 0.6 : v.effect === 'blink' ? +(time % BLINK[v.level] < BLINK[v.level] / 2) : 0.15 + 0.85 * wave;
     v.bar.emissiveIntensity = 0.5 + 2.6 * k; v.bars.forEach(m => { m.visible = on; });
     v.fill.material.opacity = 0.42 * k; v.halo.material.opacity = 0.95 * k; v.fill.visible = v.halo.visible = on && !photo;
     if (v.screen) v.screen.material.emissiveIntensity = on ? 0.85 + 0.6 * (calm ? 0.5 : still ? wave : k) : 0.55;
   }
+  return alive;
 }

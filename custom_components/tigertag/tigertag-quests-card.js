@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b7";
-import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b7";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b8";
+import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b8";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Quêtes TigerTag (lecture seule) : missions du jour, série, niveau TigerSquad + éditeur visuel.
 const DEFAULT_TITLE = "Quêtes du jour";

@@ -215,6 +215,6 @@ function voronoi(shape) { // ajours organiques des disques Rosa3D
     const h = new THREE.Path(), mid = i => { const a = poly[i], b = poly[(i + 1) % poly.length]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
     h.moveTo(...mid(poly.length - 1));
     poly.forEach((v, i) => h.quadraticCurveTo(v[0], v[1], ...mid(i)));
-    shape.holes.push(h);
+    shape.holes.push(new THREE.Path(h.getPoints(10))); // 10 segments par arrondi suffisent ; les 80 de l'extrusion donnaient 234 000 triangles par face
   }
 }
