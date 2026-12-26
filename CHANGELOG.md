@@ -7,6 +7,22 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b10] — 2026-12-26 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : une imprimante se pose sur une étagère au sol, un chariot ou une armoire sèche, en la glissant ou avec « Posée sur ». Si elle est trop grande, un message le dit.
+- Atelier 3D : l'étagère au sol reçoit un dessus dès qu'elle porte quelque chose (imprimante, objet ou rangement) et le perd quand elle est vide.
+
+### Modifications
+- Atelier 3D : retirer un rangement qui porte une imprimante demande une confirmation, car l'imprimante part avec lui.
+
+### Corrections
+- Atelier 3D : deux imprimantes du même modèle n'échangent plus leur numéro ni leur lien avec Home Assistant quand on les change de meuble. Si vous les aviez déjà déplacées, vérifiez une fois laquelle est la n° 1.
+
+---
+
 ## [3.10.0b9] — 2026-12-26 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

@@ -9,10 +9,10 @@ import { tl, num } from './i18n.js';
 const ROW = 2.12, GAP = 0.55; // écart entre rangs, demi-écart entre les deux barres d'un rang
 const LID = { ...AMS_TYPES.ams1, yl: 0.74 }, TUB = 1.0, FEET = 0.6, BACK = 0.35; // boîte à couvercle d'AMS : couvercle récupéré, hauteur du bac, débord des pieds devant, place du couvercle ouvert derrière
 const boxes = n => Math.ceil(n / LID.n), STEP = LID.W + 0.06; // une boîte toutes les 4 places, côte à côte
-// def / max : [étages, places, rangs]. per : places par boîte. base : 1re barre, lh : entre étages, top : au-dessus de la dernière barre, d : profondeur pour un rang
+// def / max : [étages, places, rangs]. per : places par boîte. base : 1re barre, lh : entre étages, top : au-dessus de la dernière barre, board : la même hauteur quand un dessus est ajouté, d : profondeur pour un rang
 export const TYPES = {
   mural:    { name: tl('Mural'),         make: mural,   def: [2, 6, 1],  max: [4, 24, 1],  pitch: 0.72, wall: true,  ref: 'Racks muraux 2 étages, 12 bobines' },
-  sol:      { name: tl('Étagère au sol'), make: open,   def: [5, 9, 2],  max: [7, 14, 3],  pitch: 0.68, base: 1.0, lh: 2.6, top: 1.6, d: 3.2, tube: 0.25, square: true, ref: 'VEVOR 5 niveaux, 63,5 × 32 × 130 cm, 45 bobines par rang' },
+  sol:      { name: tl('Étagère au sol'), make: open,   def: [5, 9, 2],  max: [7, 14, 3],  pitch: 0.68, base: 1.0, lh: 2.6, top: 1.6, board: 2.45, d: 3.2, tube: 0.25, square: true, ref: 'VEVOR 5 niveaux, 63,5 × 32 × 130 cm, 45 bobines par rang' },
   tour:     { name: tl('Tour modulaire'), make: open,   def: [9, 6, 2],  max: [10, 6, 3],  pitch: 0.68, base: 0.4, lh: 2.5, top: 0.1, d: 3.0, tube: 0.16, joints: true, ref: 'Tour 9 niveaux, 44 × 30 × 204 cm, 54 bobines par rang' },
   comptoir: { name: tl('Posé sur table'), make: open,   def: [2, 6, 1],  max: [3, 10, 1],  pitch: 0.68, base: 0.55, lh: 2.15, top: 0.7, d: 1.6, tube: 0.12, table: true, ref: 'Rack 2 niveaux, 43 × 16 × 34 cm, 12 bobines' },
   chariot:  { name: tl('Chariot'),       make: open,    def: [2, 9, 2],  max: [3, 12, 3],  pitch: 0.68, base: 1.0, lh: 2.8, top: 2.95, d: 1.88, tube: 0.25, square: true, wheels: true, ref: 'Raweao à roulettes, 63 × 40 × 67,5 cm, 36 à 40 bobines' },
@@ -22,16 +22,18 @@ export const TYPES = {
 };
 const whitePowder = phys({ color: 0xe6e6e2, roughness: 0.55, metalness: 0.1, normalMap: M.powder.normalMap, normalScale: M.powder.normalScale });
 
+const lift = (t, loaded) => t.wheels ? t.top : loaded && t.board || 0; // hauteur du dessus, ou 0 : l'étagère au sol n'en a un que si elle porte quelque chose
 // encombrement [largeur, hauteur, profondeur] sans rien dessiner ; mêmes formules que les fonctions ci-dessous
-export function sizeOf({ type, levels: L, positions: n, depths: R }) {
-  const t = TYPES[type];
+export function sizeOf({ type, levels: L, positions: n, depths: R, loaded }) {
+  const t = TYPES[type], up = lift(t, loaded);
   if (type === 'mural') return [n * t.pitch + 0.55, (L - 1) * 2.4 + 2.2, 2.4];
   if (type === 'boite') return [n * t.pitch + 0.5, 2.65, 2.9 + (R - 1) * ROW];
   if (type === 'dome') return [boxes(n) * STEP, TUB + LID.H - LID.yl, LID.D + FEET + BACK];
   if (type === 'armoire') return [n * t.pitch + 0.45, L * 2.55 + 1.25, R * ROW + 0.34];
-  return [n * t.pitch + 0.3 + t.tube + (t.wheels ? 1.4 : 0), t.base + (L - 1) * t.lh + (t.wheels ? t.top + 0.16 : Math.max(t.top, 1.95)), t.d + (R - 1) * ROW];
+  return [n * t.pitch + 0.3 + t.tube + (t.wheels ? 1.4 : 0), t.base + (L - 1) * t.lh + (up ? up + 0.16 : Math.max(t.top, 1.95)), t.d + (R - 1) * ROW];
 }
-export const flatTop = type => ['boite', 'armoire', 'chariot'].includes(type); // on peut poser quelque chose dessus
+export const flatTop = type => type === 'boite' || holds(type); // on peut poser quelque chose dessus
+export const holds = type => ['sol', 'armoire', 'chariot'].includes(type); // assez solide pour une imprimante
 
 export function buildRack(cfg) {
   const t = TYPES[cfg.type]; if (!t) throw new Error(`Type de rack inconnu : ${cfg.type}`);
@@ -72,7 +74,7 @@ function mural({ cfg, t, g, add, paint }) {
 
 // Châssis ouvert : montants aux angles et entre les rangs, une traverse par étage et par côté, deux barres par rang.
 function open({ cfg, t, g, add, paint }) {
-  const { levels: L, positions: n, depths: R } = cfg, W = n * t.pitch + 0.3, D = t.d + (R - 1) * ROW, H = t.base + (L - 1) * t.lh + t.top, r = t.tube / 2, y0 = t.wheels ? 0.72 : 0.06;
+  const { levels: L, positions: n, depths: R } = cfg, W = n * t.pitch + 0.3, D = t.d + (R - 1) * ROW, up = lift(t, cfg.loaded), H = t.base + (L - 1) * t.lh + (up || t.top), r = t.tube / 2, y0 = t.wheels ? 0.72 : 0.06;
   const bar = (len, axis, x, y, z) => t.square ? box(g, paint, ...{ x: [len, t.tube, t.tube], y: [t.tube, len, t.tube], z: [t.tube, t.tube, len] }[axis], x, y, z, 0.03) : rod(g, paint, r, len, axis, x, y, z);
   const ZP = D / 2 - r, posts = [-ZP, ZP];
   if (!t.wheels) for (let d = 1; d < R; d++) posts.push((R / 2 - d) * ROW); // un montant entre deux rangs
@@ -91,11 +93,11 @@ function open({ cfg, t, g, add, paint }) {
     plate(g, 0.26, 0.26, -W / 2, y, ZP + (t.joints ? 0.176 : r + 0.004), text(String.fromCharCode(65 + l), 38, '#1b1b1b', '#e9e7e0'));
   }
   if (t.square) bar(W, 'x', 0, H - r, -ZP);
+  if (up) box(g, paint, W + 0.2, 0.16, D + 0.2, 0, H + 0.08, 0, 0.04); // plateau pour l'imprimante
   if (t.wheels) {
-    box(g, paint, W + 0.2, 0.16, D + 0.2, 0, H + 0.08, 0, 0.04); // plateau pour l'imprimante
     const hx = W / 2 + 0.55; rod(g, M.steel, 0.07, D - 0.8, 'z', hx, H - 0.35, 0); for (const z of [-1, 1]) rod(g, M.steel, 0.07, 0.6, 'x', hx - 0.28, H - 0.35, z * (D / 2 - 0.45));
   }
-  return { size: [W + t.tube, H + (t.wheels ? 0.16 : 0), D] };
+  return { size: [W + t.tube, H + (up ? 0.16 : 0), D] };
 }
 
 // Caisse transparente à couvercle.

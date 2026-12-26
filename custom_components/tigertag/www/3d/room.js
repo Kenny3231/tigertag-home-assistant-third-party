@@ -42,7 +42,7 @@ const facing = (out, a) => { const v = out.clone().applyAxisAngle(Y, a); if (v.z
 export const things = new Map(); // id -> { id, kind, group, rest, goal }
 const seat = (id, kind, group, x, y, z) => { const t = things.get(id), rest = new THREE.Vector3(x, y, z), shown = t?.kind === kind ? t.group.position.clone() : null; group.userData.thing = id; group.position.copy(rest); group.updateMatrixWorld(true); things.set(id, { id, kind, group, rest, goal: rest, shown, live: true }); };
 // place les objets selon p sans rien reconstruire : aperçu pendant un déplacement
-export function preview(p) { const to = (id, x, y, z) => { const t = things.get(id); if (t) t.goal = new THREE.Vector3(x, y, z); }; p.furniture.forEach(f => to(f.id, f.x, 0, 0)); p.printers.forEach(q => to(q.id, q.x, DESK, q.z)); p.racks.forEach(q => to(q.id, q.x, q.y, q.z)); p.gear.forEach(o => to(o.id, o.x, o.y ?? DESK, o.on === 'mur' ? -4 : o.z)); to('sign', p.signX, p.signY, SIGN_AT[2]); to('board', p.boardX, p.boardY, -4); to('decor', p.shift, 0, 0); }
+export function preview(p) { const to = (id, x, y, z) => { const t = things.get(id); if (t) t.goal = new THREE.Vector3(x, y, z); }; p.furniture.forEach(f => to(f.id, f.x, 0, 0)); p.printers.forEach(q => to(q.id, q.x, q.y, q.z)); p.racks.forEach(q => to(q.id, q.x, q.y, q.z)); p.gear.forEach(o => to(o.id, o.x, o.y ?? DESK, o.on === 'mur' ? -4 : o.z)); to('sign', p.signX, p.signY, SIGN_AT[2]); to('board', p.boardX, p.boardY, -4); to('decor', p.shift, 0, 0); }
 export function glide(dt) { // vrai tant que quelque chose bouge
   let on = false; const k = 1 - Math.exp(-dt * 16);
   for (const t of things.values()) { const d = t.group.position.distanceTo(t.goal); if (d > 0) { if (d < 0.004) t.group.position.copy(t.goal); else t.group.position.lerp(t.goal, k); on = true; } }
@@ -91,7 +91,7 @@ function placeMachines(p) {
   for (const d of p.printers) {
     const key = JSON.stringify([d.printer, d.ams, d.mount, !!d.ext]), k = old.findIndex(m => m.id === d.id && m.key === key); // inchangée : l'impression continue
     const m = k >= 0 ? old.splice(k, 1)[0] : Object.assign(new Machine({ ...d, progress: 0.62 - 0.13 * (machines.length % 4) }), { id: d.id, key }); m.name = d.name; m.show(d.piece); machines.push(m);
-    const g = m.group; scene.add(g); g.rotation.y = rad(d); seat(d.id, 'printer', g, d.x, DESK, d.z); m.foot = d.foot;
+    const g = m.group; scene.add(g); g.rotation.y = rad(d); seat(d.id, 'printer', g, d.x, d.y, d.z); m.foot = d.foot;
     m.slots.forEach(s => slots.push({ ...s, id: `ams:${d.id}:${s.unit}:${s.tray}`, label: s.ext ? `${d.name} · ${tl('Bobine externe')}` : `${d.name} · ${m.printer.t.build ? m.units[s.unit].t.name + (m.units.length > 1 ? ` ${s.unit + 1}` : '') : `AMS ${s.unit + 1}`} · T${s.tray + 1}`, zone: `ams:${d.id}:${s.unit}`, own: d.id, ams: true, base: g.localToWorld(s.base.clone()), out: facing(s.out || new THREE.Vector3(0, 2, 1.3), rad(d)), yaw: rad(d), locked: false }));
     m.units.forEach((u, i) => { if (u.pivot) pivots[`ams:${d.id}:${i}`] = u.pivot; });
   }
