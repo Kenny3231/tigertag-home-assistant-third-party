@@ -48,8 +48,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 type TigerTagConfigEntry = ConfigEntry[TigerTagDataUpdateCoordinator]
 
 _COMPONENT_DIR = Path(__file__).parent
-# « -2 » : b11 republiée sous le même numéro, les navigateurs gardent sinon les anciens fichiers
-_PANEL_3D_BASE = f"{PANEL_3D_STATIC_URL}/{INTEGRATION_VERSION}-2"
+# « -3 » : b11 republiée sous le même numéro, les navigateurs gardent sinon les anciens fichiers
+_PANEL_3D_BASE = f"{PANEL_3D_STATIC_URL}/{INTEGRATION_VERSION}-3"
 
 
 # ── Setup du domaine (une seule fois) ────────────────────────────────────────

@@ -414,7 +414,8 @@ $('#e-out').onclick = leave; document.addEventListener('pointerdown', e => { if 
 const openMenu = on => { if (!on && $('#menu').contains(document.activeElement)) $('#wheel').focus({ preventScroll: true }); $('#menu').inert = !on; $('#wheel').setAttribute('aria-expanded', on); if (on) $('#where [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); };
 $('#wheel').onclick = () => openMenu($('#menu').inert);
 document.addEventListener('pointerdown', e => { if (!$('#menu').inert && !e.target.closest('#views')) openMenu(false); }, true);
-$('#where').addEventListener('click', e => { const z = e.target.closest('[data-view]')?.dataset.view; if (z) { if (selected) select(null); flyZone(z); showSquad(z === 'squad'); openMenu(false); } });
+const visit = z => { if (selected) select(null); flyZone(z); showSquad(z === 'squad'); openMenu(false); };
+$('#where').addEventListener('click', e => { const z = e.target.closest('[data-view]')?.dataset.view; if (z) visit(z); });
 $('#night').onclick = () => setRoom({ light: night ? 'jour' : 'soir' });
 $('#photo').onclick = () => setPhoto(!photo);
 
@@ -631,6 +632,11 @@ const thingAt = () => { // objet visé ; hors « Aménager », seulement les app
   if (!q) { const r = all && placed.racks.find(r => ray.ray.intersectsBox(new THREE.Box3(new THREE.Vector3(r.x - r.size[0] / 2, r.y, r.z - r.size[2] / 2), new THREE.Vector3(r.x + r.size[0] / 2, r.y + r.size[1], r.z + r.size[2] / 2)))); return r ? { id: r.id, kind: 'rack' } : null; } // une étagère se prend aussi par ses vides
   let o = q.object; while (o && !o.userData.thing) o = o.parent; const t = o && things.get(o.userData.thing); return t && (all || (t.kind === 'gear' && !isDecor(gear.get(t.id).o.type))) ? { id: t.id, kind: t.kind } : null;
 };
+const viewAt = () => { // vue de l'imprimante ou du rangement visé, s'il n'est pas caché ; un rangement compte aussi par ses vides
+  const q = ray.intersectObjects([...things.values()].map(t => t.group), true)[0]; let o = q?.object; while (o && !o.userData.thing) o = o.parent; const t = o && things.get(o.userData.thing);
+  if (t?.kind === 'printer') return `ams:${t.id}`; if (t?.kind === 'rack') return t.id;
+  let best = null, d = q ? q.distance : Infinity; for (const r of placed.racks) { const [w, h, l] = r.size, p = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(r.x - w / 2, r.y, r.z - l / 2), new THREE.Vector3(r.x + w / 2, r.y + h, r.z + l / 2)), new THREE.Vector3()), k = p && p.distanceTo(ray.ray.origin); if (p && k < d) { d = k; best = r.id; } } return best;
+};
 // ce qu'on saisit : { s } une bobine, { id } un objet. En aménagement, une bobine rangée fait bouger ce qui la porte
 function grab(e) {
   const s = pick(e), sl = s && slotById.get(s.data.slot); if (s && !(editing() && !sl.pile && things.has(sl.own))) return { s };
@@ -719,11 +725,11 @@ canvas.addEventListener('pointermove', e => {
     for (const sl of slots) { if (sl.id === dragging.data.slot || !reachable(sl)) continue; const p = screen(restPose({ radius: 1, flanged: true }, sl).p), d = Math.hypot(p[0] - e.clientX, p[1] - e.clientY) + (at(sl.id) ? 12 : 0); if (d < best) { best = d; target = sl; } }
     ghosts.forEach(m => { m.material = m.userData.slot === target ? ghostHot : ghostMat; m.visible = m.userData.on || m.userData.slot === target; });
     if (target) { const o = at(target.id); toast(why(dragging, target) || (!o ? target.label : inRack(target) && inRack(slotById.get(dragging.data.slot)) ? tl`${target.label} : échange avec ${o.data.name}` : tl`${target.label} : occupé par ${o.data.name}`)); }
-  } else if (!press && !e.buttons) { hover = photo ? null : pick(e); const ph = !hover && !photo && phantomAt(); showTip(e.buttons || e.pointerType === 'touch' ? null : hover || ph || null, !!ph, e); aim(e.clientX, e.clientY); const bad = !hover && !ph && !photo && e.pointerType !== 'touch' && signAt(); if (bad) showWhy(bad, e); const gr = !hover && !ph && !photo && e.pointerType !== 'touch' && thingAt(); canvas.style.cursor = gr && (gr.id === 'principal' || !movable(gr.id)) ? 'pointer' : hover || gr ? 'grab' : ph ? 'pointer' : !photo && !e.buttons && signHit(ray) ? 'pointer' : ''; }
+  } else if (!press && !e.buttons) { hover = photo ? null : pick(e); const ph = !hover && !photo && phantomAt(); showTip(e.buttons || e.pointerType === 'touch' ? null : hover || ph || null, !!ph, e); aim(e.clientX, e.clientY); const bad = !hover && !ph && !photo && e.pointerType !== 'touch' && signAt(); if (bad) showWhy(bad, e); const gr = !hover && !ph && !photo && e.pointerType !== 'touch' && thingAt(); canvas.style.cursor = gr && (gr.id === 'principal' || !movable(gr.id)) ? 'pointer' : hover || gr ? 'grab' : ph ? 'pointer' : !photo && !e.buttons && (signHit(ray) || !editing() && viewAt()) ? 'pointer' : ''; }
 });
 const lampAt = () => ray.intersectObjects([...[...things.values()].filter(t => t.kind !== 'decor' && t.kind !== 'board').map(t => t.group), decor()], true)[0]?.object.userData.lamp; // bandeau d'un établi ou PC, si rien ne le cache
 let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
-canvas.addEventListener('click', e => { if (photo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); const k = !editing() && lampAt(); if (k) return turn([k], dark(k)); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
+canvas.addEventListener('click', e => { if (photo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); const k = !editing() && lampAt(); if (k) return turn([k], dark(k)); const z = !editing() && viewAt(); if (z) return visit(z); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
 canvas.addEventListener('pointerleave', () => showTip(null));
 const release = e => {
   controls.enabled = true; if (paint) { paint = null; return; }
