@@ -7,6 +7,7 @@ import { ANYCUBIC } from './marques/anycubic.js';
 import { FLASHFORGE } from './marques/flashforge.js';
 import { SNAPMAKER } from './marques/snapmaker.js';
 import { PRUSA } from './marques/prusa.js';
+import { FLSUN } from './marques/flsun.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), BOX = ['ams2', 'ams1', 'ht', 'sunlu'];
 const GREY = 0x7c7e7d, DARK = 0x46484b, SILVER = 0xd2d4d5;
@@ -25,7 +26,7 @@ const BAMBU = {
   a2l:    { name: 'A2L', W: 5.44, D: 5.29, H: 5.05, col: [0.27, 0.3], bed: 3.3, open: true, brace: true, ams: ['lite', 'ams2', 'ht'] },
   a1mini: { name: 'A1 mini', W: 3.47, D: 3.15, H: 3.65, rise: 0.4, col: [0.27, 0.3], bed: 1.8, open: true, dark: true, mono: true, ams: ['lite', 'ams2', 'ht'] },
 };
-export const BRANDS = { 'Bambu Lab': BAMBU, Creality: CREALITY, Elegoo: ELEGOO, Anycubic: ANYCUBIC, FlashForge: FLASHFORGE, Snapmaker: SNAPMAKER, Prusa: PRUSA };
+export const BRANDS = { 'Bambu Lab': BAMBU, Creality: CREALITY, Elegoo: ELEGOO, Anycubic: ANYCUBIC, FlashForge: FLASHFORGE, Snapmaker: SNAPMAKER, Prusa: PRUSA, FLSun: FLSUN };
 export const PRINTERS = Object.assign({}, ...Object.values(BRANDS));
 
 const shellMat = color => { const m = M.shell.clone(); m.color.set(color); m.metalness = 0.4; m.roughness = 0.5; return m; };

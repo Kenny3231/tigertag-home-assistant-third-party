@@ -7,6 +7,15 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b11] — 2026-12-27 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : six imprimantes delta FLSun, à placer dans la pièce : S1, T1, V400, Super Racer (SR), QQ-S Pro et Q5. Le plateau rond reste fixe et les trois chariots suivent la tête. Sur la S1, la bobine est de face dans le compartiment du haut ; sur les autres, au-dessus. Comme les autres marques hors Bambu Lab, elles affichent « Non reliée ».
+
+---
+
 ## [3.10.0b10] — 2026-12-26 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

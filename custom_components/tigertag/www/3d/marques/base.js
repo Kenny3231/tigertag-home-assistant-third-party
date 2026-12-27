@@ -15,7 +15,7 @@ export function turn(w, h, r, n = 8) {
 }
 // assemble des faces, sépare les sommets et lisse les normales sous 40° : arrondis doux, arêtes coupées nettes
 const CREASE = Math.cos(40 * Math.PI / 180);
-function mesh(p, mat, tris) {
+export function mesh(p, mat, tris) {
   const pos = new Float32Array(tris.length * 3), nor = new Float32Array(tris.length * 3), faces = [], near = new Map(), key = v => v.map(k => Math.round(k * 2000)).join();
   tris.forEach((v, i) => pos.set(v, i * 3));
   for (let i = 0; i < tris.length; i += 3) { const [a, b, c] = [tris[i], tris[i + 1], tris[i + 2]].map(v => new THREE.Vector3(...v)), n = b.sub(a).cross(c.sub(a)); faces.push(n); for (let k = 0; k < 3; k++) { const q = key(tris[i + k]); near.has(q) ? near.get(q).push(n) : near.set(q, [n]); } }

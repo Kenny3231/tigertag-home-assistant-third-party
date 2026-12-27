@@ -40,7 +40,7 @@ function drawScreen(m) {
 }
 // rubalise jaune et noire : une seule bande fusionnée qui épouse la machine (façade en croix puis flancs, ou colonnes et portique pour la série A), plus un panneau d'état
 function barrier(p, why) {
-  const g = new THREE.Group(), { W, D, H, open, mono, bed: bs, name, tools, face, cx = W * 0.33, col = [0.2, 0.23] } = p.t, TW = 0.34, P = 3 * TW, cz = -D * 0.17, L = { pos: [], uv: [], idx: [] };
+  const g = new THREE.Group(), { W, D, H, open, delta, mono, bed: bs, name, tools, face, cx = W * 0.33, col = [0.2, 0.23] } = p.t, TW = 0.34, P = 3 * TW, cz = -D * 0.17, L = { pos: [], uv: [], idx: [] };
   const strip = (pts, ns, w = TW, off = 0) => { // ruban de largeur w le long de pts ; bouts relevés, légère ondulation
     const n = pts.length, s = [0], i0 = L.pos.length / 3; for (let i = 1; i < n; i++) s[i] = s[i - 1] + pts[i].distanceTo(pts[i - 1]);
     for (let i = 0; i < n; i++) {
@@ -60,9 +60,9 @@ function barrier(p, why) {
     const ph = pw * 0.34; box(g, M.black, pw + 0.08, ph + 0.08, 0.03, x, y, z, 0.01);
     plate(g, pw, ph, x, y, z + 0.019, (c, cw, ch) => { c.fillStyle = '#ffd000'; c.fillRect(0, 0, cw, ch); c.strokeStyle = '#121212'; c.lineWidth = ch * 0.04; c.strokeRect(ch * 0.06, ch * 0.06, cw - ch * 0.12, ch - ch * 0.12); c.fillStyle = '#121212'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${ch * 0.34}px ${FONT}`; c.fillText(title, cw / 2, ch * 0.36, cw * 0.86); c.font = `400 ${ch * 0.15}px ${FONT}`; c.fillText(sub, cw / 2, ch * 0.64, cw * 0.86); c.font = `600 ${ch * 0.1}px ${FONT}`; c.fillText(name, cw / 2, ch * 0.84); }, 300);
   };
-  if (!open) { // caisson : croix en façade (sous l'écran), la bande se replie sur les deux flancs
-    const hw = W / 2, hd = D / 2, top = 0.14 + H, glassy = face === 'verre', rc = 0.27, a = hw + 0.07, b = hd + (glassy ? 0.13 : tools ? 0.22 : 0.09), Lf = a - rc, La = Math.PI * rc / 2, tot = Lf + La + D * 0.4, ylo = 0.9, yhi = top - (glassy || tools ? 1.2 : 0.8);
-    const at = s => { const g = Math.sign(s), q = Math.abs(s); if (q <= Lf) return [V(g * q, 0, b), V(0, 0, 1)]; if (q <= Lf + La) { const t = (q - Lf) / rc; return [V(g * (Lf + rc * Math.sin(t)), 0, b - rc + rc * Math.cos(t)), V(g * Math.sin(t), 0, Math.cos(t))]; } return [V(g * a, 0, b - rc - (q - Lf - La)), V(g, 0, 0)]; };
+  if (!open || delta) { // caisson : croix en façade (sous l'écran), la bande se replie sur les deux flancs ; ceux d'une delta fuient vers l'arrière (phi)
+    const hd = D / 2, top = delta ? H : 0.14 + H, glassy = face === 'verre', phi = delta ? 2 * Math.PI / 3 : Math.PI / 2, rc = delta ? p.t.short / Math.sqrt(3) + 0.07 : 0.27, b = delta ? p.t.front + 0.07 : hd + (glassy ? 0.13 : tools ? 0.22 : 0.09), Lf = delta ? p.t.long / 2 : W / 2 + 0.07 - rc, La = phi * rc, tot = Lf + La + (delta ? p.t.long * 0.6 : D * 0.4), ylo = 0.9, yhi = top - (glassy || tools ? 1.2 : 0.8);
+    const at = s => { const g = Math.sign(s), q = Math.abs(s); if (q <= Lf) return [V(g * q, 0, b), V(0, 0, 1)]; if (q <= Lf + La) { const t = (q - Lf) / rc; return [V(g * (Lf + rc * Math.sin(t)), 0, b - rc + rc * Math.cos(t)), V(g * Math.sin(t), 0, Math.cos(t))]; } const d = q - Lf - La, c = Math.cos(phi), n = Math.sin(phi); return [V(g * (Lf + rc * n + d * c), 0, b - rc + rc * c - d * n), V(g * n, 0, c)]; };
     [0, 1].forEach(k => { const pts = [], ns = []; for (let s = -tot; s <= tot + 1e-6; s += 0.1) { const [q, n] = at(s), f = Math.min(1, Math.max(0, (s + Lf) / (2 * Lf))); q.y = (k ? yhi : ylo) + (k ? ylo - yhi : yhi - ylo) * f; pts.push(q); ns.push(n); } strip(pts, ns, TW, k * 0.02); });
     panel(0, (ylo + yhi) / 2, b + 0.05, Math.min(2.4, W * 0.5));
   } else { // série A : tours enroulées, croix tendue entre colonnes (derrière la tête), ceinture sur le plateau
@@ -101,11 +101,12 @@ export class Machine {
     this.slots = this.units.flatMap((u, unit) => u.slots.map((s, tray) => ({ ...s, unit, tray, base: s.base.clone().add(u.group.position) }))); this.pivot = a.pivot; this.leds = this.units.flatMap(u => u.leds);
     this.ext = null; this.live = null; this.hs = this.taped = this.mark = ''; this.sign = null;
     if (ext) { // support de bobine externe : au-dessus du portique (série A) ou sur le flanc droit
-      const e = holder(printer), at = V(e.x, e.y, e.z), hw = p.t.W / 2, grey = phys({ color: 0x3f4347, roughness: 0.45 }); let feed;
-      if (p.t.open) { box(this.group, grey, 0.1, e.y - p.t.H + 0.3, 0.42, e.x + 0.56, (e.y + p.t.H) / 2, e.z, 0.03); box(this.group, grey, 0.9, 0.08, 0.42, e.x + 0.2, p.t.H + 0.03, e.z, 0.03); feed = [V(e.x, p.t.H + 0.3, e.z + 1.15)]; }
+      const e = holder(printer), at = V(e.x, e.y, e.z), hw = p.t.W / 2, grey = phys({ color: 0x3f4347, roughness: 0.45 }), turn = p.t.spool?.[3] || 0; let feed; // turn : bobine de face, dans le compartiment de la machine
+      if (turn) { rod(this.group, grey, 0.22, 0.98, 'z', e.x, e.y, e.z); feed = [V(e.x + 1.1, e.y - 1.2, e.z - 0.4)]; }
+      else if (p.t.open) { box(this.group, grey, 0.1, e.y - p.t.H + 0.3, 0.42, e.x + 0.56, (e.y + p.t.H) / 2, e.z, 0.03); box(this.group, grey, 0.9, 0.08, 0.42, e.x + 0.2, p.t.H + 0.03, e.z, 0.03); feed = [V(e.x, p.t.H + 0.3, e.z + 1.15)]; }
       else { box(this.group, grey, 0.08, 0.7, 0.7, hw + 0.05, e.y, e.z, 0.03); box(this.group, grey, 0.5, 0.12, 0.12, hw + 0.25, e.y + 0.75, -p.t.D / 2 + 0.35, 0.03); feed = [V(hw + 0.45, e.y + 0.75, -p.t.D / 2 + 0.35), V(hw + 0.22, p.top - 0.4, -p.t.D / 2 - 0.26)]; }
-      rod(this.group, grey, 0.22, 0.98, 'x', e.x + (p.t.open ? 0.06 : 0), e.y, e.z); rod(this.group, grey, 0.29, 0.07, 'x', e.x + (p.t.open ? -0.42 : 0.47), e.y, e.z);
-      this.ext = { t: {} }; this.slots.push({ base: at, half: 0, rollers: 0, hub: true, dir: 1, ptfe: 2, feed, unit: 'ext', tray: 0, ext: true, back: !p.t.open, out: p.t.open ? V(-1.2, 0.5, 0.8) : V(1.4, 0, 0.4) });
+      if (!turn) rod(this.group, grey, 0.22, 0.98, 'x', e.x + (p.t.open ? 0.06 : 0), e.y, e.z); if (!turn) rod(this.group, grey, 0.29, 0.07, 'x', e.x + (p.t.open ? -0.42 : 0.47), e.y, e.z);
+      this.ext = { t: {} }; this.slots.push({ base: at, half: 0, rollers: 0, hub: true, dir: 1, ptfe: 2, feed, unit: 'ext', tray: 0, ext: true, back: !p.t.open, turn, out: turn ? V(0, 0.2, 1.9) : p.t.open ? V(-1.2, 0.5, 0.8) : V(1.4, 0, 0.4) });
     }
     this.loaded = this.slots.map(() => null); // { color, r, body } par emplacement
     this.active = -1; this.wanted = -1; this.reach = 0; this.travel = 0; this.time = 0; this.layer = -1; this.bands = [];
@@ -121,8 +122,8 @@ export class Machine {
   }
   // points du trajet : bobine, moteur d'avance, tube, tête
   path(i) {
-    const s = this.slots[i], a = s.ext ? this.ext : this.units[s.unit], p = this.printer, k = s.back ? -1 : 1, r = this.loaded[i]?.r ?? 0.9, c = s.base.clone(); c.y += axisHeight(s);
-    const pts = [c.clone().add(V(0, 0, k * r)), c.clone().add(V(0, -k * s.dir * r * 0.3, k * (r * 0.96 + 0.02))), ...s.feed.map(f => s.ext ? f.clone() : f.clone().add(a.group.position))];
+    const s = this.slots[i], a = s.ext ? this.ext : this.units[s.unit], p = this.printer, k = s.back ? -1 : 1, r = this.loaded[i]?.r ?? 0.9, c = s.base.clone(), from = (y, z) => c.clone().add(V(0, y, z).applyAxisAngle(V(0, 1, 0), s.turn || 0)); c.y += axisHeight(s);
+    const pts = [from(0, k * r), from(-k * s.dir * r * 0.3, k * (r * 0.96 + 0.02)), ...s.feed.map(f => s.ext ? f.clone() : f.clone().add(a.group.position))];
     if (a.tools && i !== this.active) pts.push(p.docks[s.tool].at.clone().add(V(0, 0.5, 0)), p.docks[s.tool].at.clone());
     else {
       if (s.ext) { if (!p.t.open) pts.push(...p.inlet.slice(1).map(q => q.clone())); } else if (!a.direct && !a.tools) {

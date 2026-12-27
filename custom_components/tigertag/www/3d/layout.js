@@ -17,7 +17,7 @@ export const MAX = { furniture: 6, printers: 6, racks: 10, gear: 24, decor: 60 }
 const FIRST_X = 10.45, GAP = 1.2, box = a => AMS_TYPES[a]?.kind === 'caisse';
 
 // Emprise d'une imprimante avec ses AMS, origine au centre de l'imprimante. Un AMS se pose sur l'imprimante, à côté, ou sur une étagère au-dessus.
-export const holder = printer => { const p = PRINTERS[printer]; return p.open ? { x: p.mono ? p.W * 0.36 - 0.4 : p.W * 0.16, y: p.H + 1.28, z: -p.D * 0.17 } : { x: p.W / 2 + 0.55, y: 0.14 + p.H - 1.05, z: 0 }; }; // axe de la bobine externe
+export const holder = printer => { const p = PRINTERS[printer]; if (p.spool) return { x: p.spool[0], y: p.spool[1], z: p.spool[2] }; return p.open ? { x: p.mono ? p.W * 0.36 - 0.4 : p.W * 0.16, y: p.H + 1.28, z: -p.D * 0.17 } : { x: p.W / 2 + 0.55, y: 0.14 + p.H - 1.05, z: 0 }; }; // axe de la bobine externe
 export const fixed = p => AMS_TYPES[p.ams[0]]?.kind === 'fixe'; // bobines accrochées à la machine : ni étagère, ni bobine externe
 export function footprint(m) {
   const out = base(m); out.h = Math.max(out.h, 0.14 + PRINTERS[m.printer].H + (PRINTERS[m.printer].rise || 0)); if (!m.ext) return out;
@@ -43,7 +43,7 @@ function base({ printer, ams, mount, ext }) {
 
 // Volumes d'une imprimante, origine à son centre : [x0, x1, z0, z1, bas, haut]. Ce qui est assez bas se glisse sous la bobine externe ou sous l'étagère.
 export function solids(p, foot) {
-  const t = PRINTERS[p.printer], d = Math.max(t.D / 2, t.open ? t.bed : 0), hw = t.W / 2, e = holder(p.printer), out = [[-hw, hw, -d, d, 0, Math.max(foot.h, 0.14 + t.H + (t.rise || 0))]]; // rise : tête et câbles au-dessus du portique
+  const t = PRINTERS[p.printer], d = Math.max(t.D / 2, t.open && !t.delta ? t.bed : 0), hw = t.W / 2, e = holder(p.printer), out = [[-hw, hw, -d, d, 0, Math.max(foot.h, 0.14 + t.H + (t.rise || 0))]]; // rise : tête et câbles au-dessus du portique
   if (fixed(p)) { out[0][5] = 0.14 + t.H + (t.rise || 0); out.push(...AMS_TYPES[p.ams[0]].vol); return out; }
   foot.ams.forEach((a, i) => { const q = AMS_TYPES[p.ams[i]]; if (a.on === 'cote') out.push([Math.min(a.x - q.W / 2, hw), Math.max(a.x + q.W / 2, -hw), a.z - q.D / 2, a.z + q.D / 2, 0, q.H]); });
   if (foot.shelf) out.push([-foot.shelf.w / 2, foot.shelf.w / 2, -t.D / 2 - 0.72, t.D / 2 + 0.33, foot.shelf.y - 1, foot.h]);
