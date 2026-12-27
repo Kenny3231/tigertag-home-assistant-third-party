@@ -419,4 +419,7 @@ export default {
   "Utiliser l’écran": "Использовать экран",
   "L’écran n’est pas encore prêt": "Экран ещё не готов",
   "Cette adresse n’est pas valable": "Этот адрес недействителен",
+  "Sous : {0}": "Под: {0}",
+  "{0} est trop grand pour passer sous {1}": "{0} слишком велик, чтобы поместиться под: {1}",
+  "Pas assez de place sous {0}": "Не хватает места под: {0}",
 };

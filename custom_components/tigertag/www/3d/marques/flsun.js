@@ -14,7 +14,7 @@ export const FLSUN = {
   s1:   make({ name: 'S1', W: 5.50, D: 5.95, H: 10.30, short: 1.5, front: 2.15, bed: 1.62, spool: [0, 8.45, 1.6, Math.PI / 2] }),
   t1:   make({ name: 'T1', W: 4.36, D: 4.90, H: 8.36, short: 1.1, front: 1.60, bed: 1.33 }),
   v400: make({ name: 'V400', W: 5.00, D: 4.33, H: 9.40, short: 1.1, front: 2.16, bed: 1.52 }),
-  sr:   make({ name: 'Super Racer (SR)', W: 4.40, D: 3.90, H: 8.06, short: 1.1, front: 1.90, bed: 1.32 }),
+  sr:   make({ name: 'Super Racer (SR)', W: 4.40, D: 3.90, H: 8.06, short: 1.1, front: 1.90, bed: 1.32, pad: [0, 8.06, 1.3] }), // pad : place d'un écran ajouté, devant la bobine
   qqs:  make({ name: 'QQ-S Pro', W: 3.80, D: 3.30, H: 7.80, short: 0.9, front: 1.65, bed: 1.28 }),
   q5:   make({ name: 'Q5', W: 3.00, D: 2.60, H: 5.20, short: 0.7, front: 1.30, bed: 1.0 }),
 };

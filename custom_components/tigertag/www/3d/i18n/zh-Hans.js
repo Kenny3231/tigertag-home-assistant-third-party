@@ -419,4 +419,7 @@ export default {
   "Utiliser l’écran": "使用屏幕",
   "L’écran n’est pas encore prêt": "屏幕尚未就绪",
   "Cette adresse n’est pas valable": "该网址无效",
+  "Sous : {0}": "位于 {0} 下方",
+  "{0} est trop grand pour passer sous {1}": "{0} 太大，放不到 {1} 下面",
+  "Pas assez de place sous {0}": "{0} 下面没有足够空间",
 };

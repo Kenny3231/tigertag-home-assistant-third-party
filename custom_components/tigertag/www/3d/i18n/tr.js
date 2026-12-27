@@ -419,4 +419,7 @@ export default {
   "Utiliser l’écran": "Ekranı kullan",
   "L’écran n’est pas encore prêt": "Ekran henüz hazır değil",
   "Cette adresse n’est pas valable": "Bu adres geçerli değil",
+  "Sous : {0}": "Altında: {0}",
+  "{0} est trop grand pour passer sous {1}": "{0}, {1} altına sığmayacak kadar büyük",
+  "Pas assez de place sous {0}": "{0} altında yeterli yer yok",
 };

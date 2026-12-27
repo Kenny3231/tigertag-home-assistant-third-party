@@ -130,6 +130,25 @@ function tigerTouch(g, { color }) {
   for (const x of [-0.42, 0.42]) side(g, c1, [[0.24, 0.02], [0.3, 0.05], [0.28, 0.14], [0.17, 0.14], [0.12, 0.08], [-0.34, 0.08], [-0.36, 0.02]], 0.1, x, 0.012), box(g, c1, 0.1, 0.4, 0.05, x, 0.24, -0.2, 0.02).rotation.x = -0.1;
   box(f, M.rubber, 0.12, 0.07, 0.24, 0.35, -0.2, -0.22, 0.03); return { port: [0.35, 0.36, -0.38], screen: s, sees: 'printers' };
 }
+// ── BIGTREETECH Pad 7 : écran Klipper 7″ (185,7 × 124,8 × 39,5 mm), à poser sur une imprimante ─
+function padScreen(o, s) { // 1024 × 600, page d'impression façon KlipperScreen
+  const first = q => String(q || '--').split(' ')[0] + (q ? '°' : ''), BARS = ['#ff8a1f', '#17b8b0', '#d61fb0', '#c5e01b']; o.c.fillStyle = '#101314'; o.c.fillRect(0, 0, 9999, 9999);
+  o.r(0, 0, 92, 600, 0, '#1a1e20'); o.c.lineJoin = 'round'; for (const q of [-1, 1]) for (const r of [-1, 1]) o.r(46 + q * 13 - 10, 210 + r * 13 - 10, 20, 20, 4, null, '#dfe3e5'); o.arc(46, 70, 24, 0, 7, 3, '#dfe3e5'); o.r(36, 68, 22, 4, 1, '#dfe3e5'); o.r(30, 330, 32, 40, 4, null, '#dfe3e5'); o.arc(46, 530, 24, 0, 7, 5, '#f0373c'); o.r(43, 516, 6, 18, 2, '#f0373c'); o.dot(46, 543, 4, '#f0373c');
+  [[tl('Buse'), s?.nozzle], [tl('Plateau'), s?.bed]].forEach(([n, v], i) => { const x = 116 + i * 240; o.r(x, 22, 6, 46, 2, BARS[i]); o.t(n, x + 18, 45, 27, '#cfd4d7', 'left', 400, 120); o.t(first(v), x + 212, 45, 29, '#fff', 'right'); }); o.t(s?.name || '', 1000, 45, 27, '#cfd4d7', 'right', 400, 330);
+  const pct = s?.pct ?? null; o.arc(270, 285, 128, 0, 7, 20, '#262b2e'); if (pct) o.arc(270, 285, 128, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct / 100, 20, s.bad ? '#f0373c' : BARS[1]); o.t(pct === null ? '--' : `${Math.round(pct)} %`, 270, 287, 62, '#fff', 'center', 600);
+  o.t(tl(s?.status || 'Prête'), 470, 140, 44, s?.bad ? '#f2c200' : '#fff', 'left', 600, 530); [['Couche', s?.layers], ['Temps restant', s?.left], ['Fin estimée', s?.end]].forEach(([n, v], i) => { o.t(tl(n), 470, 222 + i * 72, 28, '#9aa2a6', 'left', 400, 270); o.t(v || '--', 1000, 222 + i * 72, 32, '#fff', 'right'); });
+  BARS.forEach((c, i) => { const x = 112 + i * 226; o.r(x, 452, 212, 126, 4, '#1a1e20'); o.r(x, 572, 212, 7, 1, c); const u = x + 106, on = s?.running ? '#fff' : '#6d7478'; if (!i) for (const d of [-15, 5]) o.r(u + d, 490, 10, 40, 1, on); if (i === 1) o.r(u - 19, 491, 38, 38, 4, on); if (i === 2) { o.arc(u, 526, 11, 0, 7, 5, '#fff'); o.r(u - 6, 482, 12, 38, 6, null, '#fff'); } if (i === 3) o.gear(u, 510, 24); });
+}
+const RED_ALU = phys({ color: 0xa3202c, metalness: 0.7, roughness: 0.4 });
+function pad7(g) {
+  const f = group(g, 0, 0.66, 0, -0.3), W = 0.905, H = 0.6, q = [[-W + 0.1, H], [-0.5, H], [-0.47, H - 0.035], [0.47, H - 0.035], [0.5, H], [W - 0.1, H], [W, H - 0.1], [W, -H + 0.1], [W - 0.1, -H], [0.5, -H], [0.47, -H + 0.035], [-0.47, -H + 0.035], [-0.5, -H], [-W + 0.1, -H], [-W, -H + 0.1], [-W, H - 0.1]].reverse().map(p => new THREE.Vector2(...p));
+  extr(f, M.black, new THREE.Shape(q), 0.17, 0, 0, -0.1, 0.022); extr(f, M.gloss, rr(1.72, 1.1, 0.04), 0.01, 0, 0, 0.088, 0.006); const s = screen(f, 1.542, 0.859, 1024, 1, padScreen); s.position.set(0, 0.05, 0.106);
+  cut(f, 0.42, 0.06, 0, -0.455, 0.106, (c, w, h) => { c.fillStyle = '#e8eaeb'; c.font = `700 ${h * 0.95}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BIGTREETECH', w / 2, h * 0.55, w); }, 700);
+  for (const y of [0.12, 0.28]) box(f, M.gloss, 0.02, 0.1, 0.07, -0.93, y, -0.01, 0.01); // boutons
+  box(f, M.black, 1.0, 0.95, 0.12, 0, -0.02, -0.17, 0.03); for (let i = 0; i < 12; i++) box(f, RED_ALU, 0.022, 0.4, 0.06, -0.253 + i * 0.046, -0.12, -0.255, 0); box(f, RED_ALU, 0.56, 0.4, 0.02, 0, -0.12, -0.232, 0);
+  for (const x of [-0.42, 0.42]) box(g, M.black, 0.12, 0.62, 0.06, x, 0.29, -0.37, 0.02).rotation.x = 0.28; box(g, M.black, 1.3, 0.05, 0.75, 0, 0.025, -0.12, 0.02); // béquille et support posé sur le chapeau
+  return { screen: s };
+}
 // ── Petits objets ───────────────────────────────────────────────────────────
 function lamp(g, { color }) {
   const c1 = phys({ color, roughness: 0.38, metalness: 0.15, clearcoat: 0.4 }), arm = (a, b) => { const d = b.clone().sub(a), m = rod(g, M.steel, 0.035, d.length(), 'y', 0, 0, 0, 14); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); };
@@ -198,6 +217,7 @@ export const GEAR = {
   cube: { name: tl('Cube de calibration'), build: cube, free: true, rect: [-0.12, 0.12, -0.12, 0.12], h: 0.22, c: ['#c32222'], names: [tl('Couleur')], turn: 25 },
   ...DECORS, ...TEXTS,
 };
+export const PADS = { btt: { name: 'BIGTREETECH Pad 7', build: pad7, sees: 'machine' }, touch: { name: 'Tiger Touch', build: g => tigerTouch(g, { color: GEAR.touch.c[0] }), sees: 'printers' } }; // écrans ajoutés sur une imprimante qui a une place pour eux (pad)
 export function buildGear(o) { const t = GEAR[o.type], g = new THREE.Group(), out = t.build(g, { ...o, color: o.color || t.c[0], color2: o.color2 || t.c[1] }); g.userData.gear = o.id; return { ...out, group: g }; }
 export const onReset = b => b.u > 0.78 && b.u < 0.975 && b.v > 0.68; // le bouton « Réinitialiser » du nuancier
 // zone touchée sur le nuancier : { mode, at } ou null

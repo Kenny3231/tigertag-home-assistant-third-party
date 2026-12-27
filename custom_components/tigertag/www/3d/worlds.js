@@ -38,7 +38,7 @@ const BRK = () => BRK_ ??= phys({ map: T.label(128, 128, c => { c.fillStyle = '#
 function deskFit(p, D, w, edge, rail, pad) {
   const e = w / 2 - 0.6;
   for (const x of [-e, e]) { for (const z of [-3.3, 2.5]) box(p, pad, 0.7, 0.1, 0.7, x, 0.05, z, 0.03); box(p, BRK(), 0.5, 0.5, 0.04, x, D - 0.75, 2.77, 0.01); }
-  box(p, edge, w, 0.34, 0.05, 0, D - 0.18, 3.15, 0.02); box(p, rail, w - 1.4, 0.4, 0.3, 0, D - 0.62, 2.5, 0.04);
+  box(p, edge, w, 0.34, 0.05, 0, D - 0.18, 3.15, 0.02); box(p, rail, w - 1.4, 0.2, 0.3, 0, D - 0.47, 2.5, 0.04); // assez haute pour le chariot à deux étages (69 cm avec son dessus)
 }
 // bac à vis à bec : profil de côté extrudé + tas de vis
 function bac(p, c, x, y, z) {

@@ -6,7 +6,7 @@ import { PATH, address } from './ecrans.js';
 import { cleanCams } from './cameras.js';
 import { LAYOUT } from './data.js';
 import { TYPES, sizeOf, flatTop, holds } from './racks.js';
-import { GEAR } from './gear.js';
+import { GEAR, PADS } from './gear.js';
 import { FIRST_DECOR } from './decors.js';
 import { FONTS, cleanText } from './textes.js';
 import { cleanLed, newLed } from './lumieres.js';
@@ -20,7 +20,7 @@ const FIRST_X = 10.45, GAP = 1.2, box = a => AMS_TYPES[a]?.kind === 'caisse';
 export const holder = printer => { const p = PRINTERS[printer]; if (p.spool) return { x: p.spool[0], y: p.spool[1], z: p.spool[2] }; return p.open ? { x: p.mono ? p.W * 0.36 - 0.4 : p.W * 0.16, y: p.H + 1.28, z: -p.D * 0.17 } : { x: p.W / 2 + 0.55, y: 0.14 + p.H - 1.05, z: 0 }; }; // axe de la bobine externe
 export const fixed = p => AMS_TYPES[p.ams[0]]?.kind === 'fixe'; // bobines accrochées à la machine : ni étagère, ni bobine externe
 export function footprint(m) {
-  const out = base(m); out.h = Math.max(out.h, 0.14 + PRINTERS[m.printer].H + (PRINTERS[m.printer].rise || 0)); if (!m.ext) return out;
+  const out = base(m); out.h = Math.max(out.h, 0.14 + PRINTERS[m.printer].H + (PRINTERS[m.printer].rise || 0), m.pad ? PRINTERS[m.printer].H + 1.3 : 0); if (!m.ext) return out;
   const p = PRINTERS[m.printer], e = holder(m.printer); if (p.open) out.h = Math.max(out.h, e.y + 1); else out.x1 = Math.max(out.x1, p.W / 2 + 1.1);
   return out;
 }
@@ -64,12 +64,14 @@ export const site = { world: 'classique' }; // l'univers affiché : son décor o
 export const BOARD_Y = 11.7, hasBoard = w => !!DECOR[w].board; // hauteur d'origine du panneau d'outils ; il existe dans cet univers
 const VIOLET = { ...newLed(), color: '#9a4dff' }; export const ledOf = f => f.led || (site.world === 'maker' && f.id === 'principal' ? VIOLET : null); // bandeau sous un plateau, ou rien
 const BOARD = [-9.2, 9.2, -3.5, 3.6]; // panneau d'outils autour de son centre
-// wall : mur pris par ce qui reste fixe (la porte du garage) ; under : dessous des meubles : hauteur du sol ou de la tablette, hauteur libre, marge des pieds, dernier z, pied central des grands établis
-const DECOR = { classique: { wall: () => [], under: { y: 0, h: 6.6, side: 0.9, z: 24 } }, maker: { board: true, wall: () => [], under: { y: 0, h: 6.6, side: 0.9, z: 24 } }, garage: { board: true, wall: s => [[18.9 + s, 45 + s, 0, 21.7]], under: { y: 1.75, h: 4.1, side: 1.25, z: 2.4, mid: true } } };
+// wall : mur pris par ce qui reste fixe (la porte du garage) ; under : dessous des meubles : hauteur du sol ou de la tablette, hauteur libre (rack : devant la traverse arrière), marge des pieds, dernier z, pied central des grands établis
+const DECOR = { classique: { wall: () => [], under: { y: 0, h: 6.6, rack: 6.92, side: 0.9, z: 24 } }, maker: { board: true, wall: () => [], under: { y: 0, h: 6.6, rack: 6.92, side: 0.9, z: 24 } }, garage: { board: true, wall: s => [[18.9 + s, 45 + s, 0, 21.7]], under: { y: 1.75, h: 4.1, rack: 4.1, side: 1.25, z: 2.4, mid: true } } };
 const BLUE = { type: 'led', on: 'mur', only: 'maker', x: 0, y: 17.2, w: 17, led: newLed() };
 export const below = (l, r) => l.racks.find(o => o.id === r.on); // rangement sur lequel r est empilé
-export function stations(l) {
-  const ids = [...l.furniture.slice(1).map(f => f.id), ...l.racks.filter(r => r.on === 'sol').map(r => r.id)], known = (l.order || []).filter(id => ids.includes(id)); return [...new Set([...known, ...ids])];
+export const tuckedIn = o => String(o.on).startsWith('sous:') ? o.on.slice(5) : ''; // on = 'sous:f1' : rangement glissé sous le meuble f1
+const between = (f, u) => { const a = f.x - f.w / 2 + u.side, b = f.x + f.w / 2 - u.side; return u.mid && f.w > 12 ? [[a, f.x - 0.5], [f.x + 0.5, b]] : [[a, b]]; }; // place entre les pieds d'un meuble
+export function stations(l, out = []) {
+  const ids = [...l.furniture.slice(1).map(f => f.id), ...l.racks.filter(r => r.on === 'sol' || out.includes(r.id)).map(r => r.id)], known = (l.order || []).filter(id => ids.includes(id)); return [...new Set([...known, ...ids])];
 }
 // Objets posés sur un objet (carton) : leur support est son identifiant, leur place se compte depuis son centre
 const climb = (l, o) => { const up = []; while (o && !up.includes(o)) { up.push(o); o = l.gear.find(g => g.id === o.on); } return up; }; // l'objet, puis tout ce qui le porte
@@ -144,7 +146,7 @@ function nearest(want, area, size, busy, step, parts = [size]) { // area et busy
 // Par terre : dans la pièce, ou sous un meuble entre ses pieds. La place la plus proche de celle voulue : { at: [x, z], y, under }, ou null
 function ground(o, size, furniture, busy, end, flats) {
   const area = [-13.7, end, -3.95, 24], want = [o.x, o.z]; if (GEAR[o.type].flat) { const at = nearest(want, area, size, [], 0.2); return at && { at, y: 0.125 * flats.filter(r => r[0] < at[0] + size[1] && r[1] > at[0] + size[0] && r[2] < at[1] + size[3] && r[3] > at[1] + size[2]).length }; } // un tapis se pose sur les autres
-  const u = DECOR[site.world].under, bays = size[5] > u.h ? [] : furniture.flatMap(f => { const a = f.x - f.w / 2 + u.side, b = f.x + f.w / 2 - u.side; return u.mid && f.w > 12 ? [[a, f.x - 0.5], [f.x + 0.5, b]] : [[a, b]]; });
+  const u = DECOR[site.world].under, bays = size[5] > u.h ? [] : furniture.flatMap(f => between(f, u));
   const gap = z => { const x = Math.max(z.area[0] - size[0], Math.min(z.area[1] - size[1], want[0])), y = Math.max(z.area[2] - size[2], Math.min(z.area[3] - size[3], want[1])); return Math.hypot(x - want[0], y - want[1]); };
   const zones = [...bays.map(([a, b]) => ({ area: [a, b, -3.95, u.z], busy, y: u.y, under: true })), { area, busy: [...busy, ...furniture.map(f => [f.x - f.w / 2 - 0.05, f.x + f.w / 2 + 0.05, -4.2, 3.2])], y: 0 }].map(z => ({ ...z, d: gap(z) })).sort((a, b) => a.d - b.d);
   let best = null, d = Infinity; for (const z of zones) { if (z.d >= d) break; const at = nearest(want, z.area, size, z.busy, 0.2), q = at && Math.hypot(at[0] - want[0], at[1] - want[1]); if (at && q < d) { d = q; best = { at, y: z.y, under: z.under }; } } return best;
@@ -159,7 +161,8 @@ function place(things, f, busy, gear, first) { // sur le meuble f ; le câble pa
   for (const g of gear) if (g.on === f.id) { const back = g.rect[2] - 0.12; for (let i = 0; i < 60 && g.lane === undefined; i++) { const x = g.x + Math.ceil(i / 2) * 0.12 * (i % 2 ? 1 : -1), a = Math.min(x, g.x) - 0.06, b = Math.max(x, g.x) + 0.06; if (x > f.x - f.w / 2 + 0.3 && x < f.x + f.w / 2 - 0.3 && !busy.some(o => !(o[4] > 0.3) && (o[0] < x + 0.06 && o[1] > x - 0.06 && o[2] < back && o[3] > -3.7 || o[0] < b && o[1] > a && o[2] < back + 0.05 && o[3] > back - 0.05))) g.lane = x; } }
 }
 // Places de tout l'atelier, ou { error } si ça ne tient pas. first : l'objet que l'utilisateur tient ; il garde sa place, les autres s'écartent.
-export function plan(l, first) {
+// out : rangements qui ne passent pas sous leur meuble dans cet univers ; ils attendent par terre, sans changer l'aménagement
+export function plan(l, first, out = []) {
   const furniture = [], printers = [], racks = [], gear = [], err = error => ({ error }), nameOf = id => id === 'principal' ? tl('l’établi principal') : tl('ce meuble'), decor = DECOR[site.world], here = (l.gear || []).filter(o => present(l, o)), heaps = []; // only : objet propre à un univers ; heaps : piles de bobines sur les cartons
   const laden = r => [...l.racks, ...l.printers, ...here].some(o => o.on === r.id) || undefined, dims = r => boxOf({ ...r, loaded: laden(r) });
   const put = (r, x, y, z) => { const q = { ...r, x, y, z, loaded: laden(r), size: dims(r) }; racks.push(q); return q; };
@@ -199,9 +202,9 @@ export function plan(l, first) {
     const at = nearest([cx, y], [Math.min(-13, cx - w / 2 - 0.2), cx + w / 2 + 40, 8, Math.max(27.5, y + h)], [-w / 2 - 0.2, w / 2 + 0.2, 0, h], busy, 0.25); if (!at) throw tl`Pas assez de place au mur pour ${r.name}`;
     put(r, at[0], at[1], -2.55); y = at[1] + h + 1.6; }); };
   try {
-    for (const r of l.racks) { const seen = new Set(); let o = r; while (o) { if (seen.has(o.id)) throw tl('Ces rangements se portent l’un l’autre'); seen.add(o.id); o = below(l, o); } if (r.type === 'mural' && below(l, r)) throw tl('Un rack mural s’accroche au mur'); if (r.type !== 'mural' && r.on === 'mur') throw tl('Seul un rack mural s’accroche au mur'); }
+    for (const r of l.racks) { const seen = new Set(); let o = r; while (o) { if (seen.has(o.id)) throw tl('Ces rangements se portent l’un l’autre'); seen.add(o.id); o = below(l, o); } if (r.type === 'mural' && (below(l, r) || tuckedIn(r))) throw tl('Un rack mural s’accroche au mur'); if (r.type !== 'mural' && r.on === 'mur') throw tl('Seul un rack mural s’accroche au mur'); }
     // Le long du mur : l'établi principal, puis meubles et rangements au sol. Un petit rangement peut aussi aller à gauche de l'établi.
-    const posts = stations(l).map(id => { const f = l.furniture.find(o => o.id === id), r = f ? null : l.racks.find(o => o.id === id); return { id, f, r, w: f ? FURNITURE[f.type].w : spread(r)[0], want: (f || r).x, hold: id === first }; });
+    const posts = stations(l, out).map(id => { const f = l.furniture.find(o => o.id === id), r = f ? null : l.racks.find(o => o.id === id); return { id, f, r, w: f ? FURNITURE[f.type].w : spread(r)[0], want: out.includes(id) ? undefined : (f || r).x, hold: id === first }; });
     const free = posts.some(p => p.want !== undefined), left = []; let x = FIRST_X;
     if (free) for (const p of [...posts].sort((a, b) => b.hold - a.hold)) if (p.r && p.want < -9.5 && left.reduce((s, q) => s + q.w + 0.3, p.w) <= 3.9) left.push(p);
     const right = posts.filter(p => !left.includes(p)), known = right.filter(p => p.want !== undefined).sort((a, b) => a.want - b.want);
@@ -223,10 +226,18 @@ export function plan(l, first) {
       }
       const mine = gear.length; const near = [...busy]; place(here, it, busy, gear, first); load(mine, near); spots.push(...freeSpots(it, [...front, ...gear.slice(mine).map(g => shell(g.rect, 0.04))])); above.push([id, cx, top, main ? 17.9 : 15.5]);
     }
+    const sunk = [], carries = r => r.id === first || [...l.printers, ...here].some(o => o.on === r.id && o.id === first) || l.racks.some(q => q.on === r.id && carries(q));
+    for (const r of ahead(l.racks, first)) if (tuckedIn(r) && !out.includes(r.id)) { // sous un meuble, entre ses pieds ; un rangement haut reste devant la traverse arrière
+      const f = furniture.find(f => f.id === tuckedIn(r)), u = decor.under, [W, D, H] = spread(r), size = [-W / 2, W / 2, -D / 2, D / 2], back = H > u.h ? -2.4 : -3.95, end = Math.min(u.z, 3.4);
+      const want = f && [f.x + (r.x ?? 0), r.z ?? 2.9 - D / 2], room = f && H <= u.rack ? between(f, u).filter(([a, b]) => W <= b - a + EPS && D <= end - back + EPS) : [], far = q => Math.hypot(q[0] - want[0], q[1] - want[1]);
+      const at = room.map(([a, b]) => nearest(want, [a, b, back, end], size, sunk, 0.2)).filter(Boolean).sort((a, b) => far(a) - far(b))[0];
+      if (!at) { if (carries(r)) throw room.length ? tl`Pas assez de place sous ${nameOf(tuckedIn(r))}` : tl`${r.name} est trop grand pour passer sous ${nameOf(tuckedIn(r))}`; return plan(l, first, [...out, r.id]); }
+      const q = put(r, at[0], u.y, at[1]); q.under = f.id; pile(q); sunk.push(shell(shifted(size, ...at), 0.1));
+    }
     for (const a of above) wall(...a); // une fois tous les voisins connus
     const low = gear.length, slabs = furniture.map(f => [f.x - f.w / 2, f.x + f.w / 2, -4.2, 3.2, decor.under.h, Infinity]);
     for (const o of ahead(here, first)) if (GEAR[o.type].free && !l.furniture.some(f => f.id === o.on)) { // par terre, ou sur un rangement
-      const q = racks.find(r => r.id === o.on), size = bulk(here, o), busy = [...gear.filter(g => g.on === o.on && !GEAR[g.type].flat).map(g => g.rect), ...(q ? printers.flatMap(p => p.on === q.id ? p.rects : []) : racks.filter(r => r.y === 0 && r.type !== 'mural').map(r => [r.x - r.size[0] / 2, r.x + r.size[0] / 2, r.z - r.size[2] / 2, r.z + r.size[2] / 2]))]; if (q ? !flatTop(q.type) || racks.some(r => r.on === q.id) : o.on !== 'sol') continue;
+      const q = racks.find(r => r.id === o.on), size = bulk(here, o), busy = [...gear.filter(g => g.on === o.on && !GEAR[g.type].flat).map(g => g.rect), ...(q ? printers.flatMap(p => p.on === q.id ? p.rects : []) : racks.filter(r => (r.y === 0 || r.under) && r.type !== 'mural').map(r => [r.x - r.size[0] / 2, r.x + r.size[0] / 2, r.z - r.size[2] / 2, r.z + r.size[2] / 2]))]; if (q ? !flatTop(q.type) || racks.some(r => r.on === q.id) : o.on !== 'sol') continue;
       const [cx, cz] = q ? [q.x, q.z] : [0, 0], m = GEAR[o.type].decor ? 0.7 : 0; // un carton peut dépasser un peu
       const s = q ? { y: q.y + q.size[1], at: nearest([cx + o.x, cz + o.z], [q.x - q.size[0] / 2 - m, q.x + q.size[0] / 2 + m, Math.max(-3.95, q.z - q.size[2] / 2 - m), q.z + q.size[2] / 2 + m], size, busy, 0.2) } : ground(o, size, furniture, busy, Math.max(30, x + 14), gear.filter(g => GEAR[g.type].flat).map(g => g.rect));
       if (s?.at) gear.push({ ...o, x: s.at[0], y: s.y, z: s.at[1], under: s.under, rect: own(shifted(size, ...s.at), o), rel: s.at[0] - cx, relz: s.at[1] - cz });
@@ -261,7 +272,7 @@ export function bake(l, p, turns = 3) {
   const mid = id => p.furniture.find(f => f.id === id)?.x, keep = (o, c) => { delete o.x; delete o.y; delete o.z; for (const k in c) o[k] = at3(c[k]); };
   for (const f of l.furniture.slice(1)) keep(f, { x: mid(f.id) });
   for (const q of p.printers) { const r = p.racks.find(r => r.id === q.on); keep(l.printers.find(o => o.id === q.id), r ? { x: q.x - r.x, z: q.z - r.z } : { x: q.x - mid(q.on), z: q.z }); }
-  for (const q of p.racks) { const o = l.racks.find(r => r.id === q.id); if (o.on === 'mur') keep(o, { x: q.x, y: q.y }); else if (o.on === 'sol') keep(o, { x: q.x }); else if (o.type !== 'mural' && mid(o.on) !== undefined) keep(o, { x: q.x - mid(o.on), z: q.z }); else keep(o, {}); }
+  for (const q of p.racks) { const o = l.racks.find(r => r.id === q.id); if (o.on === 'mur') keep(o, { x: q.x, y: q.y }); else if (o.on === 'sol') keep(o, { x: q.x }); else if (tuckedIn(o)) { if (q.under) keep(o, { x: q.x - mid(q.under), z: q.z }); } else if (o.type !== 'mural' && mid(o.on) !== undefined) keep(o, { x: q.x - mid(o.on), z: q.z }); else keep(o, {}); }
   for (const q of p.gear) { const o = l.gear.find(g => g.id === q.id); if (o.on === 'mur') Object.assign(o, { x: at3(q.x), y: at3(q.y) }); else Object.assign(o, { x: at3(q.rel), z: at3(q.relz ?? q.z) }); }
   if (l.sign) l.sign = { x: at3(p.signX), y: at3(p.signY) }; if (l.board && p.boardX !== undefined) l.board = { x: at3(p.boardX), y: at3(p.boardY) };
   if (turns) { const q = plan(l); if (!q.error) bake(l, q, turns - 1); } // ce qui est gardé doit redonner la même chose au prochain chargement
@@ -272,7 +283,7 @@ export function tidy(l) { for (const o of [...l.furniture, ...l.printers, ...l.r
 // retire un meuble, un rangement ou un carton ; ce qui était dessus descend d'un cran
 export function drop(l, id) {
   const g = l.gear.find(o => o.id === id); if (g) { l.gear = l.gear.filter(o => o !== g); l.gear.forEach(o => { if (o.on === id) Object.assign(o, { on: g.on, x: g.x + o.x, z: g.z + o.z }); }); return; }
-  const r = l.racks.find(o => o.id === id), to = r ? r.on : 'sol'; l.racks = l.racks.filter(o => o.id !== id); l.racks.forEach(o => { if (o.on === id) rehome(o, to); });
+  const r = l.racks.find(o => o.id === id), to = r ? r.on : 'sol'; l.racks = l.racks.filter(o => o.id !== id); l.racks.forEach(o => { if (o.on === id || tuckedIn(o) === id) rehome(o, to); });
   if (r) l.gear.forEach(o => { if (o.on === id) Object.assign(o, { on: 'sol', x: 0, z: 6 }); });
   l.furniture = l.furniture.filter(o => o.id !== id); l.printers = l.printers.filter(o => o.on !== id); const gone = l.gear.filter(o => climb(l, o).at(-1).on === id); l.gear = l.gear.filter(o => !gone.includes(o));
 }
@@ -297,7 +308,7 @@ export function adopt(l, real) {
     if (o) ids[o.id] = t.id; const q = { ...t, type, on: o ? o.on : type === 'mural' || box ? 'principal' : 'sol', tt: true }; for (const k of ['x', 'y', 'z', 'turn', 'dark']) if (o?.[k] !== undefined) q[k] = o[k]; return q;
   }).concat(keep);
   const known = new Set([...n.furniture, ...n.racks, ...(n.gear || [])].map(o => o.id));
-  n.racks.forEach(r => { r.on = ids[r.on] || r.on; if (r.on !== 'sol' && r.on !== 'mur' && !known.has(r.on)) rehome(r, 'sol'); }); n.gear?.forEach(o => { o.on = ids[o.on] || o.on; if (GEAR[o.type]?.free && o.on !== 'sol' && !known.has(o.on)) Object.assign(o, { on: 'sol', x: 0, z: 6 }); }); n.order = stations({ ...n, order: (n.order || []).map(id => ids[id] || id) });
+  n.racks.forEach(r => { r.on = ids[r.on] || r.on; if (r.on !== 'sol' && r.on !== 'mur' && !known.has(tuckedIn(r) || r.on)) rehome(r, 'sol'); }); n.gear?.forEach(o => { o.on = ids[o.on] || o.on; if (GEAR[o.type]?.free && o.on !== 'sol' && !known.has(o.on)) Object.assign(o, { on: 'sol', x: 0, z: 6 }); }); n.order = stations({ ...n, order: (n.order || []).map(id => ids[id] || id) });
   for (const p of [...n.printers]) { p.on = ids[p.on] || p.on; if (n.furniture.some(f => f.id === p.on)) continue; if (!n.racks.some(r => r.id === p.on && holds(r.type)) || (plan(n).error && !plan({ ...n, printers: n.printers.filter(q => q !== p) }).error)) land(n, p); }
   for (const r of n.racks) if (plan(n).error) rehome(r, 'sol'); // au pire, tout par terre
   return n;
@@ -324,7 +335,7 @@ export function valid(l) {
   if (Array.isArray(l.gear)) l.gear = l.gear.filter(o => Object.hasOwn(GEAR, o.type)); // objet inconnu de cette version : retiré, le reste de l'aménagement est gardé
   try { unhook(l); furbish(l, dark); } catch { /* aménagement illisible : refusé plus bas */ }
   l.gear?.forEach?.(o => { if (GEAR[o.type]?.text) { o.txt = cleanText(o.txt); if (o.font !== undefined && !Object.hasOwn(FONTS, o.font)) delete o.font; } if (o.dash !== undefined && !PATH.test(o.dash)) delete o.dash; if (o.web !== undefined && (!o.web || address(o.web) !== o.web)) delete o.web; if (o.cams !== undefined && !(o.cams = cleanCams(o.cams))) delete o.cams; });
-  if (Array.isArray(l.printers)) l.printers.forEach(p => { if (p.piece !== undefined && !Object.hasOwn(MODELS, p.piece)) delete p.piece; });
+  if (Array.isArray(l.printers)) l.printers.forEach(p => { if (p.pad !== undefined && !(PRINTERS[p.printer]?.pad && Object.hasOwn(PADS, p.pad))) delete p.pad; if (p.piece !== undefined && !Object.hasOwn(MODELS, p.piece)) delete p.piece; });
   const ids = l.furniture.map(f => f.id), num = o => ['x', 'y', 'z', 'turn'].every(k => o[k] === undefined || Number.isFinite(o[k]));
   if (![...l.furniture, ...l.printers, ...l.racks, ...(l.gear || [])].every(num) || !l.racks.every(r => !(r.turn % 90)) || (l.sign && !(Number.isFinite(l.sign.x) && Number.isFinite(l.sign.y))) || !l.gear?.every(o => o.k === undefined || (o.k >= 0.3 && o.k <= 5))) return false;
   return ids[0] === 'principal' && ids.length <= MAX.furniture && l.printers.length <= MAX.printers && new Set(ids).size === ids.length && new Set(l.printers.map(p => p.id)).size === l.printers.length

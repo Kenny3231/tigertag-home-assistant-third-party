@@ -14,14 +14,14 @@ import { TIERS } from './squad.js';
 import { TEXTS, FONTS, fontOf, loadFonts, whenLate, cleanText, missing } from './textes.js';
 import { scene, racks, slots, pivots, machines, gear, things, preview, sketch, glide, slide, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace, desks, decor } from './room.js';
 import { FX, newLed, shine } from './lumieres.js';
-import { GEAR, bandAt, onReset, INCH, TV, tvSize, LED } from './gear.js';
+import { GEAR, PADS, bandAt, onReset, INCH, TV, tvSize, LED } from './gear.js';
 import { PRINTERS, BRANDS } from './printers.js';
 import { AMS_TYPES } from './ams.js';
 import { MODELS, current } from './pieces.js';
 import { PORTABLES } from './portables.js';
 import { cameras, DISPLAYS, MAX_CAMS } from './cameras.js';
 import { dashboards, views, address, syncScreens, placeScreens, screenOf, openScreen, reload } from './ecrans.js';
-import { fixed as hung, site, ledOf, hasBoard, BOARD_Y, LAMPS, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below, present, bears, titleOf, settleOn, occupied } from './layout.js';
+import { fixed as hung, site, ledOf, hasBoard, BOARD_Y, LAMPS, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below, tuckedIn, present, bears, titleOf, settleOn, occupied } from './layout.js';
 import { TYPES, flatTop, holds } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
 import { hass, printers as readPrinters, match, duration, working, trays, stock, owned, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
@@ -242,6 +242,7 @@ function screens() {
   const laptops = [...gear.values()].filter(g => g.sees === 'dash'), on = laptops.filter(g => !g.o.off), pcs = on.filter(g => g.o.on !== 'mur'), lit = pcs.length ? pcs : on; laptops.forEach(g => { g.card = null; }); // une télé murale ne sert que sans ordinateur allumé
   for (const { o } of gear.values()) { const d = o.type.startsWith('pod') && at(`table:${o.id}`)?.data, pc = d && closest(o, lit, g => g.o.on, g => gap(o, g.o.x, g.o.z ?? -4)); if (pc) pc.card ??= sheet(d); } // TigerPOD : la fiche s'affiche sur l'ordinateur voisin
   if (syncScreens(gear, real ? hass() : null)) stale = true;
+  for (const m of machines) if (m.pad) { const s = m.pad.sees === 'printers' ? { printers: machines.map(printerInfo) } : printerInfo(m), key = JSON.stringify(s); if (key !== m.pad.told) { m.pad.told = key; m.pad.screen.userData.draw(s); stale = true; } }
   for (const g of gear.values()) {
     if (!g.screen || g.sees === 'dash') continue; let s = null; const o = g.o;
     if (g.sees === 'spool') s = { spool: sheet(at(`table:${o.id}`)?.data) };
@@ -486,12 +487,12 @@ function drawTiles() {
 }
 // Noms affichés
 const nameOf = id => { const r = itemOf(layout, id); if (!r) return ''; const { kind, o } = r; if (kind === 'furniture') return placed.furniture.find(f => f.id === id).name; if (kind === 'printer') return placed.printers.find(p => p.id === id).name; if (kind === 'rack') return o.name; if (kind === 'sign') return tl('Affiche TigerSquad'); if (kind === 'board') return tl('Panneau d’outils'); return titleOf(layout, o); };
-const whereIs = on => on === 'sol' ? tl('Par terre') : on === 'mur' ? tl('Au mur') : [...layout.racks, ...layout.gear].some(r => r.id === on) ? tl`Empilé sur ${nameOf(on)}` : nameOf(on);
+const whereIs = on => tuckedIn({ on }) ? tl`Sous : ${nameOf(tuckedIn({ on }))}` : on === 'sol' ? tl('Par terre') : on === 'mur' ? tl('Au mur') : [...layout.racks, ...layout.gear].some(r => r.id === on) ? tl`Empilé sur ${nameOf(on)}` : nameOf(on);
 const detail = ({ kind, o }) => kind === 'printer' ? o.ams.map(a => AMS_TYPES[a].name).join(' + ') || tl('Sans AMS') : kind === 'rack' ? TYPES[o.type].name : kind === 'gear' && !placed.gear.some(g => g.id === o.id) ? tl('Pas de place ici') : isText(o.type) ? o.txt.replace(/\n/g, ' ') : '';
 const imageOf = ({ kind, o }) => kind === 'sign' ? 'sign' : kind === 'board' ? 'board-board' : `${kind}-${kind === 'printer' ? o.printer : o.type}`;
 function drawItems() { // tout l'atelier, meuble par meuble
   const row = (id, head) => { const it = itemOf(layout, id), d = detail(it); return el('button', { className: head ? 'row head' : 'row', onclick: () => showItem(id, true) }, picture(imageOf(it)), el('span', {}, el('b', { textContent: nameOf(id) }), ...(d ? [el('small', { textContent: d })] : []))); };
-  const on = (id, head) => { const list = [...layout.printers, ...layout.racks, ...layout.gear].filter(o => o.on === id && !away(o)), all = [...layout.printers, ...layout.racks, ...layout.gear]; for (const o of list) list.push(...all.filter(q => q.on === o.id)); return el('section', {}, head, ...list.map(o => row(o.id))); }; // avec ce qui est empilé dessus
+  const on = (id, head) => { const list = [...layout.printers, ...layout.racks, ...layout.gear].filter(o => (o.on === id || tuckedIn(o) === id) && !away(o)), all = [...layout.printers, ...layout.racks, ...layout.gear]; for (const o of list) list.push(...all.filter(q => q.on === o.id)); return el('section', {}, head, ...list.map(o => row(o.id))); }; // avec ce qui est empilé dessus
   $('#o-list').replaceChildren(...layout.furniture.map(f => on(f.id, row(f.id, true))), on('sol', el('h3', { textContent: tl('Par terre') })), (() => { const s = on('mur', el('h3', { textContent: tl('Au mur') })); s.append(row('sign')); if (placed.boardX !== undefined) s.append(row('board')); return s; })());
 }
 // Fiche d'un objet
@@ -501,16 +502,16 @@ function drawItem() {
   const id = pick3d, it = id && itemOf(layout, id); $('#p-item').hidden = !it; if (!it) return; const { kind, o } = it, set = fn => change(n => fn(itemOf(n, id).o, n), null, id), form = [], T = k => [k, AMS_TYPES[k].name], desks = layout.furniture.map(f => [f.id, nameOf(f.id)]);
   if (kind === 'printer') {
     const P = PRINTERS[o.printer], more = second(o), unit = P.build ? tl('Module') : 'AMS', unhang = o => { if (hung(o)) o.ext = false; };
-    form.push(choice(tl('Modèle'), Object.entries(BRANDS).flatMap(([b, list]) => Object.entries(list).map(([k, t]) => [k, `${b} ${t.name}`])), o.printer, v => set(o => { o.printer = v; const ok = PRINTERS[v].ams, had = o.ams.length; o.ams = o.ams.filter(a => ok.includes(a)); if (had && !o.ams.length) o.ams = ok.slice(0, 1); unhang(o); })), choice(tl('Posée sur'), [...desks, ...layout.racks.filter(r => holds(r.type) && !layout.racks.some(q => q.on === r.id)).map(r => [r.id, r.name])], o.on, v => set((o, n) => settleOn(n, id, v))),
+    form.push(choice(tl('Modèle'), Object.entries(BRANDS).flatMap(([b, list]) => Object.entries(list).map(([k, t]) => [k, `${b} ${t.name}`])), o.printer, v => set(o => { o.printer = v; if (!PRINTERS[v].pad) delete o.pad; const ok = PRINTERS[v].ams, had = o.ams.length; o.ams = o.ams.filter(a => ok.includes(a)); if (had && !o.ams.length) o.ams = ok.slice(0, 1); unhang(o); })), choice(tl('Posée sur'), [...desks, ...layout.racks.filter(r => holds(r.type) && !tuckedIn(r) && !layout.racks.some(q => q.on === r.id)).map(r => [r.id, r.name])], o.on, v => set((o, n) => settleOn(n, id, v))),
       ...(P.ams.length ? [choice(`${unit} 1`, [['', tl('Aucun')], ...P.ams.map(T)], o.ams[0] || '', v => set(o => { if (v) o.ams[0] = v; else o.ams.shift(); if (!second(o).length) o.ams.splice(1); unhang(o); }))] : []));
     if (more.length) form.push(choice(`${unit} 2`, [['', tl('Aucun')], ...more.map(T)], o.ams[1] || '', v => set((o, n) => { o.ams = v ? [o.ams[0], v] : [o.ams[0]]; if (v && plan(n, id).error) o.mount = 'etagere'; })));
     if (canShelf(o)) form.push(choice(tl('Pose'), [['cote', o.ams[1] ? tl('Côte à côte') : P.open ? tl('À côté') : tl('Sur l’imprimante')], ['etagere', tl('Sur une étagère')]], o.mount, v => set(o => { o.mount = v; })));
-    form.push(...(hung(o) ? [] : [choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; }))]), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })), choice(tl('Pièce imprimée'), Object.entries(MODELS).map(([k, t]) => [k, t.name]), o.piece || 'vase', v => set(o => { o.piece = v; })));
+    form.push(...(hung(o) ? [] : [choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; }))]), ...(P.pad ? [choice(tl('Écran'), [['', tl('Aucun')], ...Object.entries(PADS).map(([k, t]) => [k, t.name])], o.pad || '', v => set(o => { if (v) o.pad = v; else delete o.pad; }))] : []), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })), choice(tl('Pièce imprimée'), Object.entries(MODELS).map(([k, t]) => [k, t.name]), o.piece || 'vase', v => set(o => { o.piece = v; })));
     if (real) form.push(el('p', { className: 'hint', textContent: tl('Ce modèle s’affiche quand la vraie pièce en cours n’est pas disponible.') }));
   }
   if (kind === 'rack') {
     const wall = o.type === 'mural', t = TYPES[o.type], max = t.max, over = q => { while (q) { if (q.id === id) return true; q = below(layout, q); } return false; };
-    const spots = wall ? [['mur', tl('Au mur, libre')], ...desks.map(([k, n]) => [k, tl`Au-dessus : ${n}`]), ['sol', tl('Au mur, à la suite')]] : [['sol', tl('Par terre')], ...desks, ...layout.racks.filter(q => !over(q) && !cannotStack(o, q) && !occupied(layout, q.id, id)).map(q => [q.id, tl`Empilé sur ${q.name}`])];
+    const spots = wall ? [['mur', tl('Au mur, libre')], ...desks.map(([k, n]) => [k, tl`Au-dessus : ${n}`]), ['sol', tl('Au mur, à la suite')]] : [['sol', tl('Par terre')], ...desks, ...desks.map(([k, n]) => [`sous:${k}`, tl`Sous : ${n}`]), ...layout.racks.filter(q => !over(q) && !cannotStack(o, q) && !occupied(layout, q.id, id)).map(q => [q.id, tl`Empilé sur ${q.name}`])];
     if (!o.tt) { const name = el('input', { value: o.name, maxLength: 24, onchange: () => set(o => { o.name = name.value.trim() || o.name; }) }); form.push(el('label', {}, tl('Nom'), name)); }
     form.push(choice(tl('Modèle'), Object.entries(TYPES).filter(([k]) => (!o.tt || fits(k, o)) && (holds(k) || !layout.printers.some(p => p.on === id))).map(([k, v]) => [k, v.name]), o.type, v => set((o, n) => { const was = o.type; o.type = v; if (!o.tt) { ['levels', 'positions', 'depths'].forEach((k, i) => { o[k] = Math.min(o[k], TYPES[v].max[i]); }); const u = TYPES[v].per; if (u) o.positions = Math.max(1, Math.round(o.positions / u)) * u; } if (v === 'mural' && was !== v) rehome(o, 'mur'); else if (was === 'mural' && v !== was) rehome(o, 'sol'); if (!flatTop(v)) { n.racks.forEach(q => { if (q.on === id) rehome(q, 'sol'); }); n.gear.forEach(q => { if (q.on === id) Object.assign(q, { on: 'sol', x: 0, z: 6 }); }); } if (o.on !== 'sol' && plan(n, id).error) rehome(o, 'sol'); })), choice(tl('Place'), spots, o.on, v => set(o => rehome(o, v))));
     if (o.tt) form.push(el('p', { className: 'hint', textContent: rackHint(o) }));
@@ -519,7 +520,7 @@ function drawItem() {
   if (kind === 'gear') {
     const t = GEAR[o.type], live = (key, scale) => i => Object.assign(i, { oninput: () => { const g = gear.get(id); if (!g) return; if (scale) g.group.scale.setScalar(+i.value); else g.group.rotation.y = i.value * Math.PI / 180; stale = true; }, onchange: () => set(q => { q[key] = +i.value; }) });
     if (!t.text && !placed.gear.some(g => g.id === id)) form.push(el('p', { className: 'hint', textContent: t.wall ? tl('Pas de place libre sur le mur : réduis sa taille.') : tl('Pas de place ici : libère ce meuble ou choisis-en un autre.') }));
-    if (!t.wall) form.push(...(t.floor ? [] : [choice(tl('Posé sur'), t.free ? [...desks, ['sol', tl('Par terre')], ...layout.racks.filter(r => flatTop(r.type) && !layout.racks.some(q => q.on === r.id)).map(r => [r.id, r.name]), ...layout.gear.filter(g => GEAR[g.type].top && !away(g) && !bears(layout, g, id)).map(g => [g.id, nameOf(g.id)])] : desks, o.on, v => set(o => { rehome(o, v); o.x = 0; o.z = v === 'sol' ? 6 : layout.gear.some(g => g.id === v) ? 0 : 1.2; }))]), field(tl('Rotation'), 'range', 0, i => live('turn')(Object.assign(i, { min: -180, max: 180, step: 5, value: o.turn || 0 }))));
+    if (!t.wall) form.push(...(t.floor ? [] : [choice(tl('Posé sur'), t.free ? [...desks, ['sol', tl('Par terre')], ...layout.racks.filter(r => flatTop(r.type) && !tuckedIn(r) && !layout.racks.some(q => q.on === r.id)).map(r => [r.id, r.name]), ...layout.gear.filter(g => GEAR[g.type].top && !away(g) && !bears(layout, g, id)).map(g => [g.id, nameOf(g.id)])] : desks, o.on, v => set(o => { rehome(o, v); o.x = 0; o.z = v === 'sol' ? 6 : layout.gear.some(g => g.id === v) ? 0 : 1.2; }))]), field(tl('Rotation'), 'range', 0, i => live('turn')(Object.assign(i, { min: -180, max: 180, step: 5, value: o.turn || 0 }))));
     if (t.text) {
       const out = el('p', { className: 'hint' }), tell = txt => { const miss = missing({ ...o, txt }); out.textContent = miss ? tl`Signes absents des polices, non dessinés : ${miss}` : placed.gear.some(g => g.id === id) ? '' : tl('Pas de place libre sur le mur : réduis sa taille.'); out.hidden = !out.textContent; };
       const box = el('textarea', { value: o.txt, rows: 2, maxLength: 60, oninput: () => { const txt = cleanText(box.value); sketch({ ...o, txt }); tell(txt); frameItem(); }, onchange: () => { const txt = cleanText(box.value); typing = true; try { set(q => { q.txt = txt; }); } finally { typing = false; } tell(txt); } }); tell(o.txt);
@@ -556,7 +557,7 @@ function drawItem() {
   if (!fixed && !held(it)) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Pivoter') }, el('span', { textContent: tl('Pivoter') }), ...[['↺', tl('Pivoter vers la gauche'), -1], ['↻', tl('Pivoter vers la droite'), 1]].map(([t, n, d]) => el('button', { className: 'icon', textContent: t, ariaLabel: n, onclick: () => spin(id, d) })), el('small', { textContent: tl('ou touches ← →') })));
   const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'board') n.board = { out: true }; else if (kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); }); };
   const zone = kind === 'board' ? 'board' : kind === 'printer' ? `ams:${id}:0` : kind === 'gear' ? `gear:${id}` : kind === 'sign' ? 'squad' : kind === 'furniture' ? `desk:${id}` : id;
-  $('#i-name').textContent = nameOf(id); $('#i-where').textContent = kind === 'furniture' || kind === 'sign' || kind === 'board' ? '' : whereIs(o.on); $('#i-pic').replaceChildren(picture(imageOf(it))); $('#i-form').replaceChildren(...form);
+  $('#i-name').textContent = nameOf(id); $('#i-where').textContent = kind === 'furniture' || kind === 'sign' || kind === 'board' ? '' : whereIs(kind === 'rack' && tuckedIn(o) && !placed.racks.find(r => r.id === id).under ? 'sol' : o.on); $('#i-pic').replaceChildren(picture(imageOf(it))); $('#i-form').replaceChildren(...form);
   $('#i-see').onclick = () => flyZone(zone); $('#i-out').hidden = id === 'principal' || kind === 'sign' || !!o.tt; $('#i-out').onclick = out;
 }
 function ledForm(id, set) { // bandeau mural, ou sous un plateau
@@ -665,6 +666,10 @@ function carryMove(e) {
         if (Math.abs(hit.x - q.x) < q.size[0] / 2 && Math.abs(hit.z - q.z) < q.size[2] / 2) { tries.push(o => rehome(o, q.id)); break; }
       }
       if (d && !d.out) { const f = near(d.x), gap = Math.abs(midOf(f.id) - d.x) - f.w / 2; if (gap < 0) tries.push(o => Object.assign(o, { on: f.id, x: d.x - midOf(f.id), z: d.z })); }
+      if (!d || d.out || d.low) { // on vise sous un plateau : le sol entre les pieds, ou le vide au-dessus si le regard est bas
+        const floor = onPlane(UP, 0) ? { x: hit.x, z: hit.z } : null, at = floor && floor.z > -4.2 ? floor.z < 4.5 && floor : onPlane(FRONT, 0) && hit.y > 0 && hit.y < DESK - 0.4 && { x: hit.x }, f = at && near(at.x);
+        if (f && Math.abs(midOf(f.id) - at.x) < f.w / 2) tries.push(o => Object.assign(rehome(o, `sous:${f.id}`), { ...at, x: at.x - midOf(f.id) }));
+      }
       if (onPlane(FRONT, -2)) { let x = hit.x; if (onPlane(UP, 0) && hit.z > -4 && hit.z < 12) x = hit.x; tries.push(o => { rehome(o, 'sol').x = x; }); }
     } else {
       const free = kind === 'gear' && GEAR[o.type].free, onDesk = d && !d.out && !d.low && placed.furniture.some(f => Math.abs(midOf(f.id) - d.x) < f.w / 2);

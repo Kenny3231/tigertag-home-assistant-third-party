@@ -13,6 +13,11 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ### Ajouts
 - Atelier 3D : six imprimantes delta FLSun, à placer dans la pièce : S1, T1, V400, Super Racer (SR), QQ-S Pro et Q5. Le plateau rond reste fixe et les trois chariots suivent la tête. Sur la S1, la bobine est de face dans le compartiment du haut ; sur les autres, au-dessus. Comme les autres marques hors Bambu Lab, elles affichent « Non reliée ».
+- Atelier 3D : un rangement assez petit se glisse sous l'établi ou une table, à la souris ou avec « Place » → « Sous : … ». S'il est trop grand, il est refusé. Dans le décor Garage, plus bas, il attend par terre et reprend sa place quand on change de décor.
+- Atelier 3D : un écran en option en haut de la FLSun Super Racer, devant la bobine : BIGTREETECH Pad 7 (page façon Klipper) ou Tiger Touch.
+
+### Modifications
+- Atelier 3D : la barre avant des tables est un peu plus fine, pour laisser passer un chariot à deux étages.
 
 ---
 

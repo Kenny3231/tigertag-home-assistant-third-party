@@ -419,4 +419,7 @@ export default {
   "Utiliser l’écran": "Bildschirm benutzen",
   "L’écran n’est pas encore prêt": "Der Bildschirm ist noch nicht bereit",
   "Cette adresse n’est pas valable": "Diese Adresse ist ungültig",
+  "Sous : {0}": "Unter: {0}",
+  "{0} est trop grand pour passer sous {1}": "{0} ist zu groß für den Platz unter: {1}",
+  "Pas assez de place sous {0}": "Nicht genug Platz unter: {0}",
 };

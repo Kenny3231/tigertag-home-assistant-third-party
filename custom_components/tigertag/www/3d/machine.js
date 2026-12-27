@@ -6,6 +6,7 @@ import { buildPrinter } from './printers.js';
 import { buildAms } from './ams.js';
 import { liftOn, R_OUT } from './spool.js';
 import { footprint, holder } from './layout.js';
+import { PADS } from './gear.js';
 import { duration, working } from './ha.js';
 import { model, lid } from './pieces.js';
 import { tl } from './i18n.js';
@@ -90,7 +91,7 @@ function incident(red) {
 
 export class Machine {
   // ams : un modèle ou une liste (deux au plus) ; mount : 'cote' ou 'etagere' ; seconds : durée d'une impression complète à l'écran
-  constructor({ printer, ams, mount = 'cote', ext = false, seconds = 900, progress = 0.62 }) {
+  constructor({ printer, ams, mount = 'cote', ext = false, pad, seconds = 900, progress = 0.62 }) {
     this.group = new THREE.Group(); this.printer = buildPrinter(printer); this.units = [ams].flat().map(buildAms); this.ams = this.units[0] || {}; this.seconds = seconds; this.progress = progress;
     const p = this.printer, a = this.ams, foot = footprint({ printer, ams: [ams].flat(), mount, ext }); this.group.add(p.group, ...this.units.map(u => u.group)); if (p.lid && a.t?.kind === 'fixe') p.lid.visible = false; // les tubes passent par le dessus
     this.units.forEach((u, k) => { const q = foot.ams[k]; u.on = q.on; if (q.on === 'dessus') u.group.position.copy(p.seat); else u.group.position.set(q.x, q.y, q.z); });
@@ -99,6 +100,7 @@ export class Machine {
       for (const q of [-1, 1]) { const x = q * (w / 2 - 0.35); box(this.group, M.powder, 0.14, 0.1, z + 1.3 - back, x, y - 0.17, (z + 1.3 + back) / 2, 0.02); box(this.group, M.powder, 0.14, 0.9, 0.08, x, y - 0.55, back + 0.04, 0.02); }
     }
     this.slots = this.units.flatMap((u, unit) => u.slots.map((s, tray) => ({ ...s, unit, tray, base: s.base.clone().add(u.group.position) }))); this.pivot = a.pivot; this.leds = this.units.flatMap(u => u.leds);
+    this.pad = null; if (pad && p.t.pad) { const g = new THREE.Group(); g.position.set(...p.t.pad); this.group.add(g); this.pad = { ...PADS[pad].build(g), sees: PADS[pad].sees }; } // écran ajouté sur le chapeau
     this.ext = null; this.live = null; this.hs = this.taped = this.mark = ''; this.sign = null;
     if (ext) { // support de bobine externe : au-dessus du portique (série A) ou sur le flanc droit
       const e = holder(printer), at = V(e.x, e.y, e.z), hw = p.t.W / 2, grey = phys({ color: 0x3f4347, roughness: 0.45 }), turn = p.t.spool?.[3] || 0; let feed; // turn : bobine de face, dans le compartiment de la machine

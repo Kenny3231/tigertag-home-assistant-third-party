@@ -72,7 +72,7 @@ const look = o => JSON.stringify([o.type, o.color, o.color2, o.hand, o.w, o.port
 export function sketch(o) { const g = gear.get(o.id); if (!g) return; forget(g.group); g.group.clear(); g.group.add(...buildGear(o).group.children); g.key = ''; } // aperçu d'un texte pendant la frappe ; redessiné pour de bon à l'enregistrement
 export const racks = new Map(); // id -> { key, group, slots, pivot }
 function placeRacks(p) { // ne redessine que ce qui a changé ; un déplacement ne change rien
-  const sig = ({ x, y, z, on, turn, size, temp, hum, dark, ...q }) => JSON.stringify([q, y === 0]);
+  const sig = ({ x, y, z, on, under, turn, size, temp, hum, dark, ...q }) => JSON.stringify([q, y === 0]);
   for (const [id, r] of racks) if (!p.racks.some(q => q.id === id && sig(q) === r.key)) { scene.remove(r.group); forget(r.group); racks.delete(id); }
   for (const id of Object.keys(pivots)) if (!id.startsWith('ams')) delete pivots[id];
   for (const q of p.racks) {
@@ -81,7 +81,8 @@ function placeRacks(p) { // ne redessine que ce qui a changé ; un déplacement 
       r = buildRack({ ...q, hum: null, locked: null }); r.key = sig(q); scene.add(r.group); racks.set(q.id, r); r.slots.forEach(s => { s.zone = s.own = q.id; s.local = s.base.clone(); if (shut) s.out.set(0, 0, 3.2); s.front = s.out; });
       r.blocks = r.slots.filter(s => q.locked?.includes(s.id.split(':').slice(-3).join(':'))).map(s => { s.locked = true; const b = buildBlock(s.half); b.position.copy(s.local); b.userData.slot = s; r.group.add(b); return b; });
     }
-    r.group.rotation.y = rad(q); seat(q.id, 'rack', r.group, q.x, q.y, q.z); r.slots.forEach(s => { s.base.copy(r.group.localToWorld(s.local.clone())); s.out = facing(s.front, rad(q)); s.yaw = rad(q); });
+    r.group.rotation.y = rad(q); seat(q.id, 'rack', r.group, q.x, q.y, q.z); r.slots.forEach(s => { s.base.copy(r.group.localToWorld(s.local.clone())); s.out = q.under ? new THREE.Vector3(0, 0.2, 5.5) : facing(s.front, rad(q)); // sous un meuble, une bobine sort par l'avant
+      s.yaw = rad(q); });
     slots.push(...r.slots); if (r.pivot && !shut) pivots[q.id] = r.pivot;
   }
 }
@@ -89,7 +90,7 @@ export const forget = g => g.traverse(o => { const k = glassMeshes.indexOf(o); i
 function placeMachines(p) {
   const old = machines.splice(0); for (const z of Object.keys(pivots)) if (z.startsWith('ams')) delete pivots[z];
   for (const d of p.printers) {
-    const key = JSON.stringify([d.printer, d.ams, d.mount, !!d.ext]), k = old.findIndex(m => m.id === d.id && m.key === key); // inchangée : l'impression continue
+    const key = JSON.stringify([d.printer, d.ams, d.mount, !!d.ext, d.pad]), k = old.findIndex(m => m.id === d.id && m.key === key); // inchangée : l'impression continue
     const m = k >= 0 ? old.splice(k, 1)[0] : Object.assign(new Machine({ ...d, progress: 0.62 - 0.13 * (machines.length % 4) }), { id: d.id, key }); m.name = d.name; m.show(d.piece); machines.push(m);
     const g = m.group; scene.add(g); g.rotation.y = rad(d); seat(d.id, 'printer', g, d.x, d.y, d.z); m.foot = d.foot;
     m.slots.forEach(s => slots.push({ ...s, id: `ams:${d.id}:${s.unit}:${s.tray}`, label: s.ext ? `${d.name} · ${tl('Bobine externe')}` : `${d.name} · ${m.printer.t.build ? m.units[s.unit].t.name + (m.units.length > 1 ? ` ${s.unit + 1}` : '') : `AMS ${s.unit + 1}`} · T${s.tray + 1}`, zone: `ams:${d.id}:${s.unit}`, own: d.id, ams: true, base: g.localToWorld(s.base.clone()), out: facing(s.out || new THREE.Vector3(0, 2, 1.3), rad(d)), yaw: rad(d) + (s.turn || 0), locked: false }));
