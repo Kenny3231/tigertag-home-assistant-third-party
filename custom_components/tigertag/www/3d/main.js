@@ -329,7 +329,7 @@ $('#c-slot').onchange = e => place(e.target.value); $('#c-back').onclick = () =>
 $('#a-no').onclick = () => $('#ask').close();
 $('#close').onclick = () => select(null);
 $('#search').oninput = refresh;
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ask').open) { if (inside) leave(); else if (!$('#menu').inert) openMenu(false); else if (carry) dropCarry(false); else if (photo) setPhoto(false); else if (!$('#squad').hidden) showSquad(false); else if (!$('#plan').hidden) showPlan(false); else select(null); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ask').open) { if (inside) leave(); else if (!$('#menu').inert) openMenu(false); else if (carry) dropCarry(false); else if (photo) setPhoto(false); else if (!$('#squad').hidden) { showSquad(false); unzoom(); } else if (!$('#plan').hidden) showPlan(false); else if (selected) select(null); else unzoom(); } });
 
 const v = new THREE.Vector3(), screen = p => { v.copy(p).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; };
 
@@ -369,18 +369,26 @@ function flyTo(pos, tgt) {
   const p = pos.clone().sub(tgt).multiplyScalar(fit).add(tgt);
   cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t: tgt.clone(), k: 0, ms: calm ? 1 : 1300 };
 }
+// De face, un peu au-dessus. Un objet pivoté de plus de 60° se regarde depuis la pièce : sinon un mur ou son voisin serait devant
+const faceOf = (id, x, y, z, d) => { const a = things.get(id).group.rotation.y, k = Math.cos(a) < 0.5 ? 0 : a; return [[x + Math.sin(k) * d, y + d * 0.1, z + Math.cos(k) * d], [x, y, z]]; };
 function viewOf(z) {
   if (z === 'all') { const e = placed.shift, k = 1 + e / 34; return [[11 + e * 0.52, 10.2 + 5 * k, 45 * k - 1], [3 + e / 2, 10.2, -1]]; }
   const a = z.startsWith('gear:') && placed.gear.find(o => o.id === z.slice(5)); if (a) { if (a.on === 'mur') { const [w, h] = GEAR[a.type].size(a), d = Math.max(w, h * 1.6) * 1.5 + 2; return [[a.x + d * 0.15, a.y - d * 0.1, d - 4], [a.x, a.y, -4]]; } const y = a.y ?? DESK, r = a.rect, H = GEAR[a.type].h * (a.k || 1), big = GEAR[a.type].decor ? Math.max(H, (r[1] - r[0]) / 2, (r[3] - r[2]) / 2) / 2.5 : 0, k = Math.max(1, a.k || 1, big), m = big > 1 ? H / 2 : 0.85 * k; // un grand décor se regarde de plus loin
     return [[a.x + 2.2 * k, y + 0.85 + 2.6 * k, a.z + 8.2 * k], [a.x, y + m, a.z]]; }
   const f = z.startsWith('desk:') && placed.furniture.find(f => f.id === z.slice(5)); if (f) return [[f.x + 5, 17, f.w * 1.1 + 13], [f.x, 8.6, 0]];
-  const r = placed.racks.find(r => r.id === z); if (r) { const [w, h] = r.size, y = r.y + h / 2, d = Math.max(h * 1.9, w * 1.2) + 5; return [[r.x + d * 0.25, y + d * 0.2, r.z + d], [r.x, y, r.z]]; }
+  const r = placed.racks.find(r => r.id === z); if (r) { const [w, h] = r.size, y = r.y + h / 2, d = Math.max(h * 1.9, w * 1.2) + 5; return faceOf(r.id, r.x, y, r.z, d); }
   if (z === 'board') return [[placed.boardX + 4, placed.boardY + 3, 24], [placed.boardX, placed.boardY, -4]];
   if (z === 'squad') { const [p, t] = VIEWS.squad, e = placed.signY - 15.1, u = placed.signX - 14.4; return [[p[0] + u, p[1] + e, p[2]], [t[0] + u, t[1] + e, t[2]]]; }
   const m = z.startsWith('ams') && machines.find(m => m.id === z.split(':')[1]); if (!m) return VIEWS[z];
-  const { x0, x1, h } = m.foot, g = m.group.position, x = g.x + (x0 + x1) / 2, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return [[x + d * 0.36, g.y + h * 0.5 + d * 0.24, g.z + d], [x, g.y + h * 0.5, g.z]];
+  const { x0, x1, h } = m.foot, g = m.group.position, x = g.x + (x0 + x1) / 2, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return faceOf(m.id, x, g.y + h * 0.5, g.z, d);
 }
-function flyZone(z) { const [p, t] = viewOf(z); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...t)); document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === z || z.startsWith(b.dataset.view + ':'))); }
+let wide = null; // { p, t, z } : vue d'avant le zoom, où ramène Échap ; gardée en passant d'un objet à l'autre, sauf si on s'est éloigné entre-temps ; back : déjà revenu
+const pressView = z => document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === z || z.startsWith(b.dataset.view + ':')));
+function flyZone(z) {
+  const now = cam || { p: camera.position, t: controls.target }; if (z === 'all') wide = null; else if (!wide || now.p.distanceTo(now.t) > wide.p.distanceTo(wide.t) * 0.8) wide = { p: now.p.clone(), t: now.t.clone(), z: document.querySelector('[data-view][aria-pressed="true"]')?.dataset.view || '' }; else wide.back = false;
+  const [p, t] = viewOf(z); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...t)); pressView(z);
+}
+function unzoom() { if (!wide || wide.back) return; const { p, t, z } = wide; wide.back = true; cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t, k: 0, ms: calm ? 1 : 1300 }; pressView(z); }
 // Installé devant l'écran d'un portable : la souris et le clavier vont à la page affichée, jusqu'à un clic à côté
 const HOME = `https://${lang.split('-')[0]}.wikipedia.org/`, LIMITS = ['minAzimuthAngle', 'maxAzimuthAngle', 'maxPolarAngle', 'minDistance'].map(k => [k, controls[k]]); let inside = null; // { id, p, t } : portable utilisé, et vue à retrouver
 function enter(id) {
