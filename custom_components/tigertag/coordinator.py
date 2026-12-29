@@ -192,6 +192,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except TigerTagApiClientError as exc:
             raise UpdateFailed(f"Mise à jour TigerTag échouée : {exc}") from exc
 
+        prev = self.data or {}
         # Données rapides (chaque cycle) en parallèle
         has_get_printers = hasattr(self.client, "get_printers")
         printers_res, scales_res = await asyncio.gather(
@@ -212,7 +213,6 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
         # Données lentes (toutes les 15 min) en parallèle : limite la charge Firestore
-        prev = self.data or {}
         slow_due = prev.get("account") is None or time.monotonic() - self._account_at >= ACCOUNT_INTERVAL
         if slow_due:
             slow_tasks: list[tuple[str, Any]] = [

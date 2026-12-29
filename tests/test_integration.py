@@ -12,6 +12,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.tigertag.api import TigerTagApiClientError
 from custom_components.tigertag.api import TigerTagApiClientAuthenticationError
 from custom_components.tigertag.const import (
     CONF_EMAIL,
@@ -33,6 +34,12 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 
 # ── Setup & entités ──────────────────────────────────────────────────────────
+
+async def test_printers_failure_on_first_load(hass: HomeAssistant, mock_api, config_entry) -> None:
+    mock_api["printers"].side_effect = TigerTagApiClientError("boom")
+    await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+
 
 async def test_setup_creates_entities(hass: HomeAssistant, mock_api, config_entry) -> None:
     await _setup(hass, config_entry)
