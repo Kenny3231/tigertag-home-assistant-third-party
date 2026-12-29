@@ -12,6 +12,7 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
 
 ### Corrections
+- Vue Racks : une imprimante Bambu Lab injoignable reste affichée, avec la mention « Hors ligne », au lieu de disparaître. Charger une bobine dessus est refusé avec un message, dans la carte comme avec `tigertag.set_bambu_ams_filament`.
 - `tigertag.set_printer_slot` sur une Bambu Lab : la bobine remplacée n'apparaît plus à la fois dans l'AMS et dans son rack.
 - Le capteur Statistiques se met à jour même si Tiger Studio envoie un numéro d'unité illisible.
 - Carte « Achats & Stock » : les photos et les couleurs des bobines se mettent à jour dès qu'elles changent.

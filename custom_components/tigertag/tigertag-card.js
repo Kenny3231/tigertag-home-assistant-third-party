@@ -481,6 +481,8 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 
 /* Imprimante / AMS sur le canvas */
 .tt-dot-on { width: 8px; height: 8px; border-radius: 50%; background: var(--tt-green); box-shadow: 0 0 6px var(--tt-green); }
+.tt-rack-box.offline .tt-dot-on { background: var(--disabled-text-color, #9e9e9e); box-shadow: none; }
+.tt-rack-box.offline .tt-ams-slot:not(.dimmed) { opacity: .55; filter: grayscale(.7); }
 .tt-ams-grp-lbl { font-size: 9px; font-weight: 700; color: var(--secondary-text-color); letter-spacing: .06em; text-transform: uppercase; margin: 6px 0 4px; }
 .tt-ams-grid { display: flex; gap: 6px; flex-wrap: wrap; }
 .tt-ams-slot {
@@ -1510,7 +1512,7 @@ class TigerTagCard extends HTMLElement {
     if (!this._hass) return [];
     // Mots-clés qui indiquent un sensor virtuel (pas un emplacement physique)
     const VIRTUAL = ["actif", "active", "current", "now", "en_cours"];
-    return Object.values(this._hass.states).filter(e => {
+    const trays = Object.values(this._hass.states).filter(e => {
       if (!e.entity_id.startsWith("sensor.")) return false;
       const a = e.attributes;
       // Signature unique d'un tray Bambu Lab (ha-bambulab)
@@ -1521,6 +1523,24 @@ class TigerTagCard extends HTMLElement {
       if (VIRTUAL.some(k => eid.includes(k) || fname.includes(k))) return false;
       return true;
     });
+    // Imprimante injoignable : HA retire les attributs, seul le registre reconnaît encore ses emplacements.
+    // Ignoré si l'imprimante répond : ce serait un ancien AMS retiré.
+    const online = new Set(trays.map(e => this._printerName(e.entity_id)));
+    const offline = Object.values(this._hass.states).filter(e => {
+      const reg = this._hass.entities?.[e.entity_id];
+      return reg?.platform === "bambu_lab" && ["tray", "external_spool"].includes(reg.translation_key)
+        && this._trayOffline(e.entity_id) && !online.has(this._printerName(e.entity_id));
+    });
+    return [...trays, ...offline];
+  }
+
+  _trayOffline(entityId) { return this._hass?.states[entityId]?.state === "unavailable"; }
+
+  /** Refuse, avec un message, de charger une bobine dans une imprimante injoignable. */
+  _refuseOffline(entityId) {
+    if (!this._trayOffline(entityId)) return false;
+    this._toast(this._t("Imprimante hors ligne : chargement impossible"), "err");
+    return true;
   }
 
   /**
@@ -2898,7 +2918,7 @@ class TigerTagCard extends HTMLElement {
 
   async _dropSpoolToAms(uid, trayEntityId) {
     const spool = this._allSpools().find(x => x.uid === uid);
-    if (!spool) return;
+    if (!spool || this._refuseOffline(trayEntityId)) return;
     const pName = this._printerName(trayEntityId);
     this._amsState = { tray: trayEntityId, profile: null };
 
@@ -3183,7 +3203,7 @@ class TigerTagCard extends HTMLElement {
     const printers = new Map();
     trays.forEach(t => {
       const pName = this._printerName(t.entity_id);
-      if (!printers.has(pName)) printers.set(pName, { title: this._slotInfo(t.entity_id).printer, ext: [], ams: new Map() });
+      if (!printers.has(pName)) printers.set(pName, { title: this._slotInfo(t.entity_id).printer, offline: this._trayOffline(t.entity_id), ext: [], ams: new Map() });
       const entry = printers.get(pName);
       if (/external/i.test(t.entity_id)) {
         entry.ext.push(t);
@@ -3620,10 +3640,10 @@ class TigerTagCard extends HTMLElement {
       const pEnvCfg = envAll[pKey] || {};
       const pEnv = this._evalEnv(pEnvCfg);
       const box = document.createElement("div");
-      box.className = "tt-rack-box" + (pEnv.cls || "");
+      box.className = "tt-rack-box" + (grp.offline ? " offline" : "") + (pEnv.cls || "");
       box.style.minWidth = "232px";
       box.innerHTML = `<div class="tt-rack-head">
-        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(grp.title)}${pEnv.html}</div>
+        <div class="tt-rack-title"><span class="tt-dot-on"></span>${this._esc(grp.title)}${grp.offline ? `<small>${this._t("Hors ligne")}</small>` : ""}${pEnv.html}</div>
         ${toolsHtml(pKey, this._t("Déplacer cette imprimante"))}
       </div>`;
       const pSubs = grp.ams.size
@@ -4692,6 +4712,7 @@ class TigerTagCard extends HTMLElement {
     if (!this._hass) return;
 
     if (newAms) {
+      if (this._refuseOffline(newAms)) return false;
       const data = { uid: s.uid, tray_entity_id: newAms };
       if (this._amsState?.profile?.tray_info_idx) {
         data.tray_info_idx = this._amsState.profile.tray_info_idx;
@@ -5156,14 +5177,16 @@ class TigerTagCard extends HTMLElement {
 
       // ── Étape 1 : sélecteur imprimante ──
       const printers    = [...new Set(trays.map(e => this._printerName(e.entity_id)))];
-      const initPrinter = s.ams_entity ? this._printerName(s.ams_entity) : printers[0];
+      const isOffline   = p => this._trayOffline(trays.find(t => this._printerName(t.entity_id) === p)?.entity_id);
+      const initPrinter = s.ams_entity ? this._printerName(s.ams_entity) : printers.find(p => !isOffline(p)) || printers[0];
 
       const pSel = document.createElement("select");
       pSel.className = "tt-loc-sel";
       pSel.style.width = "100%";
       printers.forEach(p => {
         const o = document.createElement("option");
-        o.value = p; o.textContent = this._slotInfo(trays.find(t => this._printerName(t.entity_id) === p).entity_id).printer;
+        o.value = p; o.textContent = this._slotInfo(trays.find(t => this._printerName(t.entity_id) === p).entity_id).printer
+          + (isOffline(p) ? ` (${this._t("Hors ligne")})` : "");
         if (p === initPrinter) o.selected = true;
         pSel.appendChild(o);
       });
@@ -5227,6 +5250,7 @@ class TigerTagCard extends HTMLElement {
         items.forEach(e => {
           const col = document.createElement("div");
           col.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer";
+          if (this._trayOffline(e.entity_id)) col.style.opacity = ".55";
 
           const lbl = document.createElement("div");
           lbl.style.cssText = "font-size:10px;font-weight:500;color:var(--secondary-text-color)";
@@ -5248,6 +5272,7 @@ class TigerTagCard extends HTMLElement {
 
           // Clic slot → sélectionner + activer le bouton Assigner
           col.addEventListener("click", () => {
+            if (this._refuseOffline(e.entity_id)) return;
             slotsDiv.querySelectorAll("[data-slot-selected]").forEach(el => {
               el.style.border = "0.5px solid var(--divider-color)";
               delete el.dataset.slotSelected;

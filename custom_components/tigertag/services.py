@@ -16,6 +16,7 @@ from functools import wraps
 from typing import Any
 
 import voluptuous as vol
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, ServiceCall, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -479,6 +480,8 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
     state = hass.states.get(tray)
     if state is None or ("tray_uuid" not in state.attributes and "external" not in tray.lower()):
         raise ServiceValidationError(f"{tray} n'est pas un emplacement AMS Bambu Lab")
+    if state.state == STATE_UNAVAILABLE:
+        raise ServiceValidationError(f"Imprimante hors ligne : {tray} ne peut pas recevoir de bobine")
 
     override = call.data.get("tray_info_idx")
     if override and not is_valid_tray_info_idx(override):
