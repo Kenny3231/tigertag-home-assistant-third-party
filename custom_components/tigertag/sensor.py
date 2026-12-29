@@ -22,6 +22,7 @@ from .account import (
     SOCIAL_ACCOUNT_SENSORS,
     summaries,
 )
+from .bambu import resolve_tray_type
 from .const import DOMAIN
 from .coordinator import TigerTagDataUpdateCoordinator
 from .helpers import (
@@ -35,14 +36,16 @@ from .helpers import (
     rgb_hex,
     safe_http_url,
     slot_label,
+    slot_mismatch,
     spool_display_name,
     spool_tier,
     spool_weight,
+    suggest_spools,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "3.9.3"
+INTEGRATION_VERSION = "3.9.4"
 
 _DIAGNOSTIC_ACCOUNT_SENSORS = frozenset({"balances", "puces", "puces_certifiees", "soutien"})
 
@@ -177,6 +180,18 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
         level, position = d.get("spool_level"), d.get("spool_position")
         link = loaded_link(d, (self.coordinator.data or {}).get("printer_links") or [])
 
+        tray = None if d.get("rack_id") else self.coordinator.get_location(self.uid)
+        tray_state = self.coordinator.hass.states.get(tray) if tray else None
+        # Juste après une assignation, l'imprimante n'a pas encore reçu la bobine : pas d'alerte
+        if tray_state and time.monotonic() < self.coordinator.settling.get(tray, 0):
+            tray_state = None
+        mismatch = slot_mismatch(
+            d, ref("material", "id_material"), tray_state.attributes,
+            resolve_tray_type(self.coordinator, d, quiet=True),
+        ) if tray_state else None
+        if mismatch:
+            mismatch["suggestions"] = suggest_spools(self.coordinator, self.uid, mismatch)
+
         attrs: dict[str, Any] = {
             # Identification
             "uid":          self.uid,
@@ -239,7 +254,9 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
             "updated_at":  d.get("updated_at") if isinstance(d.get("updated_at"), str) else None,
             "last_update": d.get("last_update"),
             # Emplacement (rack et AMS sont exclusifs)
-            "ams_location":  None if d.get("rack_id") else self.coordinator.get_location(self.uid),
+            "ams_location":  tray,
+            # Ce que voit l'imprimante quand cela contredit la bobine
+            "slot_mismatch": mismatch,
             "rack_id":       d.get("rack_id"),
             "rack_name":     rack.get("name"),
             "rack_level":    d.get("spool_level"),     # 0-based (A = 0)

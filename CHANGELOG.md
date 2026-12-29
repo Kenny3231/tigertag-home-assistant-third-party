@@ -7,6 +7,20 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.4] — 2026-12-29
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Ajouts
+- Alerte « bobine incohérente » : quand l'imprimante voit une autre matière ou une autre couleur que la bobine TigerTag placée dans l'emplacement, la carte principale l'affiche (bandeau et ⚠ sur l'emplacement). Nouvel attribut `slot_mismatch` sur le capteur de la bobine.
+- L'alerte propose les bobines en stock de la matière vue par l'imprimante : la bonne couleur d'abord, puis les autres. Rien n'est proposé s'il n'y en a pas.
+- Vue Racks : chaque rack prend la couleur choisie dans Tiger Studio.
+
+### Corrections
+- Le premier chargement n'échoue plus quand les imprimantes ne peuvent pas être lues.
+
+---
+
 ## [3.9.3] — 2026-12-23
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.

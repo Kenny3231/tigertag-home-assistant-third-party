@@ -74,6 +74,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.live = False                 # écoute directe de TigerTag établie
         self.write_lock = asyncio.Lock()  # une action HA en plusieurs écritures ne se mêle pas à l'écoute
         self.pending_ams: dict[str, CALLBACK_TYPE] = {}   # slot vide → annule l'envoi en attente
+        self.settling: dict[str, float] = {}   # slot → fin du délai laissé à l'imprimante après assignation
         self._account_at = 0.0
         self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore (rack)
         self._twins_weight_fixed: set[str] = set()   # twins déjà réalignés (poids)

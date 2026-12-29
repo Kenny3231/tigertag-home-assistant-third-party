@@ -8,6 +8,8 @@ import pytest
 
 from custom_components.tigertag.api import TigerTagApiClient, parse_inventory_doc, parse_rack_doc
 from custom_components.tigertag.helpers import (
+    hex_color,
+    slot_mismatch,
     container_list,
     is_valid_doc_id,
     quest_state,
@@ -167,3 +169,25 @@ def test_album_fills_veiled_slots_and_cart_rule() -> None:
     products = {"x": {"minStockSpools": 2}, "later": {"minStockSpools": 2, "savedForLater": True},
                 "ordered": {"minStockSpools": 1, "onOrder": 1}}
     assert [(r["name"], r["qty"]) for r in cart({}, products)] == [("ordered", 0), ("x", 2)]
+
+
+# ── Couleur de rack et bobine incohérente ────────────────────────────────────
+
+def test_hex_color() -> None:
+    assert hex_color("#16A34A") == "#16a34a"
+    assert hex_color("#161616FF") == "#161616"
+    assert hex_color("red;}") is None
+    assert hex_color(None) is None
+
+
+def test_slot_mismatch() -> None:
+    gold = {"color_r": 234, "color_g": 200, "color_b": 102}
+    assert slot_mismatch(gold, "PLA", {"type": "PETG", "color": "#161616FF"}) == {"material": "PETG", "color": "#161616"}
+    assert slot_mismatch(gold, "PLA+", {"type": "PLA", "color": "#E0C060FF"}) is None
+    assert slot_mismatch(gold, "PLA", {"type": "PLA", "color": "#0000FFFF"})
+    assert slot_mismatch(gold, "PLA", {"type": "PLA", "color": "#00000000"}) is None   # couleur non réglée
+    assert slot_mismatch(gold, "PLA", {"type": "PETG", "color": "#161616", "empty": True}) is None
+    assert slot_mismatch(gold, "PLA", {}) is None
+    assert slot_mismatch(gold, "PCTG", {"type": "PLA", "color": "#E0C060FF"}, "PLA") is None   # type envoyé par nous
+    assert slot_mismatch(gold, "PLA", {"type": "Empty", "color": "#000000FF"}) is None
+    assert slot_mismatch({**gold, "color_r2": 0, "color_g2": 0, "color_b2": 255}, "PLA", {"type": "PLA", "color": "#0000FFFF"}) is None

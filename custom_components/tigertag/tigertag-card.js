@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.3";
-import DICT from "/tigertag_static/i18n/card.js?v=3.9.3";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.4";
+import DICT from "/tigertag_static/i18n/card.js?v=3.9.4";
 
 const STUDIO_PROFILES_DIR = "%APPDATA%\\BambuStudio\\user";
 const VERSION = "5.0.0";
@@ -494,6 +494,15 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-ams-mat { font-size: 9px; font-weight: 800; background: rgba(0,0,0,.62); color: #fff; padding: 1px 4px; border-radius: 4px; z-index: 2; }
 
 .tt-ams-slot.dimmed { opacity: .2; filter: grayscale(.6); }
+.tt-ams-slot.occupied.mismatch { border: 2px solid #f59e0b !important; }
+.tt-ams-slot.mismatch::after { content: "⚠"; position: absolute; top: 1px; right: 2px; z-index: 3; color: #f59e0b; font-size: 12px; text-shadow: 0 0 3px #000; }
+.tt-rack-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.tt-mismatch-banner { display: flex; flex-direction: column; gap: 3px; margin: 8px 12px; padding: 8px 12px; border: 1px solid #f59e0b; border-radius: 10px; background: rgba(245,158,11,.12); color: var(--primary-text-color); font-size: 12px; }
+.tt-mismatch-sugg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 15px; }
+.tt-mismatch-sugg button { font: inherit; color: inherit; cursor: pointer; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--card-background-color); }
+.tt-mismatch-sugg button.match { border-color: var(--tt-green); }
+.tt-mismatch-sugg em { color: var(--secondary-text-color); }
+.tt-mismatch-banner i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--divider-color); }
 .tt-ams-slot.highlighted { border-color: #fff; box-shadow: 0 0 0 2px var(--tt-green), 0 0 14px rgba(16,185,129,.6); transform: translateY(-2px); }
 
 /* Zone Non rangées */
@@ -1467,7 +1476,7 @@ class TigerTagCard extends HTMLElement {
     const racks = this._getRacks();
     h += "racks:" + Object.values(racks)
       .sort((a, b) => a.id.localeCompare(b.id))
-      .map(r => r.id + ":" + JSON.stringify(r.locked_slots || []))
+      .map(r => JSON.stringify(r))
       .join(",");
     const ui = this._haUiSettings();
     if (ui) h += "|ui:" + JSON.stringify(ui);
@@ -2211,6 +2220,7 @@ class TigerTagCard extends HTMLElement {
       rack_depth:           a.rack_depth ?? 0,
       loaded_in:            a.loaded_in || null,
       loaded_from:          a.loaded_from || null,
+      mismatch:             a.slot_mismatch || null,
       container_id:         a.container_id || null,
       rack_level_count:     a.rack_id ? (this._getRacks()[a.rack_id]?.level_count ?? null) : null,
       rack_position_count:  a.rack_id ? (this._getRacks()[a.rack_id]?.position_count ?? null) : null,
@@ -2302,11 +2312,49 @@ class TigerTagCard extends HTMLElement {
   }
 
   /* ── Rendu (grille ou tableau selon le mode) ──────────────────────── */
+  _mismatchText(s) {
+    return this._t("{slot} : TigerTag y place {name} ({material}), l'imprimante voit {seen}.", {
+      slot: this._slotInfo(s.ams_entity).label, name: s.name, material: s.material, seen: s.mismatch.material,
+    });
+  }
+
+  // Bobines en stock de la matière vue : même couleur d'abord ; rien à proposer, rien d'affiché
+  _suggestionsHtml(list) {
+    if (!list?.length) return "";
+    const chips = list.map(x => `<button type="button" class="${x.match ? "match" : ""}" data-uid="${this._esc(x.uid)}">`
+      + `<i style="background:${this._esc(x.color)}"></i>${this._esc(`${x.name} · ${x.material} · ${Math.round(x.weight ?? 0)} g`)}`
+      + (x.match ? "" : ` <em>${this._esc(this._t("autre couleur"))}</em>`) + "</button>").join("");
+    return `<div class="tt-mismatch-sugg">${this._esc(this._t("En stock :"))} ${chips}</div>`;
+  }
+
+  // Bobines que l'imprimante voit autrement : Studio décompterait le filament sur la mauvaise
+  _renderMismatch() {
+    const anchor = this._domGrid.parentElement;
+    this._domWarn?.remove();
+    this._domWarn = null;
+    const wrong = this._allSpools().filter(s => s.mismatch && s.ams_entity);
+    const seen = new Set();
+    const lines = wrong.filter(s => !seen.has(s.ams_entity) && seen.add(s.ams_entity));
+    if (!lines.length) return;
+    this._domWarn = document.createElement("div");
+    this._domWarn.className = "tt-mismatch-banner";
+    this._domWarn.setAttribute("role", "alert");
+    this._domWarn.innerHTML = `<b>⚠ ${this._esc(this._t("Bobine incohérente"))}</b>` + lines.map(s =>
+      `<span><i style="background:${this._esc(s.mismatch.color || "transparent")}"></i>${this._esc(this._mismatchText(s))}</span>`
+      + this._suggestionsHtml(s.mismatch.suggestions)).join("");
+    this._domWarn.querySelectorAll("button[data-uid]").forEach(b => b.addEventListener("click", () => {
+      const spool = this._allSpools().find(x => x.uid === b.dataset.uid);
+      if (spool) this._openPanel(spool);
+    }));
+    anchor.before(this._domWarn);
+  }
+
   _renderGrid() {
     if (!this._domGrid) return;
     // Un redessin pendant un glisser-déposer supprimerait l'élément tenu, et son `dragend` avec
     if (this._dragging) { this._dataHash = ""; return; }
     this._buildFilters();
+    this._renderMismatch();
     const spools = this._filtered();
     const thr    = this._lowThreshold();
 
@@ -3396,8 +3444,9 @@ class TigerTagCard extends HTMLElement {
       box.className = "tt-rack-box" + (rEnv.cls || "");
       const rackLockedCount = locked.reduce((acc, k) => acc + (k.length === 2 ? depthCount : 1), 0);
       const total = Math.max(0, levels * positions * depthCount - rackLockedCount);
+      if (rack.color) box.style.borderTop = `3px solid ${rack.color}`;
       box.innerHTML = `<div class="tt-rack-head">
-        <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small>${rEnv.html}</div>
+        <div class="tt-rack-title">${rack.color ? `<i class="tt-rack-dot" style="background:${this._esc(rack.color)}"></i>` : ""}${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small>${rEnv.html}</div>
         ${toolsHtml(boxKey, this._t("Déplacer ce rack"))}
       </div>`;
       const subGroups = [];
@@ -3580,7 +3629,7 @@ class TigerTagCard extends HTMLElement {
         const occ = allSpools.find(s => s.ams_entity === tray.entity_id)
           || allSpools.find(s => s.loaded_in === where);
         const el = document.createElement("div");
-        el.className = "tt-ams-slot" + (occ ? " occupied" : "");
+        el.className = "tt-ams-slot" + (occ ? " occupied" : "") + (occ?.mismatch ? " mismatch" : "");
         if (!occ) el.title = where;
         if (occ) {
           el.draggable = true;
