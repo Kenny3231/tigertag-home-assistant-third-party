@@ -30,6 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 def resolve_tray_type(
     coordinator: "TigerTagDataUpdateCoordinator",
     spool_data: dict[str, Any],
+    quiet: bool = False,
 ) -> str:
     """
     Détermine le type de filament Bambu Lab (tray_type) à partir des données TigerTag.
@@ -51,6 +52,8 @@ def resolve_tray_type(
             return base
 
     if tray_type not in BAMBU_VALID_TRAY_TYPES:
+        if quiet:
+            return "PLA"
         _LOGGER.warning(
             "Matériau '%s' non reconnu par Bambu Lab, utilisation de PLA par défaut.",
             tray_type,

@@ -422,4 +422,9 @@ export default {
   "Sous : {0}": "Altında: {0}",
   "{0} est trop grand pour passer sous {1}": "{0}, {1} altına sığmayacak kadar büyük",
   "Pas assez de place sous {0}": "{0} altında yeterli yer yok",
+  "Luminosité générale": "Genel parlaklık",
+  "Bobine incohérente : {0}": "Uyumsuz makara: {0}",
+  "L’imprimante voit {0}": "Yazıcı {0} görüyor",
+  "En stock :": "Stokta:",
+  "autre couleur": "farklı renk",
 };

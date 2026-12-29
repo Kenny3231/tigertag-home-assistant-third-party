@@ -33,7 +33,7 @@ from .const import (
     TROPHY_CATALOG_URL,
     REFERENCES_BASE_URL,
 )
-from .helpers import is_valid_doc_id, printer_links
+from .helpers import hex_color, is_valid_doc_id, printer_links
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -197,6 +197,8 @@ def parse_rack_doc(doc: dict) -> dict[str, Any]:
     return {
         "id":             rack_id,
         "name":           str(fields.get("name") or rack_id),
+        # Couleur choisie dans Studio ; validée car injectée dans le CSS de la carte
+        "color":          hex_color(fields.get("color")),
         "subtitle":       fields.get("subtitle") or None,
         # Capacité du rack (≠ position d'une bobine)
         "level_count":    _int_or_none(fields.get("level")) or 0,

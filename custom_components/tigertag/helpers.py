@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .quest_labels import MISSION_LABELS
 
+import math
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -272,6 +273,79 @@ def rgb_hex(spool_data: dict[str, Any], suffix: str = "") -> str | None:
     if suffix and r == g == b == 0:
         return None
     return f"#{_clamp(r):02x}{_clamp(g):02x}{_clamp(b):02x}"
+
+
+def hex_color(value: Any) -> str | None:
+    """#rrggbb (alpha ignoré) ou None."""
+    match = re.fullmatch(r"#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?", str(value or ""))
+    return match.group(0)[:7].lower() if match else None
+
+
+# Écart RVB toléré : la couleur réglée dans l'imprimante est souvent approchée
+_COLOR_TOLERANCE = 120
+
+
+def _material_base(material: Any) -> str:
+    """PLA+, PLA Silk, PLA-CF → PLA ; PA6-CF → PA."""
+    return re.split(r"[\s\-+_/]+", str(material or "").upper().strip(), maxsplit=1)[0].rstrip("0123456789")
+
+
+def slot_mismatch(spool: dict, material: Any, tray_attrs: dict, sent_type: str = "") -> dict[str, str] | None:
+    """
+    Ce que l'emplacement Bambu déclare, s'il contredit la bobine TigerTag
+    (matière ou couleur), sinon None. Emplacement vide ou non renseigné : None.
+    `sent_type` : le type que l'intégration envoie pour cette bobine (PCTG → PLA),
+    qui n'est donc pas une incohérence.
+    """
+    seen_type  = str(tray_attrs.get("type") or "")
+    seen_raw   = str(tray_attrs.get("color") or "")
+    if tray_attrs.get("empty") or seen_type.lower() == "empty" or not _material_base(seen_type):
+        return None
+    wrong = bool(_material_base(material)) and _material_base(seen_type) not in (
+        _material_base(material), _material_base(sent_type))
+    seen = hex_color(seen_raw)
+    if seen and not (len(seen_raw) == 9 and seen_raw.endswith("00")):  # alpha nul = non réglée
+        colors = [rgb_hex(spool, s) for s in ("", "2", "3") if spool.get(f"color_r{s}") is not None]
+        colors += [hex_color(c if str(c).startswith("#") else f"#{c}") for c in spool.get("online_color_list") or []]
+        rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]  # noqa: E731
+        near = [math.dist(rgb(c), rgb(seen)) <= _COLOR_TOLERANCE for c in colors if c]
+        wrong = wrong or (bool(near) and not any(near))
+    return {"material": seen_type, "color": seen or ""} if wrong else None
+
+
+def suggest_spools(coordinator: "TigerTagDataUpdateCoordinator", uid: str, seen: dict[str, str], limit: int = 5) -> list[dict]:
+    """
+    Bobines en stock de la matière que voit l'imprimante : la bonne couleur
+    d'abord, puis les autres. Aucune de cette matière : liste vide.
+    """
+    data = coordinator.data or {}
+    inventory = data.get("inventory") or {}
+    links = data.get("printer_links") or []
+    base = _material_base(seen.get("material"))
+    target = hex_color(seen.get("color"))
+    rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]  # noqa: E731
+    done = {uid, (inventory.get(uid) or {}).get("twin_tag_uid")}
+    found = []
+    for other, spool in inventory.items():
+        if other in done or spool.get("deleted"):
+            continue
+        done.add(spool.get("twin_tag_uid"))
+        weight = spool_weight(spool)
+        material = resolve_reference(coordinator, "material", spool.get("id_material"))
+        if (weight is not None and weight <= 0) or _material_base(material) != base:
+            continue
+        if coordinator.get_location(other) or loaded_link(spool, links):
+            continue
+        color = rgb_hex(spool) or "#888888"
+        distance = math.dist(rgb(color), rgb(target)) if target else 0
+        found.append((distance, -(weight or 0), {
+            "uid": other,
+            "name": clean_value(spool.get("color_name") or spool.get("name") or spool.get("message")) or other,
+            "brand": resolve_reference(coordinator, "brand", spool.get("id_brand")),
+            "material": material, "color": color, "weight": weight,
+            "match": bool(target) and distance <= _COLOR_TOLERANCE,
+        }))
+    return [item for *_, item in sorted(found, key=lambda f: f[:2])[:limit]]
 
 
 def spool_color_hex(spool_data: dict[str, Any]) -> str:

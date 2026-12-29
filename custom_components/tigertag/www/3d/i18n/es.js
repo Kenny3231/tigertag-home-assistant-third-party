@@ -422,4 +422,9 @@ export default {
   "Sous : {0}": "Debajo de: {0}",
   "{0} est trop grand pour passer sous {1}": "{0} es demasiado grande para caber debajo: {1}",
   "Pas assez de place sous {0}": "No hay sitio debajo: {0}",
+  "Luminosité générale": "Luminosidad general",
+  "Bobine incohérente : {0}": "Bobina incoherente: {0}",
+  "L’imprimante voit {0}": "La impresora ve {0}",
+  "En stock :": "En stock:",
+  "autre couleur": "otro color",
 };

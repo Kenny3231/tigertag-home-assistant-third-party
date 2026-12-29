@@ -422,4 +422,9 @@ export default {
   "Sous : {0}": "Под: {0}",
   "{0} est trop grand pour passer sous {1}": "{0} слишком велик, чтобы поместиться под: {1}",
   "Pas assez de place sous {0}": "Не хватает места под: {0}",
+  "Luminosité générale": "Общая яркость",
+  "Bobine incohérente : {0}": "Несовпадение катушки: {0}",
+  "L’imprimante voit {0}": "Принтер видит {0}",
+  "En stock :": "В наличии:",
+  "autre couleur": "другой цвет",
 };

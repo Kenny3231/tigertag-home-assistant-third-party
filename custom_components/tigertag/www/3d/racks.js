@@ -35,17 +35,25 @@ export function sizeOf({ type, levels: L, positions: n, depths: R, loaded }) {
 export const flatTop = type => type === 'boite' || holds(type); // on peut poser quelque chose dessus
 export const holds = type => ['sol', 'armoire', 'chariot'].includes(type); // assez solide pour une imprimante
 
+// noms des rangées / colonnes définis dans Studio, sinon A, B… et 1, 2…
+export const levelName = (r, l) => String(r.levelNames?.[l] || '').trim() || String.fromCharCode(65 + l);
+const short = (r, l) => levelName(r, l).slice(0, 6), tag = (r, l, min) => Math.max(min, 0.15 * short(r, l).length + 0.06); // Studio limite à 6 caractères
+export const posName = (r, p) => String(r.posNames?.[p] || '').trim() || String(p + 1);
 export function buildRack(cfg) {
   const t = TYPES[cfg.type]; if (!t) throw new Error(`Type de rack inconnu : ${cfg.type}`);
   const g = new THREE.Group(), slots = [], paint = cfg.color === 'blanc' ? whitePowder : M.powder;
   const add = (l, p, d, y, z, out) => { // un emplacement + sa plaque s'il est bloqué
     const x = t.at ? t.at(p, cfg.positions) : (p - (cfg.positions - 1) / 2) * t.pitch, key = `${l}:${p}:${d}`, locked = !!cfg.locked?.includes(key);
-    slots.push({ id: `${cfg.id}:${key}`, label: `${cfg.name} · ${String.fromCharCode(65 + l)}${p + 1}${d ? ` · ${tl`rang ${d + 1}`}` : ''}`, base: new THREE.Vector3(x, y, z), half: GAP, out: new THREE.Vector3(...out), locked });
+    slots.push({ id: `${cfg.id}:${key}`, label: `${cfg.name} · ${levelName(cfg, l)}${cfg.levelNames?.[l] || cfg.posNames?.[p] ? ' ' : ''}${posName(cfg, p)}${d ? ` · ${tl`rang ${d + 1}`}` : ''}`, base: new THREE.Vector3(x, y, z), half: GAP, out: new THREE.Vector3(...out), locked });
     if (!locked) return;
     const q = plate(g, 0.62, 1.5, x, y + ROD + 0.012, z + 0.02, (c, w, h) => { c.fillStyle = '#e2b01f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1a1a1a'; c.lineWidth = w * 0.2; for (let k = -h; k < h * 2; k += w * 0.55) { c.beginPath(); c.moveTo(-9, k); c.lineTo(w + 9, k + w); c.stroke(); } }, 200);
     q.rotation.x = -Math.PI / 2; q.castShadow = true;
   };
   const r = t.make({ cfg, t, g, add, paint });
+  if (cfg.tint && cfg.type !== 'armoire') { // néon à la couleur du rack (l'armoire a déjà ses barres)
+    const b = new THREE.Box3().setFromObject(g);
+    box(g, glow(cfg.tint, 3, true), (b.max.x - b.min.x) * 0.92, 0.05, 0.05, (b.min.x + b.max.x) / 2, b.min.y + 0.03, b.max.z + 0.03, 0);
+  }
   console.assert(new Set(slots.map(s => s.id)).size === cfg.levels * cfg.positions * cfg.depths, `Emplacements manquants : ${cfg.name}`);
   return { group: g, slots, ...r }; // r : { size: [largeur, hauteur, profondeur], pivot? }
 }
@@ -90,7 +98,7 @@ function open({ cfg, t, g, add, paint }) {
     for (const x of [-W / 2, W / 2]) { bar(D - t.tube, 'z', x, y, 0); if (t.joints) for (const z of posts) box(g, M.black, 0.34, 0.42, 0.34, x, y, z, 0.07); }
     if (t.joints) for (const z of posts) bar(W, 'x', 0, y, z);
     rows(g, paint, W, y, R, (d, z) => { for (let p = 0; p < n; p++) add(l, p, d, y, z, [0, 0.1, D / 2 + 1.8 - z]); });
-    plate(g, 0.26, 0.26, -W / 2, y, ZP + (t.joints ? 0.176 : r + 0.004), text(String.fromCharCode(65 + l), 38, '#1b1b1b', '#e9e7e0'));
+    plate(g, tag(cfg, l, 0.26), 0.26, -W / 2, y, ZP + (t.joints ? 0.176 : r + 0.004), text(short(cfg, l), 38, '#1b1b1b', '#e9e7e0'));
   }
   if (t.square) bar(W, 'x', 0, H - r, -ZP);
   if (up) box(g, paint, W + 0.2, 0.16, D + 0.2, 0, H + 0.08, 0, 0.04); // plateau pour l'imprimante
@@ -161,13 +169,13 @@ function armoire({ cfg, t, g: root, add, paint }) {
   rod(door, M.steel, 0.05, 2.2, 'y', -W + 0.24, dh / 2, 0.3); for (const s of [-1, 1]) rod(door, M.steel, 0.035, 0.2, 'z', -W + 0.24, dh / 2 + s * 0.95, 0.2);
   plate(g, 1.5, 0.34, -W / 2 + 1.05, 0.28, D / 2 + 0.006, text(cfg.name.toUpperCase(), 48, '#e9e7e0', '#1d1f21'));
   if (cfg.hum != null) plate(g, 1.7, 0.34, W / 2 - 1.1, 0.28, D / 2 + 0.007, text(`${cfg.hum} %   ${num(+cfg.temp)} °C`, 46, '#9fe0c0', '#050606'), 200, { glow: 1.6 });
-  for (const s of [-1, 1]) box(g, glow(0xfff1dc, 5, true), 0.04, H - 1, 0.05, s * (W / 2 - 0.13), H / 2 + 0.2, D / 2 - 0.12, 0);
-  const pt = new THREE.PointLight(0xffecd2, 13, 6.3, 1.6); pt.position.set(0, H * 0.62, D / 2 - 0.35); root.add(pt);
+  for (const s of [-1, 1]) box(g, glow(cfg.tint || 0xfff1dc, 5, true), 0.04, H - 1, 0.05, s * (W / 2 - 0.13), H / 2 + 0.2, D / 2 - 0.12, 0);
+  const pt = new THREE.PointLight(cfg.tint || 0xffecd2, 13, 6.3, 1.6); pt.position.set(0, H * 0.62, D / 2 - 0.35); root.add(pt);
   for (let l = 0; l < L; l++) {
     const y = 0.72 + (L - 1 - l) * P; // étage A en haut
     rows(g, M.steel, W - 0.18, y, R, (d, z) => { for (let p = 0; p < n; p++) add(l, p, d, F + y, z, [0, 0.1, D / 2 + 2.55 - z]); });
     for (const s of [-1, 1]) box(g, M.alu, 0.05, 0.12, D - 0.3, s * (W / 2 - 0.12), y - 0.1, 0, 0);
-    plate(g, 0.3, 0.3, -W / 2 + 0.36, y - 0.28, D / 2 - 0.25, text(String.fromCharCode(65 + l), 44, '#1b1b1b', '#e9e7e0'));
+    plate(g, tag(cfg, l, 0.3), 0.3, -W / 2 + 0.21 + tag(cfg, l, 0.3) / 2, y - 0.28, D / 2 - 0.25, text(short(cfg, l), 44, '#1b1b1b', '#e9e7e0'));
   }
   return { size: [W, F + H, D], pivot: { obj: door, axis: 'y', open: 1.9 } };
 }

@@ -7,6 +7,33 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b12] — 2026-12-29 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+Reprend les ajouts de la version 3.9.4.
+
+### Ajouts
+- Atelier 3D : les racks s'allument à la couleur choisie dans Tiger Studio et affichent les noms de rangées et de colonnes définis dans Studio.
+- Atelier 3D : intensité réglable pour chaque lumière et chaque néon (« Aménager » → « Pièce »), et une « Luminosité générale ».
+- Atelier 3D : l'alerte « bobine incohérente » apparaît avec les alertes de sondes, avec les bobines en stock à la place.
+
+---
+
+## [3.9.4] — 2026-12-29
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Ajouts
+- Alerte « bobine incohérente » : quand l'imprimante voit une autre matière ou une autre couleur que la bobine TigerTag placée dans l'emplacement, la carte principale l'affiche (bandeau et ⚠ sur l'emplacement). Nouvel attribut `slot_mismatch` sur le capteur de la bobine.
+- L'alerte propose les bobines en stock de la matière vue par l'imprimante : la bonne couleur d'abord, puis les autres. Rien n'est proposé s'il n'y en a pas.
+- Vue Racks : chaque rack prend la couleur choisie dans Tiger Studio.
+
+### Corrections
+- Le premier chargement n'échoue plus quand les imprimantes ne peuvent pas être lues.
+
+---
+
 ## [3.10.0b11] — 2026-12-27 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
@@ -157,6 +184,8 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 ### Ajouts
 - Atelier 3D (bêta) : une vue 3D de vos racks, bobines, imprimantes et AMS, dans la barre latérale. On y déplace les bobines, on aménage la pièce, et les sondes en alerte et les emplacements bloqués s'y voient.
 - Option « Afficher l'atelier 3D dans la barre latérale » dans la configuration de l'intégration, active par défaut dans cette bêta.
+
+---
 
 ---
 

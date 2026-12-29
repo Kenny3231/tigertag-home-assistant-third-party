@@ -74,6 +74,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.live = False                 # écoute directe de TigerTag établie
         self.write_lock = asyncio.Lock()  # une action HA en plusieurs écritures ne se mêle pas à l'écoute
         self.pending_ams: dict[str, CALLBACK_TYPE] = {}   # slot vide → annule l'envoi en attente
+        self.settling: dict[str, float] = {}   # slot → fin du délai laissé à l'imprimante après assignation
         self._account_at = 0.0
         self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore (rack)
         self._twins_weight_fixed: set[str] = set()   # twins déjà réalignés (poids)
@@ -192,6 +193,7 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except TigerTagApiClientError as exc:
             raise UpdateFailed(f"Mise à jour TigerTag échouée : {exc}") from exc
 
+        prev = self.data or {}
         # Données rapides (chaque cycle) en parallèle
         has_get_printers = hasattr(self.client, "get_printers")
         printers_res, scales_res = await asyncio.gather(
@@ -212,7 +214,6 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         }
 
         # Données lentes (toutes les 15 min) en parallèle : limite la charge Firestore
-        prev = self.data or {}
         slow_due = prev.get("account") is None or time.monotonic() - self._account_at >= ACCOUNT_INTERVAL
         if slow_due:
             slow_tasks: list[tuple[str, Any]] = [

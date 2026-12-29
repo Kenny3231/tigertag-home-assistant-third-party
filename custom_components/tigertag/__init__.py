@@ -7,8 +7,8 @@ from pathlib import Path
 from homeassistant.components.frontend import async_register_built_in_panel, async_remove_panel
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_STATE_CHANGED, Platform
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -191,6 +191,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> 
     await _async_register_lovelace_resources(hass)
     _setup_3d_panel(hass, entry)
     entry.async_create_background_task(hass, coordinator.async_listen(), f"{DOMAIN}_listen")
+
+    # L'alerte « bobine incohérente » suit ce que déclare l'imprimante, sans attendre TigerTag
+    @callback
+    def _tray_filter(data) -> bool:
+        return data["entity_id"] in coordinator.storage.locations.values()
+
+    @callback
+    def _tray_changed(event) -> None:
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if any(
+            (old and old.attributes.get(k)) != (new and new.attributes.get(k))
+            for k in ("type", "color", "empty")
+        ):
+            coordinator.async_update_listeners()
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_STATE_CHANGED, _tray_changed, event_filter=_tray_filter))
     return True
 
 

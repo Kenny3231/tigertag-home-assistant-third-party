@@ -43,7 +43,7 @@ export function trays(h, device) {
 // { racks, spools, squad } de TigerTag, ou null si l'intégration n'est pas là
 export function stock(h) {
   const st = h.states['sensor.tigertag_statistiques']; if (!st?.attributes.racks) return null;
-  const racks = Object.values(st.attributes.racks).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(r => ({ id: r.id, name: r.name || 'Rack', levels: r.level_count || 1, positions: r.position_count || 1, depths: r.depth_count || 1, locked: (r.locked_slots || []).map(k => String(k).split(/[:,]/)).flatMap(([l, p, d]) => d === undefined ? Array.from({ length: r.depth_count || 1 }, (_, i) => `${l}:${p}:${i}`) : [`${l}:${p}:${d}`]) })); // HA donne [étage, place] pour tous les rangs, ou [étage, place, rang]
+  const racks = Object.values(st.attributes.racks).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(r => ({ id: r.id, name: r.name || 'Rack', levels: r.level_count || 1, positions: r.position_count || 1, depths: r.depth_count || 1, tint: hex(r.color) || undefined, levelNames: r.level_labels, posNames: r.position_labels, locked: (r.locked_slots || []).map(k => String(k).split(/[:,]/)).flatMap(([l, p, d]) => d === undefined ? Array.from({ length: r.depth_count || 1 }, (_, i) => `${l}:${p}:${i}`) : [`${l}:${p}:${d}`]) })); // HA donne [étage, place] pour tous les rangs, ou [étage, place, rang]
   const seen = new Set(), spools = [];
   for (const k of Object.keys(h.states).filter(k => k.startsWith('sensor.tigertag_')).sort()) {
     const s = h.states[k], a = s.attributes; if (!a.uid || a.capacity_gr === undefined && a.brand === undefined || seen.has(a.uid)) continue; // les deux puces d'une bobine jumelée n'en font qu'une
@@ -51,7 +51,7 @@ export function stock(h) {
     const w = parseFloat(s.state), colors = (a.online_color_list || []).map(hex).filter(Boolean);
     spools.push({ id: a.uid, name: a.color_name || a.product_name || a.material || tl('Bobine'), brand: a.brand || '', material: a.material || '', color: hex(a.color_hex) || colors[0] || '#888888', colors: colors.length > 1 ? colors : undefined, weight: Number.isFinite(w) ? Math.max(0, Math.round(w)) : 0,
       tags: a.is_digital ? 0 : a.twin_uid ? 2 : 1, body: a.container_id || 'custom_no_masterspool', nozzle: range(a.nozzle_temp_min, a.nozzle_temp_max), bed: range(a.bed_temp_min, a.bed_temp_max), rack: a.rack_id && a.rack_level != null && a.rack_position != null ? `${a.rack_id}:${a.rack_level}:${a.rack_position}:${a.rack_depth || 0}` : null, ams: a.ams_location || null,
-      cap: +a.capacity_gr || 1000, img: a.img_url || null, from: a.loaded_from?.rackId ? `${a.loaded_from.rackId}:${a.loaded_from.level}:${a.loaded_from.position}:${a.loaded_from.depth || 0}` : undefined }); // from : place de rack quittée pour l'imprimante
+      cap: +a.capacity_gr || 1000, img: a.img_url || null, mismatch: a.slot_mismatch || undefined, from: a.loaded_from?.rackId ? `${a.loaded_from.rackId}:${a.loaded_from.level}:${a.loaded_from.position}:${a.loaded_from.depth || 0}` : undefined }); // from : place de rack quittée pour l'imprimante
   }
   const q = h.states['sensor.tigertag_tigersquad']?.attributes;
   return { racks, spools, squad: q?.tier ? { name: q.display_name || '', tier: q.tier, xp: +q.xp || 0, photo: q.photo_url || null } : null };

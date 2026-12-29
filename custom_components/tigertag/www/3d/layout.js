@@ -330,6 +330,7 @@ export function valid(l) {
   const dark = Array.isArray(l.dark) && l.dark.includes('pc');
   if (!l.blue && Array.isArray(l.gear)) { l.blue = true; if (l.gear.length < MAX.gear) l.gear.push({ id: newId(l.gear, 'g'), ...BLUE }); } // aménagement d'avant les bandeaux réglables : le bleu du Bureau maker devient un objet
   if (l.dark !== undefined) l.dark = Array.isArray(l.dark) ? LAMPS.filter(k => l.dark.includes(k)) : [];
+  if (l.power !== undefined) l.power = Object.fromEntries(Object.entries(l.power || {}).filter(([, v]) => Number.isFinite(v)).map(([k, v]) => [k, Math.max(0.1, Math.min(2, v))])); // intensité par lumière, 1 = d'origine
   if (l.board !== undefined && !l.board?.out && !(Number.isFinite(l.board?.x) && Number.isFinite(l.board?.y))) delete l.board;
   l.furniture?.forEach?.(f => { if (f.led !== undefined && !(f.led = cleanLed(f.led))) delete f.led; }); l.gear?.forEach?.(o => { if (o.type === 'led') { o.led = cleanLed(o.led) || newLed(); if (!(o.w >= 2 && o.w <= 40)) o.w = 10; } if (o.only !== undefined && !Object.hasOwn(DECOR, o.only)) delete o.only; });
   if (Array.isArray(l.gear)) l.gear = l.gear.filter(o => Object.hasOwn(GEAR, o.type)); // objet inconnu de cette version : retiré, le reste de l'aménagement est gardé

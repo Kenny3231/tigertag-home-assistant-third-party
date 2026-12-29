@@ -12,6 +12,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.tigertag.api import TigerTagApiClientError
 from custom_components.tigertag.api import TigerTagApiClientAuthenticationError
 from custom_components.tigertag.const import (
     CONF_EMAIL,
@@ -33,6 +34,12 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 
 # ── Setup & entités ──────────────────────────────────────────────────────────
+
+async def test_printers_failure_on_first_load(hass: HomeAssistant, mock_api, config_entry) -> None:
+    mock_api["printers"].side_effect = TigerTagApiClientError("boom")
+    await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+
 
 async def test_setup_creates_entities(hass: HomeAssistant, mock_api, config_entry) -> None:
     await _setup(hass, config_entry)
@@ -400,3 +407,41 @@ async def test_save_ui_settings_persists_and_exposes_attribute(hass: HomeAssista
     # Rejet au-delà de 64 Ko
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "save_ui_settings", {"rack_layout": {"big": "x" * 70_000}}, blocking=True)
+
+
+async def test_slot_mismatch_follows_printer(hass: HomeAssistant, mock_api, config_entry) -> None:
+    tray = "sensor.p2s_ams_1_emplacement_1"
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    await coordinator.storage.async_set_location(WHITE, tray)
+    hass.states.async_set(tray, "Generic PETG", {"type": "PETG", "color": "#161616FF"})
+    await hass.async_block_till_done()
+    entity_id = f"sensor.tigertag_{WHITE.lower()}"
+    assert hass.states.get(entity_id).attributes["slot_mismatch"]["material"] == "PETG"
+    hass.states.async_set(tray, "Empty", {"empty": True})
+    await hass.async_block_till_done()
+    assert "slot_mismatch" not in hass.states.get(entity_id).attributes
+
+
+async def test_mismatch_suggests_spools_from_stock(hass: HomeAssistant, mock_api, config_entry) -> None:
+    tray = "sensor.p2s_ams_1_emplacement_1"
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    for uid in (RED, RED_TWIN):   # vides dans le jeu d'essai : remises en stock
+        coordinator.data["inventory"][uid]["weight_available"] = 500
+    coordinator.data["inventory"][WHITE].update(color_r=0, color_g=0, color_b=255)
+    await coordinator.storage.async_set_location(WHITE, tray)
+    entity_id = f"sensor.tigertag_{WHITE.lower()}"
+    red = hass.states.get(f"sensor.tigertag_{RED.lower()}").attributes
+    hass.states.async_set(tray, "x", {"type": "PEEK", "color": "#000000FF"})   # premier état : autre matière
+    await hass.async_block_till_done()
+
+    hass.states.async_set(tray, "x", {"type": red["material"], "color": red["color_hex"]})
+    await hass.async_block_till_done()
+    found = hass.states.get(entity_id).attributes["slot_mismatch"]["suggestions"]
+    assert found[0]["uid"] in (RED, RED_TWIN) and found[0]["match"]
+    assert len([f for f in found if f["uid"] in (RED, RED_TWIN)]) == 1   # jumelles : une seule
+
+    hass.states.async_set(tray, "x", {"type": "PEEK", "color": "#000000FF"})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["slot_mismatch"]["suggestions"] == []

@@ -22,7 +22,7 @@ import { PORTABLES } from './portables.js';
 import { cameras, DISPLAYS, MAX_CAMS } from './cameras.js';
 import { dashboards, views, address, syncScreens, placeScreens, screenOf, openScreen, reload } from './ecrans.js';
 import { fixed as hung, site, ledOf, hasBoard, BOARD_Y, LAMPS, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below, tuckedIn, present, bears, titleOf, settleOn, occupied } from './layout.js';
-import { TYPES, flatTop, holds } from './racks.js';
+import { TYPES, flatTop, holds, levelName } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
 import { hass, printers as readPrinters, match, duration, working, trays, stock, owned, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
 import { glassMeshes, ROD } from './parts.js';
@@ -67,8 +67,8 @@ composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass()
 
 // ── Réglages de la pièce, gardés dans le navigateur ─────────────────────────
 const LIGHTS = { jour: tl('Plein jour'), dore: tl('Fin de journée'), soir: tl('Soir') }, QUALITY = { auto: tl('Équilibrée'), haute: tl('Haute'), legere: tl('Légère') };
-const roomPrefs = { wall: '', top: '', light: 'jour', quality: 'auto' };
-try { const p = JSON.parse(localStorage.getItem('piece')) || {}; if (/^#[0-9a-f]{6}$/i.test(p.wall)) roomPrefs.wall = p.wall; for (const [k, t] of [['top', TOPS], ['light', LIGHTS], ['quality', QUALITY]]) if (Object.hasOwn(t, p[k])) roomPrefs[k] = p[k]; } catch { /* illisible : valeurs de départ */ }
+const roomPrefs = { wall: '', top: '', light: 'jour', quality: 'auto', bright: 1 };
+try { const p = JSON.parse(localStorage.getItem('piece')) || {}; if (/^#[0-9a-f]{6}$/i.test(p.wall)) roomPrefs.wall = p.wall; if (p.bright >= 0.4 && p.bright <= 1.6) roomPrefs.bright = p.bright; for (const [k, t] of [['top', TOPS], ['light', LIGHTS], ['quality', QUALITY]]) if (Object.hasOwn(t, p[k])) roomPrefs[k] = p[k]; } catch { /* illisible : valeurs de départ */ }
 function setRoom(o, quiet) { Object.assign(roomPrefs, o); localStorage.setItem('piece', JSON.stringify(roomPrefs)); if ('wall' in o || 'top' in o) setLook(roomPrefs); if ('quality' in o) setQuality(); setLight(); drawRoom(); if (!quiet) keep(); }
 const aoSize = ao.setSize.bind(ao); ao.setSize = (w, h) => { const k = roomPrefs.quality === 'haute' ? 1 : 2; aoSize(Math.ceil(w / k), Math.ceil(h / k)); ao.normalRenderTarget.setSize(w, h); ao.pdMaterial.uniforms.radius.value = 8 / k; }; // ombre douce, déjà floutée : la moitié de la définition suffit, sauf en qualité haute ; profondeur et orientation restent entières pour l'agrandir proprement
 function setQuality() { const q = roomPrefs.quality, n = q === 'legere' ? 2048 : 4096; ao.enabled = bloom.enabled = q !== 'legere'; ao.updateGtaoMaterial({ samples: q === 'haute' ? 24 : 16 }); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
@@ -77,22 +77,23 @@ let night = false, photo = false;
 // en lancer de rayons les murs cachent réellement le ciel : l'ambiance doit être plus forte
 const setAmbient = () => { scene.environmentIntensity = ({ jour: 0.42, dore: 0.3, soir: 0.2 })[roomPrefs.light] * (photo ? 3.6 : 1); };
 function setLight() {
-  const l = roomPrefs.light; night = l === 'soir'; sun.visible = !night; ceiling.visible = night; ceiling.intensity = dark('plafond') ? 0 : ceiling.userData.k ?? ceiling.intensity; sun.intensity = l === 'dore' ? 4.6 : 5.2; sun.color.set(l === 'dore' ? 0xff9a4d : 0xffdcb0); scene.background.set({ jour: 0xdce8f0, dore: 0xf3c9a0, soir: 0x0a1220 }[l]);
-  setAmbient(); wire(); scene.traverse(o => { if (o.isPointLight && !o.userData.led) { o.userData.k ??= o.intensity; o.intensity = o.userData.off ? 0 : o.userData.k * (night ? 2 : 1); } });
-  renderer.toneMappingExposure = night ? 1.25 : l === 'dore' ? 1.18 : 1.12; bloom.strength = night ? 0.34 : 0.2;
+  const l = roomPrefs.light; night = l === 'soir'; sun.visible = !night; ceiling.visible = night; ceiling.intensity = dark('plafond') ? 0 : (ceiling.userData.k ?? ceiling.intensity) * power('plafond'); sun.intensity = l === 'dore' ? 4.6 : 5.2; sun.color.set(l === 'dore' ? 0xff9a4d : 0xffdcb0); scene.background.set({ jour: 0xdce8f0, dore: 0xf3c9a0, soir: 0x0a1220 }[l]);
+  setAmbient(); wire(); scene.traverse(o => { if (o.isPointLight && !o.userData.led) { o.userData.k ??= o.intensity; o.intensity = o.userData.off ? 0 : o.userData.k * (night ? 2 : 1) * (o.userData.p ?? 1); } });
+  renderer.toneMappingExposure = (night ? 1.25 : l === 'dore' ? 1.18 : 1.12) * roomPrefs.bright; bloom.strength = night ? 0.34 : 0.2;
   $('#night').setAttribute('aria-pressed', night); invalidatePhoto();
 }
 
 // ── Interrupteurs : lampes, bandeaux LED, enseigne, imprimantes, armoires et décor ──
 let leds = []; // bandeaux affichés : { id, s, led, on }
 const dark = id => LAMPS.includes(id) ? !!layout.dark?.includes(id) : !!itemOf(layout, id)?.o.dark;
+const power = id => layout.power?.[id] ?? 1;
 function wire() { // chaque lumière suit son interrupteur
-  const flip = (id, group, all) => { const off = dark(id); group?.traverse(o => { const m = o.material; if (o.isPointLight) o.userData.off = off; else if (m?.emissive && (all || m.userData.lamp)) { m.userData.k ??= m.emissiveIntensity; m.emissiveIntensity = off ? 0 : m.userData.k; } }); };
+  const flip = (id, group, all) => { const off = dark(id), p = power(id); group?.traverse(o => { const m = o.material; if (o.isPointLight) { o.userData.off = off; o.userData.p = p; } else if (m?.emissive && (all || m.userData.lamp)) { m.userData.k ??= m.emissiveIntensity; m.emissiveIntensity = off ? 0 : m.userData.k * p; } }); };
   for (const o of [...layout.printers, ...layout.racks, ...layout.gear]) if (o.type !== 'led') flip(o.id, things.get(o.id)?.group); flip('sign', things.get('sign')?.group, true);
   leds = [...layout.gear.filter(o => gear.get(o.id)?.strip).map(o => ({ id: o.id, s: gear.get(o.id).strip, led: o.led, on: !o.dark })), ...layout.furniture.filter(f => desks.get(f.id)?.strip).map(f => ({ id: f.id, s: desks.get(f.id).strip, led: ledOf(f), on: !f.dark }))]; glimmer();
 }
 const glimmer = () => shine(scene, leds, calm ? 0 : time, night, photo);
-const hasLamp = id => { let y = gear.get(id)?.sees === 'led' || !!gear.get(id)?.lamp || !!desks.get(id)?.strip; if (!y) things.get(id)?.group.traverse(o => { y ||= !!o.isPointLight; }); return y; };
+const hasLamp = id => { let y = gear.get(id)?.sees === 'led' || !!gear.get(id)?.lamp || !!desks.get(id)?.strip; if (!y) things.get(id)?.group.traverse(o => { y ||= !!o.isPointLight || !!o.material?.userData.lamp ; }); return y; };
 const lamps = () => ['plafond', ...[...layout.gear, ...layout.furniture, ...layout.printers, ...layout.racks].map(o => o.id), 'sign'].filter(id => id === 'plafond' || hasLamp(id));
 function turn(ids, on) { // tout de suite, sans refaire l'aménagement
   for (const id of ids) if (LAMPS.includes(id)) layout.dark = [...(layout.dark || []).filter(k => k !== id), ...(on ? [] : [id])]; else { const { o } = itemOf(layout, id); if (on) delete o.dark; else o.dark = true; }
@@ -564,7 +565,7 @@ function drawItem() {
   const push = (dx, dy) => change(n => { const o = itemOf(n, id).o, q = placed.racks.find(r => r.id === id); if (kind === 'rack' && flat && o.on !== 'mur') Object.assign(rehome(o, 'mur'), { x: q.x, y: q.y }); o.x += dx; if (dy) { if (flat) o.y -= dy; else o.z += dy; } }, null, id), arrow = (t, n, x, y) => el('button', { className: 'icon', textContent: t, ariaLabel: tl`${n} de 5 cm`, onclick: () => push(x, y) });
   if (!fixed && !piled) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Déplacer') }, el('span', { textContent: tl('Déplacer') }), arrow('◀', tl('À gauche'), -0.5, 0), ...(along ? [] : [arrow('▲', flat ? tl('Plus haut') : tl('Vers le mur'), 0, -0.5), arrow('▼', flat ? tl('Plus bas') : tl('Vers l’avant'), 0, 0.5)]), arrow('▶', tl('À droite'), 0.5, 0)));
   if (!fixed && !held(it)) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Pivoter') }, el('span', { textContent: tl('Pivoter') }), ...[['↺', tl('Pivoter vers la gauche'), -1], ['↻', tl('Pivoter vers la droite'), 1]].map(([t, n, d]) => el('button', { className: 'icon', textContent: t, ariaLabel: n, onclick: () => spin(id, d) })), el('small', { textContent: tl('ou touches ← →') })));
-  const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'board') n.board = { out: true }; else if (kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); }); };
+  const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'board') n.board = { out: true }; else if (kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); const left = new Set([...n.furniture, ...n.printers, ...n.racks, ...n.gear].map(q => q.id).concat(LAMPS)); if (n.power) n.power = Object.fromEntries(Object.entries(n.power).filter(([k]) => left.has(k))); }); }; // un identifiant libéré est réutilisé : son intensité part avec l'objet
   const zone = kind === 'board' ? 'board' : kind === 'printer' ? `ams:${id}:0` : kind === 'gear' ? `gear:${id}` : kind === 'sign' ? 'squad' : kind === 'furniture' ? `desk:${id}` : id;
   $('#i-name').textContent = nameOf(id); $('#i-where').textContent = kind === 'furniture' || kind === 'sign' || kind === 'board' ? '' : whereIs(kind === 'rack' && tuckedIn(o) && !placed.racks.find(r => r.id === id).under ? 'sol' : o.on); $('#i-pic').replaceChildren(picture(imageOf(it))); $('#i-form').replaceChildren(...form);
   $('#i-see').onclick = () => flyZone(zone); $('#i-out').hidden = id === 'principal' || kind === 'sign' || !!o.tt; $('#i-out').onclick = out;
@@ -579,7 +580,11 @@ function ledForm(id, set) { // bandeau mural, ou sous un plateau
 function drawLamps() {
   const ids = lamps(), name = id => id === 'plafond' ? tl('Plafonnier (le soir)') : itemOf(layout, id).kind === 'furniture' ? tl`LED : ${nameOf(id)}` : nameOf(id);
   $('#l-list').replaceChildren(el('h3', { textContent: tl('Lumières') }), el('div', { className: 'line' }, el('button', { textContent: tl('Tout allumer'), onclick: () => turn(ids, true) }), el('button', { textContent: tl('Tout éteindre'), onclick: () => turn(ids, false) })),
-    el('div', { className: 'cams' }, ...ids.map(id => el('label', {}, el('input', { type: 'checkbox', checked: !dark(id), onchange: e => turn([id], e.target.checked) }), name(id)))));
+    el('div', { className: 'lamps' }, ...ids.map(id => el('div', {}, el('label', {}, el('input', { type: 'checkbox', checked: !dark(id), onchange: e => turn([id], e.target.checked) }), name(id)), powerRange(id, name(id))))));
+}
+function powerRange(id, label) { // bandeaux LED : leur propre réglage ; le reste : multiplicateur de l'intensité d'origine
+  const it = !LAMPS.includes(id) && itemOf(layout, id), led = it && (it.kind === 'furniture' ? ledOf(it.o) : it.o.led), max = led ? 100 : 200;
+  return Object.assign(el('input', { type: 'range' }), { min: 10, max, step: 5, value: Math.round((led ? led.k : power(id)) * 100), ariaLabel: `${tl('Luminosité')} : ${label}`, onchange: e => change(n => { if (led) itemOf(n, id).o.led = { ...led, k: e.target.value / 100 }; else n.power = { ...n.power, [id]: e.target.value / 100 }; }) });
 }
 function drawPlan() {
   if ($('#plan').hidden) return; if (pick3d && (!itemOf(layout, pick3d) || away(itemOf(layout, pick3d).o))) pick3d = null; const keep = [...$('#plan').querySelectorAll('button, input, select')], i = keep.indexOf(document.activeElement), y = $('#p-all').scrollTop;
@@ -599,7 +604,7 @@ function frameItem() { const t = things.get(pick3d); mark.visible = !!t && !phot
 // Pièce : murs, plateaux, lumière, qualité
 function drawRoom() {
   const wall = field(tl('Murs'), 'color', roomPrefs.wall || '#74827e', e => Object.assign(e, { onchange: () => setRoom({ wall: e.value }) })), list = o => Object.entries(o).map(([k, v]) => [k, v.name || v]);
-  $('#s-list').replaceChildren(wall, ...(roomPrefs.wall ? [el('button', { textContent: tl('Murs d’origine'), onclick: () => setRoom({ wall: '' }) })] : []), choice(tl('Plateaux'), list(TOPS), roomPrefs.top, top => setRoom({ top })), choice(tl('Lumière'), list(LIGHTS), roomPrefs.light, light => setRoom({ light })), choice(tl('Qualité'), list(QUALITY), roomPrefs.quality, quality => setRoom({ quality })), el('p', { className: 'hint', textContent: tl('Haute : plus net, demande une bonne carte graphique. Légère : pour un téléphone ou une tablette.') }));
+  $('#s-list').replaceChildren(wall, ...(roomPrefs.wall ? [el('button', { textContent: tl('Murs d’origine'), onclick: () => setRoom({ wall: '' }) })] : []), choice(tl('Plateaux'), list(TOPS), roomPrefs.top, top => setRoom({ top })), choice(tl('Lumière'), list(LIGHTS), roomPrefs.light, light => setRoom({ light })), field(tl('Luminosité générale'), 'range', 0, i => Object.assign(i, { min: 40, max: 160, step: 5, value: Math.round(roomPrefs.bright * 100), onchange: () => setRoom({ bright: i.value / 100 }) })), choice(tl('Qualité'), list(QUALITY), roomPrefs.quality, quality => setRoom({ quality })), el('p', { className: 'hint', textContent: tl('Haute : plus net, demande une bonne carte graphique. Légère : pour un téléphone ou une tablette.') }));
 }
 $('#p-undo').onclick = () => undo(past, future); $('#p-redo').onclick = () => undo(future, past); $('#p-auto').onclick = () => { if (arrange(tidy(structuredClone(layout)), 'all')) toast(tl('Atelier rangé. « Annuler » remet comme avant.')); };
 $('#i-back').onclick = () => { pick3d = null; drawPlan(); };
@@ -627,7 +632,7 @@ async function resume() {
   const n = adopt(r.layout, stock(hass()).racks); if (!valid(n)) return; await loadFonts(fontsIn(n)); if (carry || past.length || !arrange(n, null, null, 'sync')) return; localStorage.setItem('maj', r.at);
   if (r.tables && typeof r.tables === 'object') { localStorage.setItem('tables-ha', JSON.stringify(r.tables)); spools.filter(s => s.data.slot.startsWith('table')).forEach(remove); told = ''; readHa(); } // les bobines posées sur les tables reprennent leur place
   if (WORLDS[r.world] && r.world !== $('#world').value) { $('#world').value = r.world; localStorage.setItem('univers', r.world); dress(); }
-  const p = r.room || {}, ok = {}; if (p.wall === '' || /^#[0-9a-f]{6}$/i.test(p.wall)) ok.wall = p.wall; for (const [k, t] of [['top', TOPS], ['light', LIGHTS]]) if (Object.hasOwn(t, p[k])) ok[k] = p[k]; setRoom(ok, true); // la qualité dépend de l'appareil : elle ne se partage pas
+  const p = r.room || {}, ok = {}; if (p.wall === '' || /^#[0-9a-f]{6}$/i.test(p.wall)) ok.wall = p.wall; if (p.bright >= 0.4 && p.bright <= 1.6) ok.bright = p.bright; for (const [k, t] of [['top', TOPS], ['light', LIGHTS]]) if (Object.hasOwn(t, p[k])) ok[k] = p[k]; setRoom(ok, true); // la qualité dépend de l'appareil : elle ne se partage pas
 }
 
 // ── Souris : clic = fiche, glisser = déplacer. Panneau « Aménager » ouvert, tout se déplace ; fermé, les bobines et les appareils ──
@@ -853,8 +858,9 @@ const UNLINKED = { status: 'Non reliée', pct: null, left: null }; // imprimante
 let sensed = '';
 function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de démonstration
   const envs = inHa ? h ? probes(h, layout.racks) : {} : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
-  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`étage ${String.fromCharCode(65 + z.l)}`}`) + (z.d === null ? '' : ` · ${tl`rang ${z.d + 1}`}`), z.why])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
-  $('#probes').replaceChildren(...bad.map(([level, name, why]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }))));
+  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`étage ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`rang ${z.d + 1}`}`), z.why])).concat(spools.filter(s => s.data.mismatch).map(s => ['warn', tl`Bobine incohérente : ${s.data.name}`, tl`L’imprimante voit ${s.data.mismatch.material}`, s.data.mismatch.suggestions])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
+  $('#probes').replaceChildren(...bad.map(([level, name, why, others]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }),
+    ...(others?.length ? [el('small', { textContent: tl('En stock :') }), ...others.map(x => { const b = el('button', { textContent: `${x.name} · ${x.material} · ${Math.round(x.weight ?? 0)} g${x.match ? '' : ` (${tl('autre couleur')})`}`, onclick: () => { const s = spools.find(s => s.data.id === x.uid); if (s) select(s); } }); b.style.borderLeft = `10px solid ${x.color}`; return b; })] : []))));
 }
 function seek(h, m, l) { // vraie pièce en cours : le fichier arrive parfois après le début, on réessaie chaque minute
   if (l?.off) return; const job = l?.task && l.layers ? [l.id, l.task, l.layers].join('|') : ''; if (job !== m.job) { Object.assign(m, { job, tries: 0, next: 0 }); m.setReal(null); }

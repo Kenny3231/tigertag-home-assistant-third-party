@@ -422,4 +422,9 @@ export default {
   "Sous : {0}": "位于 {0} 下方",
   "{0} est trop grand pour passer sous {1}": "{0} 太大，放不到 {1} 下面",
   "Pas assez de place sous {0}": "{0} 下面没有足够空间",
+  "Luminosité générale": "整体亮度",
+  "Bobine incohérente : {0}": "料盘不一致：{0}",
+  "L’imprimante voit {0}": "打印机识别为 {0}",
+  "En stock :": "库存：",
+  "autre couleur": "其他颜色",
 };
