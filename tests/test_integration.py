@@ -1,6 +1,7 @@
 """Tests d'intégration HA : setup, migration, config flow, services, API mobile."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -10,7 +11,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 from custom_components.tigertag.api import TigerTagApiClientError
 from custom_components.tigertag.api import TigerTagApiClientAuthenticationError
@@ -421,6 +423,30 @@ async def test_slot_mismatch_follows_printer(hass: HomeAssistant, mock_api, conf
     hass.states.async_set(tray, "Empty", {"empty": True})
     await hass.async_block_till_done()
     assert "slot_mismatch" not in hass.states.get(entity_id).attributes
+
+
+@pytest.mark.parametrize("applied", [True, False])
+async def test_mismatch_after_assignment(hass: HomeAssistant, mock_api, config_entry, applied: bool) -> None:
+    """L'imprimante revient à son ancien filament (applied), ou ne prend jamais la bobine : l'alerte sort."""
+    tray, entity_id = "sensor.a1_externalspool_bobine_externe", f"sensor.tigertag_{WHITE.lower()}"
+    await _setup(hass, config_entry)
+    async_mock_service(hass, "bambu_lab", "set_filament")
+    spool = hass.states.get(entity_id).attributes
+    old = {"type": "PEEK", "color": "#123456FF", "empty": False}
+    hass.states.async_set(tray, "x", old)
+    await hass.services.async_call(DOMAIN, "set_bambu_ams_filament", {"uid": WHITE, "tray_entity_id": tray}, blocking=True)
+    await hass.async_block_till_done()
+    assert "slot_mismatch" not in hass.states.get(entity_id).attributes   # l'imprimante n'a pas encore répondu
+
+    if applied:
+        hass.states.async_set(tray, "x", {"type": spool["material"], "color": spool["color_hex"], "empty": False})
+        await hass.async_block_till_done()
+        assert "slot_mismatch" not in hass.states.get(entity_id).attributes
+        hass.states.async_set(tray, "x", old)
+    else:
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).attributes["slot_mismatch"]["material"] == "PEEK"
 
 
 async def test_mismatch_suggests_spools_from_stock(hass: HomeAssistant, mock_api, config_entry) -> None:

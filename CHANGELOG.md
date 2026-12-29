@@ -38,6 +38,7 @@ Reprend les ajouts de la version 3.9.4.
 - Mêmes mots que Tiger Studio : « Rangée », « Colonne » et « Profondeur » remplacent « Étage / Niveau », « Position » et « Rang ».
 
 ### Corrections
+- Alerte « bobine incohérente » : elle s'affiche aussi quand l'imprimante change de filament, ou refuse la bobine, dans les 30 secondes qui suivent l'assignation.
 - Le premier chargement n'échoue plus quand les imprimantes ne peuvent pas être lues.
 - Racks profonds : le fond est décalé vers la droite, comme dans Tiger Studio, et les cases vides ne se mélangent plus.
 - Un nom de rangée long ne déborde plus sur la première case.
