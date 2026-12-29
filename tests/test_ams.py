@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -332,3 +332,14 @@ def test_unreadable_unit_index() -> None:
     assert studio_printers_summary(printers, {})[0]["units"][0]["index"] == 0
     assert printer_links("bambulab", printers[0])[0]["tag_uid"] == WHITE
     assert find_firestore_printer_slot(printers, SLOT_1) is None
+
+
+async def test_unreachable_printer_refuses_spool(hass: HomeAssistant, mock_api, config_entry) -> None:
+    """Imprimante injoignable : chargement refusé, la bobine reste à sa place."""
+    ext = "sensor.a1_externalspool_bobine_externe"
+    hass.states.async_set(ext, "unavailable", {"restored": True})
+    await _setup(hass, config_entry)
+    with pytest.raises(ServiceValidationError, match="hors ligne"):
+        await hass.services.async_call(
+            DOMAIN, "set_bambu_ams_filament", {"uid": RED, "tray_entity_id": ext}, blocking=True)
+    assert config_entry.runtime_data.get_location(RED) is None
