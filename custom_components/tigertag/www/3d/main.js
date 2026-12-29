@@ -27,7 +27,7 @@ import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
 import { hass, printers as readPrinters, match, duration, working, trays, stock, owned, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
 import { glassMeshes, ROD } from './parts.js';
 import { drawProbes, pulse } from './sondes.js';
-import { roomEnvironment } from './textures.js';
+import { roomEnvironment, label } from './textures.js';
 import { tl, num, hm, lang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
@@ -261,7 +261,7 @@ const css = d => d.colors ? `linear-gradient(135deg, ${d.colors.join(',')})` : d
 const blocks = () => [...racks.values()].flatMap(r => r.blocks), blockAt = () => { const o = ray.intersectObjects(blocks().filter(b => b.visible), true)[0]?.object; return o ? o.parent.userData.slot : null; };
 function refresh() {
   blocks().forEach(b => { b.visible = !at(b.userData.slot.id); }); // une bobine posée là malgré tout reste visible
-  compact(); drawPhantoms();
+  compact(); drawPhantoms(); drawWarns();
   const q = plain($('#search').value.trim());
   matches = q || filter || zone ? spools.filter(s => FILTERS[filter][1](s.data) && inZone(s.data) && plain(`${s.data.name} ${s.data.brand} ${s.data.material} ${slotById.get(s.data.slot).label}`).includes(q)) : null;
   [...$('#filters').children].forEach((b, i) => b.setAttribute('aria-pressed', i === filter));
@@ -278,6 +278,23 @@ function drawPhantoms() {
     const m = new THREE.Mesh(phantomGeo, new THREE.MeshStandardMaterial({ color: s.data.color, roughness: 0.6, transparent: true, opacity: 0.5, depthWrite: false })), r = restPose({ radius: 1, flanged: true }, slotById.get(s.data.from));
     m.position.copy(r.p); m.quaternion.copy(r.q); Object.assign(m.userData, { spool: s, rest: r.p, slot: slotById.get(s.data.from) }); m.visible = !photo; scene.add(m); glassMeshes.push(m); return m;
   });
+}
+// Bobine incohérente : un ⚠ au-dessus de l'emplacement où l'imprimante voit autre chose que la bobine TigerTag
+const isWrong = s => !!s.data.mismatch && (!!s.data.where || !!slotById.get(s.data.slot)?.ams), placeOf = s => s.data.where || slotById.get(s.data.slot).label;
+let warns = [], warnTex = null;
+const warnSpot = sl => restPose({ radius: 1, flanged: true }, sl).p.add(new THREE.Vector3(0, 1.75, 0));
+function drawWarns() {
+  warnTex ??= label(128, 128, c => { c.lineJoin = 'round'; c.beginPath(); c.moveTo(64, 20); c.lineTo(112, 104); c.lineTo(16, 104); c.closePath(); c.shadowColor = '#f59e0b'; c.shadowBlur = 14; c.lineWidth = 14; c.strokeStyle = c.fillStyle = '#f59e0b'; c.stroke(); c.shadowBlur = 0; c.fill(); c.fillStyle = '#14181a'; c.fillRect(58, 44, 12, 32); c.fillRect(58, 84, 12, 12); });
+  warns.forEach(m => { scene.remove(m); m.material.dispose(); glassMeshes.splice(glassMeshes.indexOf(m), 1); });
+  warns = spools.filter(s => isWrong(s) && slotById.get(s.data.slot).ams).map(s => { // toujours visible, même derrière un couvercle
+    const sl = slotById.get(s.data.slot), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: warnTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    m.renderOrder = 10; Object.assign(m.userData, { slot: sl, spool: s }); m.position.copy(warnSpot(sl)); m.scale.setScalar(0.85); m.material.color.setRGB(1.6, 0.9, 0.3); m.visible = !photo; scene.add(m); glassMeshes.push(m); return m;
+  });
+}
+// ce que l'imprimante voit, avec sa couleur, puis les bobines en stock qui iraient
+function wrongInfo({ material, color, suggestions }) {
+  const seen = el('span', { className: 'seen', textContent: tl`L’imprimante voit ${material}` }); if (color) { const i = el('i', { title: color }); i.style.background = color; seen.append(i); }
+  return [seen, ...(suggestions?.length ? [el('small', { textContent: tl('En stock :') }), ...suggestions.map(x => { const b = el('button', { textContent: `${x.name} · ${x.material} · ${Math.round(x.weight ?? 0)} g${x.match ? '' : ` (${tl('autre couleur')})`}`, onclick: () => { const s = spools.find(s => s.data.id === x.uid); if (s) select(s); } }); b.style.borderLeft = `10px solid ${x.color}`; return b; })] : [])];
 }
 const phantomAt = () => ray.intersectObjects(phantoms, false)[0]?.object.userData.spool || null; // après pick(), qui oriente le rayon
 // bulle au survol, comme en vue Racks
@@ -307,6 +324,7 @@ function fillCard() {
   $('#c-swatch').style.background = css(d); $('#c-name').textContent = d.name; $('#c-sub').textContent = `${d.brand} · ${d.material}${d.fake ? ` · ${tl('poids fictif')}` : ''}`;
   const cap = d.cap || 1000; g.textContent = ' ' + tl`g sur ${cap}`; $('#c-weight').replaceChildren(String(d.weight), g); $('#c-range').max = cap; $('#c-range').value = d.weight; $('#c-img').hidden = !d.img; if (d.img) $('#c-img').src = d.img;
   const back = d.from && slotById.get(d.from); $('#c-back').hidden = !back || !!at(d.from); if (back) $('#c-back').textContent = tl`Remettre à sa place : ${back.label}`;
+  const wrong = isWrong(selected); $('#c-wrong').hidden = !wrong; $('#c-wrong').replaceChildren(...(wrong ? [el('b', { textContent: `⚠ ${tl`Bobine incohérente : ${placeOf(selected)}`}` }), ...wrongInfo(d.mismatch)] : []));
   if (d.unknown) $('#c-weight').textContent = tl('Poids inconnu'); $('#c-range').disabled = real; $('#c-slot').disabled = real && noTag(selected);
   const loaded = slotById.get(d.slot).ams && !noTag(selected) && (!real || !!entityOf[d.slot]); $('#c-prof').hidden = !loaded; if (loaded) listProfiles($('#c-profile'), selected, d.slot); $('#c-nozzle').textContent = d.nozzle + ' °C'; $('#c-bed').textContent = d.bed + ' °C';
   $('#c-slot').replaceChildren(...slots.filter(s => !s.locked && (s.id === d.slot || (!at(s.id) && reachable(s) && !why(selected, s)))).map(s => new Option(s.label, s.id, false, s.id === d.slot)));
@@ -800,7 +818,7 @@ function step(dt) {
   moving = false; settle();
   if (gliding) { // l'aménagement glisse vers ses nouvelles places, bobines comprises
     gliding = glide(calm ? 9 : dt); moving = stale = true; const t = things.get(pick3d); if (t && mark.visible) mark.position.copy(t.group.position).add(mark.userData.off);
-    for (const s of spools) if (!s.path && s !== dragging && s !== selected) { const sl = slotById.get(s.data.slot); s.group.position.copy(restPose(s, sl).p).add(slide(sl)); } phantoms.forEach(m => m.position.copy(m.userData.rest).add(slide(m.userData.slot)));
+    for (const s of spools) if (!s.path && s !== dragging && s !== selected) { const sl = slotById.get(s.data.slot); s.group.position.copy(restPose(s, sl).p).add(slide(sl)); } phantoms.forEach(m => m.position.copy(m.userData.rest).add(slide(m.userData.slot))); warns.forEach(m => m.position.copy(warnSpot(m.userData.slot)).add(slide(m.userData.slot)));
   }
   for (const s of spools) {
     if (s === dragging && s.goal) { s.group.position.lerp(s.goal, 1 - Math.exp(-dt * 18)); s.group.quaternion.slerp(outPose(s).q, 1 - Math.exp(-dt * 10)); continue; }
@@ -814,6 +832,7 @@ function step(dt) {
     if (next !== cur) { pv.obj.rotation[pv.axis] = next; moving = true; stale = true; }
   }
   for (const m of machines) { if (m.signal(dt, time)) moving = stale = true; alive ||= !!m.sign && !calm; }
+  warns.forEach(m => { m.visible = !photo && m.userData.spool !== selected; m.scale.setScalar(calm ? 0.85 : 0.82 + 0.06 * Math.sin(time * 3.5)); }); if (warns.length && !calm && !photo) alive = true;
   if (pulse(time, photo)) alive = true; if (photo) return; glimmer(); alive ||= !calm && leds.some(q => q.on && q.led.fx !== 'fixe');
   // la première bobine présente alimente la pièce ; sortie de l'AMS pour être regardée, elle met l'impression en pause
   for (const m of machines) {
@@ -862,9 +881,9 @@ const UNLINKED = { status: 'Non reliée', pct: null, left: null }; // imprimante
 let sensed = '';
 function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de démonstration
   const envs = inHa ? h ? probes(h, layout.racks) : {} : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
-  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`rangée ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`profondeur ${z.d + 1}`}`), z.why])).concat(spools.filter(s => s.data.mismatch).map(s => ['warn', tl`Bobine incohérente : ${s.data.name}`, tl`L’imprimante voit ${s.data.mismatch.material}`, s.data.mismatch.suggestions])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
-  $('#probes').replaceChildren(...bad.map(([level, name, why, others]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }),
-    ...(others?.length ? [el('small', { textContent: tl('En stock :') }), ...others.map(x => { const b = el('button', { textContent: `${x.name} · ${x.material} · ${Math.round(x.weight ?? 0)} g${x.match ? '' : ` (${tl('autre couleur')})`}`, onclick: () => { const s = spools.find(s => s.data.id === x.uid); if (s) select(s); } }); b.style.borderLeft = `10px solid ${x.color}`; return b; })] : []))));
+  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`rangée ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`profondeur ${z.d + 1}`}`), z.why])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), wrong = spools.filter(isWrong), sig = JSON.stringify([bad, wrong.map(s => [s.data.id, s.data.name, placeOf(s), s.data.mismatch])]); if (sig === sensed) return; sensed = sig;
+  $('#probes').replaceChildren(...bad.map(([level, name, why]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }))),
+    ...wrong.map(s => el('li', {}, el('button', { className: 'go', onclick: () => select(s) }, el('b', { textContent: `⚠ ${tl`Bobine incohérente : ${s.data.name}`}` }), el('span', { textContent: placeOf(s) })), ...wrongInfo(s.data.mismatch))));
 }
 function seek(h, m, l) { // vraie pièce en cours : le fichier arrive parfois après le début, on réessaie chaque minute
   if (l?.off) return; const job = l?.task && l.layers ? [l.id, l.task, l.layers].join('|') : ''; if (job !== m.job) { Object.assign(m, { job, tries: 0, next: 0 }); m.setReal(null); }

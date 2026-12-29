@@ -17,6 +17,9 @@ Reprend les ajouts de la version 3.9.4.
 - Atelier 3D : les racks s'allument à la couleur choisie dans Tiger Studio et affichent les noms de rangées et de colonnes définis dans Studio.
 - Atelier 3D : intensité réglable pour chaque lumière et chaque néon, dans la fiche de l'objet ou dans « Aménager » → « Pièce », et une « Luminosité générale ».
 - Atelier 3D : l'alerte « bobine incohérente » apparaît avec les alertes de sondes, avec les bobines en stock à la place.
+- Atelier 3D : un ⚠ orange signale au-dessus de l'AMS ou de la bobine externe l'emplacement incohérent.
+- Atelier 3D : l'alerte nomme l'imprimante et l'emplacement, montre la couleur vue par l'imprimante, et un clic dessus amène la caméra sur la bobine.
+- Atelier 3D : l'alerte et les bobines proposées figurent aussi dans la fiche de la bobine.
 
 ---
 
