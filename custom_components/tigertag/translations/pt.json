@@ -115,6 +115,29 @@
         }
       }
     },
+    "set_printer_slot": {
+      "name": "Carregar uma bobina numa impressora do Tiger Studio",
+      "description": "Atribui uma bobina a uma ranhura de uma impressora declarada no Tiger Studio (todas as marcas).",
+      "fields": {
+        "uid": {
+          "name": "UID da bobina"
+        },
+        "brand": {
+          "name": "Marca (coleção do Studio)",
+          "description": "ex.: creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+        },
+        "printer_id": {
+          "name": "ID da impressora no Studio"
+        },
+        "unit_id": {
+          "name": "ID da unidade",
+          "description": "ex.: ext, cfs_0, ace_0"
+        },
+        "slot_index": {
+          "name": "Índice da ranhura (a partir de 0)"
+        }
+      }
+    },
     "set_spool_rack": {
       "name": "Definir a estante de uma bobina",
       "description": "Associa uma bobina a uma estante de armazenamento no Firestore, com a linha e a coluna. Retira automaticamente a bobina que ocupa o lugar e aplica a alteração à etiqueta gémea, se existir.",

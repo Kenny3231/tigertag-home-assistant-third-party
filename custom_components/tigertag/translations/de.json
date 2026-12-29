@@ -115,6 +115,29 @@
         }
       }
     },
+    "set_printer_slot": {
+      "name": "Spule in einen Tiger-Studio-Drucker laden",
+      "description": "Weist eine Spule einem Slot eines in Tiger Studio angelegten Druckers zu (alle Marken).",
+      "fields": {
+        "uid": {
+          "name": "Spulen-UID"
+        },
+        "brand": {
+          "name": "Marke (Studio-Sammlung)",
+          "description": "z. B. creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+        },
+        "printer_id": {
+          "name": "Studio-Drucker-ID"
+        },
+        "unit_id": {
+          "name": "Einheiten-ID",
+          "description": "z. B. ext, cfs_0, ace_0"
+        },
+        "slot_index": {
+          "name": "Slot-Index (ab 0)"
+        }
+      }
+    },
     "set_spool_rack": {
       "name": "Regal einer Spule festlegen",
       "description": "Ordnet eine Spule mit Reihe und Spalte einem Lagerregal in Firestore zu. Entfernt automatisch die Spule, die den Platz bisher belegt, und überträgt die Änderung auf den Zwillings-Tag, falls vorhanden.",

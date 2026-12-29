@@ -115,6 +115,29 @@
         }
       }
     },
+    "set_printer_slot": {
+      "name": "将料盘装入 Tiger Studio 打印机",
+      "description": "将料盘分配到 Tiger Studio 中登记的打印机槽位（所有品牌）。",
+      "fields": {
+        "uid": {
+          "name": "料盘 UID"
+        },
+        "brand": {
+          "name": "品牌（Studio 集合）",
+          "description": "例如：creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+        },
+        "printer_id": {
+          "name": "Studio 打印机 ID"
+        },
+        "unit_id": {
+          "name": "单元 ID",
+          "description": "例如：ext, cfs_0, ace_0"
+        },
+        "slot_index": {
+          "name": "槽位索引（从 0 开始）"
+        }
+      }
+    },
     "set_spool_rack": {
       "name": "设置料盘所在货架",
       "description": "将料盘分配到 Firestore 中的存储货架，并指定行和列。自动移出该位置上原有的料盘，如有孪生标签也会同步。",

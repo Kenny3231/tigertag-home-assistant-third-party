@@ -115,6 +115,29 @@
         }
       }
     },
+    "set_printer_slot": {
+      "name": "Carregar um carretel em uma impressora do Tiger Studio",
+      "description": "Atribui um carretel a um slot de uma impressora cadastrada no Tiger Studio (todas as marcas).",
+      "fields": {
+        "uid": {
+          "name": "UID do carretel"
+        },
+        "brand": {
+          "name": "Marca (coleção do Studio)",
+          "description": "ex.: creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+        },
+        "printer_id": {
+          "name": "ID da impressora no Studio"
+        },
+        "unit_id": {
+          "name": "ID da unidade",
+          "description": "ex.: ext, cfs_0, ace_0"
+        },
+        "slot_index": {
+          "name": "Índice do slot (a partir de 0)"
+        }
+      }
+    },
     "set_spool_rack": {
       "name": "Definir a estante de um carretel",
       "description": "Associa um carretel a uma estante de armazenamento no Firestore, com linha e coluna. Remove automaticamente o carretel que ocupa o espaço e aplica a alteração à tag gêmea, se houver.",

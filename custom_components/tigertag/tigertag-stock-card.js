@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b12-2";
-import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b12-2";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b13";
+import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b13";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Achats & Stock TigerTag (lecture seule) : KPIs valeur/stock, onglets À racheter, Panier, Listes et Balances TigerScale + éditeur visuel.
 const DEFAULT_TITLE = "Achats & Stock";

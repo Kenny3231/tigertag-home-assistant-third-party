@@ -7,6 +7,29 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b13] — 2026-12-29 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+Reprend les ajouts de la version 3.9.5.
+
+### Ajouts
+- Atelier 3D : un scan NFC amène la caméra sur la bobine et ouvre sa fiche.
+- Atelier 3D : filtres par matière du stock, par rack ou imprimante, et « ★ Favoris ». Le seuil de stock faible est celui réglé dans Home Assistant.
+- Atelier 3D : un bandeau prévient quand des bobines non rangées ne tiennent plus sur les tables.
+- Atelier 3D : réglage « Reliée à » dans la fiche d'une imprimante : automatique, imprimante Home Assistant, imprimante Tiger Studio ou aucune.
+- Atelier 3D : les imprimantes d'autres marques reliées à Tiger Studio montrent leurs bobines chargées et acceptent le glisser-déposer. Une bobine chargée dans une imprimante absente de la pièce indique où elle se trouve.
+- Atelier 3D : sondes de température et d'humidité des imprimantes et des AMS, avec écrans et alertes. Celles des racks et des imprimantes se règlent aussi depuis « Aménager ».
+- Atelier 3D : réglage « Animations » dans « Aménager » → « Pièce », pour garder les effets lumineux même si l'appareil réduit les animations.
+
+### Modifications
+- Atelier 3D : un double-clic revient à la vue de l'atelier.
+- Atelier 3D : un clic sur un ordinateur portable ou une télé zoome toujours sur l'écran, même éteint.
+- Atelier 3D : hors « Aménager », seules les bobines se déplacent.
+- Atelier 3D : « Ajouter », « Pièce » et « Mon atelier » ferment la fiche d'objet ouverte.
+
+---
+
 ## [3.10.0b12] — 2026-12-29 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
@@ -20,6 +43,17 @@ Reprend les ajouts de la version 3.9.4.
 - Atelier 3D : un ⚠ orange signale au-dessus de l'AMS ou de la bobine externe l'emplacement incohérent.
 - Atelier 3D : l'alerte nomme l'imprimante et l'emplacement, montre la couleur vue par l'imprimante, et un clic dessus amène la caméra sur la bobine.
 - Atelier 3D : l'alerte et les bobines proposées figurent aussi dans la fiche de la bobine.
+
+---
+
+## [3.9.5] — 2026-12-29
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Ajouts
+- Nouvelle carte `custom:tigertag-stock-card` « Achats & Stock » : valeur du stock, bobines à racheter, panier, listes et balances TigerScale (batterie, version du firmware). Trois affichages dans l'éditeur visuel (« Vue par onglets », « Tout afficher », « Compact (KPIs uniquement) ») et fond coloré en option.
+- Nouveau service `tigertag.set_printer_slot` : charge une bobine dans n'importe quelle imprimante déclarée dans Tiger Studio, toutes marques. La bobine quitte son rack, et la bobine remplacée retourne à sa place si elle est libre.
+- Nouvel attribut `studio_printers` sur `sensor.tigertag_statistiques` : imprimantes Tiger Studio, unités et bobines chargées. Il n'est pas enregistré dans l'historique.
 
 ---
 

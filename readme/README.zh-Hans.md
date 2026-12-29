@@ -117,6 +117,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 在 **UI 模式**下，资源会自动注册。
@@ -131,6 +133,7 @@ lovelace:
 | `custom:tigertag-trophies-card` | 奖杯图册（社交选项） |
 | `custom:tigertag-social-card` | 个人资料、好友、请求、通知（社交选项） |
 | `custom:tigertag-squad-card` | TigerSquad 徽章（社交选项） |
+| `custom:tigertag-stock-card` | 采购与库存：库存价值、待补货、购物车、清单、TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -287,6 +290,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+将料盘装入 Tiger Studio 中登记的任意打印机槽位（所有品牌）。自动将料盘从其货架上移除；被替换的料盘会回到原货架位置（如果该位置空闲）。标识符见 `sensor.tigertag_statistiques` 的 `studio_printers` 属性。
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

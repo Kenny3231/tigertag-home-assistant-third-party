@@ -117,6 +117,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 W **trybie UI** zasób jest rejestrowany automatycznie.
@@ -131,6 +133,7 @@ W **trybie UI** zasób jest rejestrowany automatycznie.
 | `custom:tigertag-trophies-card` | Album trofeów (opcja społecznościowa) |
 | `custom:tigertag-social-card` | Profil, znajomi, zaproszenia, powiadomienia (opcja społecznościowa) |
 | `custom:tigertag-squad-card` | Odznaka TigerSquad (opcja społecznościowa) |
+| `custom:tigertag-stock-card` | Zakupy i zapas: wartość zapasu, szpule do zamówienia, koszyk, listy, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -287,6 +290,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Ładuje szpulę do slotu dowolnej drukarki dodanej w Tiger Studio (wszystkie marki). Automatycznie zdejmuje szpulę z regału; zastąpiona szpula wraca na swoje miejsce w regale, jeśli jest wolne. Identyfikatory znajdują się w atrybucie `studio_printers` czujnika `sensor.tigertag_statistiques`.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

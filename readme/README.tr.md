@@ -117,6 +117,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 **UI modunda** kaynak otomatik olarak kaydedilir.
@@ -131,6 +133,7 @@ lovelace:
 | `custom:tigertag-trophies-card` | Kupa albümü (sosyal seçenek) |
 | `custom:tigertag-social-card` | Profil, arkadaşlar, istekler, bildirimler (sosyal seçenek) |
 | `custom:tigertag-squad-card` | TigerSquad rozeti (sosyal seçenek) |
+| `custom:tigertag-stock-card` | Alışveriş ve stok: stok değeri, yeniden sipariş listesi, sepet, listeler, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -287,6 +290,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Bir makarayı Tiger Studio'da tanımlı herhangi bir yazıcının yuvasına yükler (tüm markalar). Makarayı rafından otomatik olarak çıkarır; değiştirilen makara, yeri boşsa rafına geri döner. Kimlikler `sensor.tigertag_statistiques` varlığının `studio_printers` özniteliğindedir.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

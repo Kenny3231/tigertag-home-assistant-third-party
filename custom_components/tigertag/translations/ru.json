@@ -115,6 +115,29 @@
         }
       }
     },
+    "set_printer_slot": {
+      "name": "Загрузить катушку в принтер Tiger Studio",
+      "description": "Назначает катушку в слот принтера, добавленного в Tiger Studio (все марки).",
+      "fields": {
+        "uid": {
+          "name": "UID катушки"
+        },
+        "brand": {
+          "name": "Марка (коллекция Studio)",
+          "description": "например: creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+        },
+        "printer_id": {
+          "name": "ID принтера в Studio"
+        },
+        "unit_id": {
+          "name": "ID блока",
+          "description": "например: ext, cfs_0, ace_0"
+        },
+        "slot_index": {
+          "name": "Индекс слота (с 0)"
+        }
+      }
+    },
     "set_spool_rack": {
       "name": "Указать стеллаж катушки",
       "description": "Назначает катушке стеллаж хранения в Firestore с рядом и столбцом. Автоматически освобождает занятое место и переносит изменение на парную метку, если она есть.",

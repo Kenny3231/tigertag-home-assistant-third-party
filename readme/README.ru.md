@@ -117,6 +117,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 В **режиме UI** ресурс регистрируется автоматически.
@@ -131,6 +133,7 @@ lovelace:
 | `custom:tigertag-trophies-card` | Альбом трофеев (социальная опция) |
 | `custom:tigertag-social-card` | Профиль, друзья, заявки, уведомления (социальная опция) |
 | `custom:tigertag-squad-card` | Значок TigerSquad (социальная опция) |
+| `custom:tigertag-stock-card` | Покупки и запас: стоимость запаса, катушки к заказу, корзина, списки, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -287,6 +290,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Загружает катушку в слот любого принтера, добавленного в Tiger Studio (все марки). Автоматически убирает катушку со стеллажа; заменённая катушка возвращается на своё место, если оно свободно. Идентификаторы находятся в атрибуте `studio_printers` датчика `sensor.tigertag_statistiques`.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`
