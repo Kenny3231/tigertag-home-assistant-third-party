@@ -124,7 +124,7 @@ def test_deep_rack_locks_and_slot_names() -> None:
     assert rack["depth_count"] == 2
     assert slot_locked(rack, 0, 1, 1) and not slot_locked(rack, 0, 1, 0)
     assert slot_locked(rack, 1, 0, 1)   # ancien format : colonne entière
-    assert slot_label(rack, 0, 2) == "PLA3"
+    assert slot_label(rack, 0, 2) == "PLA-3"
     assert slot_label(rack, 1, 2, 1) == "B7-3\u00b72"
     write = TigerTagApiClient._rack_fields("r1", 0, 1, 1)["rack"]["mapValue"]["fields"]
     assert write["depth"] == {"integerValue": "1"}

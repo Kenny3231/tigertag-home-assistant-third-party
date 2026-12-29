@@ -385,7 +385,7 @@ La tarjeta está disponible automáticamente tras la instalación.
 - Modos **🎨 Nivel** o **🖼️ Fotos**, niveles en escalera 3D, AMS / EXT. de las impresoras Bambu Lab (al soltar una bobina se abre la elección del perfil de filamento)
 - Menú **⚙️ Opciones**: estilo, posición de la zona «Sin ubicar» (arriba, abajo, izquierda, derecha), estadísticas mostradas, estanterías ocultas, bloqueo de huecos
 - **Gestionar estanterías**: desplazamiento con imantación, recolocación automática sin solapamiento, color por estantería e impresora
-- **Sondas y umbrales**: temperatura y humedad por estantería, nivel, fila, impresora o AMS, umbrales Atención / Alerta y efectos visuales
+- **Sondas y umbrales**: temperatura y humedad por estantería, fila, profundidad, impresora o AMS, umbrales Atención / Alerta y efectos visuales
 - Estos ajustes se guardan en Home Assistant y se comparten entre navegadores; los de un navegador se recuperan automáticamente si Home Assistant todavía no tiene ninguno
 
 ### Configuración YAML

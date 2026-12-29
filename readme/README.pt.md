@@ -385,7 +385,7 @@ O cartão fica automaticamente disponível após a instalação.
 - Modos **🎨 Nível** ou **🖼️ Fotos**, prateleiras em escada 3D, AMS / EXT. das impressoras Bambu Lab (largar uma bobina abre a escolha do perfil de filamento)
 - Menu **⚙️ Opções**: estilo, posição da zona «Não arrumadas» (em cima, em baixo, à esquerda, à direita), estatísticas apresentadas, estantes ocultas, bloqueio de slots
 - **Gerir estantes**: deslocação com alinhamento magnético, reposicionamento automático sem sobreposição, cor por estante e impressora
-- **Sensores e limites**: temperatura e humidade por estante, prateleira, fila, impressora ou AMS, limites Atenção / Alerta e efeitos visuais
+- **Sensores e limites**: temperatura e humidade por estante, linha, profundidade, impressora ou AMS, limites Atenção / Alerta e efeitos visuais
 - Estas definições são guardadas no Home Assistant e partilhadas entre navegadores; as de um navegador são recuperadas automaticamente se o Home Assistant ainda não tiver nenhumas
 
 ### Configuração YAML

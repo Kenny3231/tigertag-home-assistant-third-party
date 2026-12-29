@@ -44,7 +44,7 @@ export function buildRack(cfg) {
   const g = new THREE.Group(), slots = [], paint = cfg.color === 'blanc' ? whitePowder : M.powder;
   const add = (l, p, d, y, z, out) => { // un emplacement + sa plaque s'il est bloqué
     const x = t.at ? t.at(p, cfg.positions) : (p - (cfg.positions - 1) / 2) * t.pitch, key = `${l}:${p}:${d}`, locked = !!cfg.locked?.includes(key);
-    slots.push({ id: `${cfg.id}:${key}`, label: `${cfg.name} · ${levelName(cfg, l)}${cfg.levelNames?.[l] || cfg.posNames?.[p] ? ' ' : ''}${posName(cfg, p)}${d ? ` · ${tl`rang ${d + 1}`}` : ''}`, base: new THREE.Vector3(x, y, z), half: GAP, out: new THREE.Vector3(...out), locked });
+    slots.push({ id: `${cfg.id}:${key}`, label: `${cfg.name} · ${levelName(cfg, l)}-${posName(cfg, p)}${d ? ` · ${tl`profondeur ${d + 1}`}` : ''}`, base: new THREE.Vector3(x, y, z), half: GAP, out: new THREE.Vector3(...out), locked });
     if (!locked) return;
     const q = plate(g, 0.62, 1.5, x, y + ROD + 0.012, z + 0.02, (c, w, h) => { c.fillStyle = '#e2b01f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#1a1a1a'; c.lineWidth = w * 0.2; for (let k = -h; k < h * 2; k += w * 0.55) { c.beginPath(); c.moveTo(-9, k); c.lineTo(w + 9, k + w); c.stroke(); } }, 200);
     q.rotation.x = -Math.PI / 2; q.castShadow = true;

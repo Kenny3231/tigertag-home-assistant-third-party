@@ -117,7 +117,7 @@
     },
     "set_spool_rack": {
       "name": "设置料盘所在货架",
-      "description": "将料盘分配到 Firestore 中的存储货架，并指定层和位置。自动移出该位置上原有的料盘，如有孪生标签也会同步。",
+      "description": "将料盘分配到 Firestore 中的存储货架，并指定行和列。自动移出该位置上原有的料盘，如有孪生标签也会同步。",
       "fields": {
         "uid": {
           "name": "料盘 UID"
@@ -127,16 +127,16 @@
           "description": "货架的 Firestore ID（留空则将料盘从货架上移除）。"
         },
         "level": {
-          "name": "层",
-          "description": "货架中的层（0 = 第一层）。提供 rack_id 时必填。"
+          "name": "行",
+          "description": "货架中的行（0 = 第一行，显示为 A）。提供 rack_id 时必填。"
         },
         "position": {
-          "name": "位置",
-          "description": "层内位置（0 = 第一个位置，显示为 1）。提供 rack_id 时必填。锁定的位置会被拒绝。"
+          "name": "列",
+          "description": "行内的列（0 = 第一列，显示为 1）。提供 rack_id 时必填。锁定的位置会被拒绝。"
         },
         "depth": {
           "name": "深度",
-          "description": "深型货架中的排（0 = 最前排，默认）。"
+          "description": "深型货架中的纵深（0 = 最前，默认）。"
         }
       }
     },
@@ -185,10 +185,10 @@
           "name": "货架 ID"
         },
         "level": {
-          "name": "层（0 = A）"
+          "name": "行（0 = A）"
         },
         "position": {
-          "name": "位置（0 = 1）"
+          "name": "列（0 = 1）"
         },
         "depth": {
           "name": "深度（0 = 最前排）"

@@ -761,13 +761,14 @@ class TigerTagNfcCard extends HTMLElement {
   _levelName(rack, i)    { return String(rack?.level_labels?.[i] || "").trim() || String.fromCharCode(65 + i); }
   _positionName(rack, i) { return String(rack?.position_labels?.[i] || "").trim() || String(i + 1); }
 
-  // "Atelier · PLA3" (·2 = deuxième rang)
+  // "A-1", "PLA-3" (·2 = deuxième en profondeur), comme slot_label() côté Python
+  _slotCode(rack, l, p, d) { return `${this._levelName(rack, l)}-${this._positionName(rack, p)}${d ? "·" + (d + 1) : ""}`; }
+
+  // "Atelier · PLA-3"
   _roomText(s) {
     const rack = this._getRacks()[s.rack_id];
     if (!rack || s.rack_level === null || s.rack_position === null) return s.rack_name;
-    const a = this._levelName(rack, s.rack_level), b = this._positionName(rack, s.rack_position);
-    const dash = (/\d$/.test(a) && /^\d/.test(b)) || (/\p{L}$/u.test(a) && /^\p{L}/u.test(b)) ? "-" : "";
-    return `${s.rack_name} · ${a}${dash}${b}${s.rack_depth ? "·" + (s.rack_depth + 1) : ""}`;
+    return `${s.rack_name} · ${this._slotCode(rack, s.rack_level, s.rack_position, s.rack_depth)}`;
   }
 
   // Imprimante où Studio déclare la bobine chargée
@@ -2158,17 +2159,17 @@ class TigerTagNfcCard extends HTMLElement {
       ).join("");
     rackSec.appendChild(rackSel);
 
-    // Sélecteurs étage + position (visibles seulement si rack sélectionné)
+    // Sélecteurs rangée + colonne (visibles seulement si rack sélectionné)
     const rackPosRow = document.createElement("div");
     rackPosRow.style.cssText = "display:flex;gap:8px;margin-top:8px";
     rackPosRow.id = "tt-rack-pos-row";
 
-    // Sélecteur étage
+    // Sélecteur rangée
     const levelWrap = document.createElement("div");
     levelWrap.style.flex = "1";
     const levelLabel = document.createElement("div");
     levelLabel.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-bottom:3px";
-    levelLabel.textContent = this._t("Niveau");
+    levelLabel.textContent = this._t("Rangée");
     const levelSel = document.createElement("select");
     levelSel.className = "tt-loc-sel";
     levelSel.style.width = "100%";
@@ -2181,7 +2182,7 @@ class TigerTagNfcCard extends HTMLElement {
     posWrap.style.flex = "1";
     const posLabel = document.createElement("div");
     posLabel.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-bottom:3px";
-    posLabel.textContent = this._t("Position");
+    posLabel.textContent = this._t("Colonne");
     const posSel = document.createElement("select");
     posSel.className = "tt-loc-sel";
     posSel.style.width = "100%";
@@ -2197,7 +2198,7 @@ class TigerTagNfcCard extends HTMLElement {
     depthWrap.style.flex = "1";
     const depthLabel = document.createElement("div");
     depthLabel.style.cssText = posLabel.style.cssText;
-    depthLabel.textContent = this._t("Rang");
+    depthLabel.textContent = this._t("Profondeur");
     const depthSel = document.createElement("select");
     depthSel.className = "tt-loc-sel";
     depthSel.style.width = "100%";
@@ -2208,7 +2209,7 @@ class TigerTagNfcCard extends HTMLElement {
     // Déclaré ici pour être accessible depuis fillRackPos (avant la def du bouton)
     let _refreshAssignBtn = () => {};
 
-    // Remplit les sélecteurs étage/position selon le rack choisi
+    // Remplit les sélecteurs rangée/colonne selon le rack choisi
     // Avec indicateur vert (libre) / rouge (occupé) par position
     const fillRackPos = (rackId, depth) => {
       const rack = racks[rackId];

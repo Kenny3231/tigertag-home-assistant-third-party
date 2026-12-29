@@ -117,7 +117,7 @@
     },
     "set_spool_rack": {
       "name": "Makaranın rafını belirle",
-      "description": "Bir makarayı kat ve konum bilgisiyle bir Firestore depolama rafına atar. Yuvadaki mevcut makarayı otomatik olarak çıkarır ve varsa ikiz etikete de uygular.",
+      "description": "Bir makarayı satır ve sütun bilgisiyle bir Firestore depolama rafına atar. Yuvadaki mevcut makarayı otomatik olarak çıkarır ve varsa ikiz etikete de uygular.",
       "fields": {
         "uid": {
           "name": "Makara UID'si"
@@ -127,16 +127,16 @@
           "description": "Rafın Firestore kimliği (makarayı raftan çıkarmak için boş bırakın)."
         },
         "level": {
-          "name": "Kat",
-          "description": "Raftaki kat (0 = ilk kat). rack_id verilmişse zorunludur."
+          "name": "Satır",
+          "description": "Raftaki satır (0 = ilk satır, A olarak gösterilir). rack_id verilmişse zorunludur."
         },
         "position": {
-          "name": "Konum",
-          "description": "Kattaki konum (0 = ilk konum, 1 olarak gösterilir). rack_id verilmişse zorunludur. Kilitli yuvalar reddedilir."
+          "name": "Sütun",
+          "description": "Satırdaki sütun (0 = ilk sütun, 1 olarak gösterilir). rack_id verilmişse zorunludur. Kilitli yuvalar reddedilir."
         },
         "depth": {
           "name": "Derinlik",
-          "description": "Derin raflardaki sıra (0 = ön, varsayılan)."
+          "description": "Derin raflardaki derinlik (0 = ön, varsayılan)."
         }
       }
     },
@@ -185,10 +185,10 @@
           "name": "Raf kimliği"
         },
         "level": {
-          "name": "Kat (0 = A)"
+          "name": "Satır (0 = A)"
         },
         "position": {
-          "name": "Konum (0 = 1)"
+          "name": "Sütun (0 = 1)"
         },
         "depth": {
           "name": "Derinlik (0 = ön)"

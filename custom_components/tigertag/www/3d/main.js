@@ -460,8 +460,8 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const choice = (label, opts, value, fn) => { const s = el('select', { onchange: () => fn(s.value) }, ...opts.map(([v, n]) => new Option(n, v, false, v === value))); return el('label', {}, label, s); };
 const field = (label, type, value, on) => el('label', {}, label, on(el('input', { type, value })));
 const count = n => Array.from({ length: n }, (_, i) => [String(i + 1), String(i + 1)]);
-const ETAGE = n => n > 1 ? tl`${n} étages` : tl`${n} étage`, PLACE = n => n > 1 ? tl`${n} places` : tl`${n} place`, BOITE = n => n > 1 ? tl`${n} boîtes` : tl`${n} boîte`;
-const rackHint = o => o.depths > 1 ? tl`${ETAGE(o.levels)} × ${PLACE(o.positions)} × ${o.depths} rangs, réglé dans TigerTag` : tl`${ETAGE(o.levels)} × ${PLACE(o.positions)}, réglé dans TigerTag`, picture = k => el('img', { src: `assets/vignettes/${k}.webp`, alt: '', loading: 'lazy', draggable: false, onerror: e => { e.target.style.visibility = 'hidden'; } });
+const RANGEE = n => n > 1 ? tl`${n} rangées` : tl`${n} rangée`, COLONNE = n => n > 1 ? tl`${n} colonnes` : tl`${n} colonne`, BOITE = n => n > 1 ? tl`${n} boîtes` : tl`${n} boîte`;
+const rackHint = o => o.depths > 1 ? tl`${RANGEE(o.levels)} × ${COLONNE(o.positions)} × ${o.depths} en profondeur, réglé dans TigerTag` : tl`${RANGEE(o.levels)} × ${COLONNE(o.positions)}, réglé dans TigerTag`, picture = k => el('img', { src: `assets/vignettes/${k}.webp`, alt: '', loading: 'lazy', draggable: false, onerror: e => { e.target.style.visibility = 'hidden'; } });
 
 // Catalogue : tout ce qui peut entrer dans l'atelier
 const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], LIGHT = ['led', 'lampe'], isText = k => !!GEAR[k]?.text, isDecor = k => !!GEAR[k]?.decor, isScreen = k => k === 'tv' || Object.hasOwn(PORTABLES, k), ofGear = keep => Object.entries(GEAR).filter(([k]) => !isDecor(k) && !isScreen(k) && !LIGHT.includes(k) && TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
@@ -525,7 +525,7 @@ function drawItem() {
     if (!o.tt) { const name = el('input', { value: o.name, maxLength: 24, onchange: () => set(o => { o.name = name.value.trim() || o.name; }) }); form.push(el('label', {}, tl('Nom'), name)); }
     form.push(choice(tl('Modèle'), Object.entries(TYPES).filter(([k]) => (!o.tt || fits(k, o)) && (holds(k) || !layout.printers.some(p => p.on === id))).map(([k, v]) => [k, v.name]), o.type, v => set((o, n) => { const was = o.type; o.type = v; if (!o.tt) { ['levels', 'positions', 'depths'].forEach((k, i) => { o[k] = Math.min(o[k], TYPES[v].max[i]); }); const u = TYPES[v].per; if (u) o.positions = Math.max(1, Math.round(o.positions / u)) * u; } if (v === 'mural' && was !== v) rehome(o, 'mur'); else if (was === 'mural' && v !== was) rehome(o, 'sol'); if (!flatTop(v)) { n.racks.forEach(q => { if (q.on === id) rehome(q, 'sol'); }); n.gear.forEach(q => { if (q.on === id) Object.assign(q, { on: 'sol', x: 0, z: 6 }); }); } if (o.on !== 'sol' && plan(n, id).error) rehome(o, 'sol'); })), choice(tl('Place'), spots, o.on, v => set(o => rehome(o, v))));
     if (o.tt) form.push(el('p', { className: 'hint', textContent: rackHint(o) }));
-    else form.push(choice(tl('Étages'), count(max[0]), String(o.levels), v => set(o => { o.levels = +v; })), choice(tl('Places'), t.per ? count(max[1] / t.per).map(([k]) => [String(k * t.per), `${k * t.per} (${BOITE(+k)})`]) : count(max[1]), String(o.positions), v => set(o => { o.positions = +v; })), choice(tl('Rangs'), count(max[2]), String(o.depths), v => set(o => { o.depths = +v; })));
+    else form.push(choice(tl('Rangées'), count(max[0]), String(o.levels), v => set(o => { o.levels = +v; })), choice(tl('Colonnes'), t.per ? count(max[1] / t.per).map(([k]) => [String(k * t.per), `${k * t.per} (${BOITE(+k)})`]) : count(max[1]), String(o.positions), v => set(o => { o.positions = +v; })), choice(tl('Profondeur'), count(max[2]), String(o.depths), v => set(o => { o.depths = +v; })));
   }
   if (kind === 'gear') {
     const t = GEAR[o.type], live = (key, scale) => i => Object.assign(i, { oninput: () => { const g = gear.get(id); if (!g) return; if (scale) g.group.scale.setScalar(+i.value); else g.group.rotation.y = i.value * Math.PI / 180; stale = true; }, onchange: () => set(q => { q[key] = +i.value; }) });
@@ -558,7 +558,7 @@ function drawItem() {
     form.push(el('div', { className: 'hues' }, ...t.names.map((n, i) => { const k = i ? 'color2' : 'color'; return field(n, 'color', o[k] || t.c[i], e => Object.assign(e, { onchange: () => set(q => { q[k] = e.value; }) })); }), ...(o.color || o.color2 ? [el('button', { textContent: tl('D’origine'), onclick: () => set(q => { delete q.color; delete q.color2; }) })] : [])));
   }
   if (kind === 'furniture' && id !== 'principal') form.push(choice(tl('Modèle'), Object.entries(FURNITURE).map(([k, t]) => [k, t.name]), o.type, v => set(o => { o.type = v; })));
-  if (kind === 'furniture') form.push(...ledForm(id, set)); else if (o.type !== 'led' && hasLamp(id)) form.push(choice(tl('Lumière'), [['1', tl('Allumée')], ['', tl('Éteinte')]], dark(id) ? '' : '1', v => turn([id], !!v)));
+  if (kind === 'furniture') form.push(...ledForm(id, set)); else if (o.type !== 'led' && hasLamp(id)) form.push(choice(tl('Lumière'), [['1', tl('Allumée')], ['', tl('Éteinte')]], dark(id) ? '' : '1', v => turn([id], !!v)), ...(dark(id) ? [] : [el('label', {}, tl('Luminosité'), powerRange(id, nameOf(id)))]));
   if (kind === 'sign') form.push(el('button', { textContent: tl('Style, photo et niveau'), onclick: () => showSquad(true) }));
   // déplacement précis, au clavier ou au doigt
   const fixed = id === 'principal' || (kind === 'gear' && !placed.gear.some(g => g.id === id)), flat = kind === 'sign' || kind === 'board' || o.on === 'mur' || (kind === 'rack' && o.type === 'mural'), along = kind === 'furniture' || (kind === 'rack' && o.on === 'sol' && !flat), piled = kind === 'rack' && !!below(layout, o);
@@ -584,7 +584,11 @@ function drawLamps() {
 }
 function powerRange(id, label) { // bandeaux LED : leur propre réglage ; le reste : multiplicateur de l'intensité d'origine
   const it = !LAMPS.includes(id) && itemOf(layout, id), led = it && (it.kind === 'furniture' ? ledOf(it.o) : it.o.led), max = led ? 100 : 200;
-  return Object.assign(el('input', { type: 'range' }), { min: 10, max, step: 5, value: Math.round((led ? led.k : power(id)) * 100), ariaLabel: `${tl('Luminosité')} : ${label}`, onchange: e => change(n => { if (led) itemOf(n, id).o.led = { ...led, k: e.target.value / 100 }; else n.power = { ...n.power, [id]: e.target.value / 100 }; }) });
+  return Object.assign(el('input', { type: 'range' }), { min: 10, max, step: 5, value: Math.round((led ? led.k : power(id)) * 100), ariaLabel: `${tl('Luminosité')} : ${label}`,
+    oninput: e => { // visible pendant le réglage, enregistré au relâchement
+      const k = e.target.value / 100, q = leds.find(q => q.id === id), was = layout.power; if (led) { if (q) q.led = { ...q.led, k }; return; }
+      layout.power = { ...was, [id]: k }; setLight(); layout.power = was;
+    }, onchange: e => change(n => { if (led) itemOf(n, id).o.led = { ...led, k: e.target.value / 100 }; else n.power = { ...n.power, [id]: e.target.value / 100 }; }) });
 }
 function drawPlan() {
   if ($('#plan').hidden) return; if (pick3d && (!itemOf(layout, pick3d) || away(itemOf(layout, pick3d).o))) pick3d = null; const keep = [...$('#plan').querySelectorAll('button, input, select')], i = keep.indexOf(document.activeElement), y = $('#p-all').scrollTop;
@@ -858,7 +862,7 @@ const UNLINKED = { status: 'Non reliée', pct: null, left: null }; // imprimante
 let sensed = '';
 function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de démonstration
   const envs = inHa ? h ? probes(h, layout.racks) : {} : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
-  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`étage ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`rang ${z.d + 1}`}`), z.why])).concat(spools.filter(s => s.data.mismatch).map(s => ['warn', tl`Bobine incohérente : ${s.data.name}`, tl`L’imprimante voit ${s.data.mismatch.material}`, s.data.mismatch.suggestions])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
+  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`rangée ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`profondeur ${z.d + 1}`}`), z.why])).concat(spools.filter(s => s.data.mismatch).map(s => ['warn', tl`Bobine incohérente : ${s.data.name}`, tl`L’imprimante voit ${s.data.mismatch.material}`, s.data.mismatch.suggestions])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), sig = JSON.stringify(bad); if (sig === sensed) return; sensed = sig;
   $('#probes').replaceChildren(...bad.map(([level, name, why, others]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }),
     ...(others?.length ? [el('small', { textContent: tl('En stock :') }), ...others.map(x => { const b = el('button', { textContent: `${x.name} · ${x.material} · ${Math.round(x.weight ?? 0)} g${x.match ? '' : ` (${tl('autre couleur')})`}`, onclick: () => { const s = spools.find(s => s.data.id === x.uid); if (s) select(s); } }); b.style.borderLeft = `10px solid ${x.color}`; return b; })] : []))));
 }
