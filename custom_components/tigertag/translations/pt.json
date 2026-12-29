@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Definir a estante de uma bobina",
-      "description": "Associa uma bobina a uma estante de armazenamento no Firestore, com o nível e a posição. Retira automaticamente a bobina que ocupa o lugar e aplica a alteração à etiqueta gémea, se existir.",
+      "description": "Associa uma bobina a uma estante de armazenamento no Firestore, com a linha e a coluna. Retira automaticamente a bobina que ocupa o lugar e aplica a alteração à etiqueta gémea, se existir.",
       "fields": {
         "uid": {
           "name": "UID da bobina"
@@ -125,16 +125,16 @@
           "description": "ID da estante no Firestore (deixar vazio para retirar a bobina da estante)."
         },
         "level": {
-          "name": "Nível",
-          "description": "Nível na estante (0 = primeiro nível). Obrigatório se rack_id for indicado."
+          "name": "Linha",
+          "description": "Linha na estante (0 = primeira linha, apresentada como A). Obrigatório se rack_id for indicado."
         },
         "position": {
-          "name": "Posição",
-          "description": "Posição no nível (0 = primeira posição, apresentada como 1). Obrigatório se rack_id for indicado. Os lugares bloqueados são recusados."
+          "name": "Coluna",
+          "description": "Coluna na linha (0 = primeira coluna, apresentada como 1). Obrigatório se rack_id for indicado. Os lugares bloqueados são recusados."
         },
         "depth": {
           "name": "Profundidade",
-          "description": "Fila nas estantes fundas (0 = à frente, predefinição)."
+          "description": "Profundidade nas estantes fundas (0 = à frente, predefinição)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "ID da estante"
         },
         "level": {
-          "name": "Nível (0 = A)"
+          "name": "Linha (0 = A)"
         },
         "position": {
-          "name": "Posição (0 = 1)"
+          "name": "Coluna (0 = 1)"
         },
         "depth": {
           "name": "Profundidade (0 = à frente)"

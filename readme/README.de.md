@@ -383,7 +383,7 @@ Die Karte ist nach der Installation automatisch verfügbar.
 - Modi **🎨 Füllstand** oder **🖼️ Fotos**, Ebenen als 3D-Treppe, AMS / EXT. der Bambu-Lab-Drucker (das Ablegen einer Spule öffnet die Auswahl des Filamentprofils)
 - Menü **⚙️ Optionen**: Stil, Position des Bereichs „Nicht einsortiert“ (oben, unten, links, rechts), angezeigte Statistiken, ausgeblendete Regale, Sperren von Plätzen
 - **Regale verwalten**: Verschieben mit Einrasten, automatisches Neuanordnen ohne Überlappung, Farbe je Regal und Drucker
-- **Sensoren & Schwellwerte**: Temperatur und Feuchte je Regal, Ebene, Reihe, Drucker oder AMS, Schwellwerte Warnung / Alarm und visuelle Effekte
+- **Sensoren & Schwellwerte**: Temperatur und Feuchte je Regal, Reihe, Tiefe, Drucker oder AMS, Schwellwerte Warnung / Alarm und visuelle Effekte
 - Diese Einstellungen werden in Home Assistant gespeichert und zwischen Browsern geteilt; die eines Browsers werden automatisch übernommen, falls Home Assistant noch keine hat
 
 ### YAML-Konfiguration

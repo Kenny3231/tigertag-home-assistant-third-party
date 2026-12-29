@@ -252,9 +252,9 @@ async def async_set_rack(
         if level is None or position is None:
             raise ServiceValidationError("level et position sont obligatoires avec un rack_id")
         if rack["level_count"] and level >= rack["level_count"]:
-            raise ServiceValidationError(f"Étage {level} hors du rack « {rack['name']} »")
+            raise ServiceValidationError(f"Rangée {level} hors du rack « {rack['name']} »")
         if rack["position_count"] and position >= rack["position_count"]:
-            raise ServiceValidationError(f"Position {position} hors du rack « {rack['name']} »")
+            raise ServiceValidationError(f"Colonne {position} hors du rack « {rack['name']} »")
         if depth >= rack.get("depth_count", 1):
             raise ServiceValidationError(f"Profondeur {depth} hors du rack « {rack['name']} »")
         if slot_locked(rack, level, position, depth):
@@ -296,9 +296,9 @@ async def async_toggle_rack_slot_lock(
     if not rack:
         raise ServiceValidationError(f"Rack {rack_id} introuvable")
     if rack["level_count"] and level >= rack["level_count"]:
-        raise ServiceValidationError(f"Étage {level} hors du rack « {rack['name']} »")
+        raise ServiceValidationError(f"Rangée {level} hors du rack « {rack['name']} »")
     if rack["position_count"] and position >= rack["position_count"]:
-        raise ServiceValidationError(f"Position {position} hors du rack « {rack['name']} »")
+        raise ServiceValidationError(f"Colonne {position} hors du rack « {rack['name']} »")
     depth_count = max(1, rack.get("depth_count", 1))
     if depth >= depth_count:
         raise ServiceValidationError(f"Profondeur {depth} hors du rack « {rack['name']} »")

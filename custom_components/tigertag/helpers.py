@@ -383,14 +383,13 @@ _UNIT_WORD = {"ams": "AMS", "amsHt": "AMS HT", "ams3h": "AMS 3H", "ams3p": "AMS 
 
 
 def slot_label(rack: dict, level: int, position: int, depth: int = 0) -> str:
-    """Nom affiché d'un emplacement : "A1", "PLA3", "B7-3", "B3·2" (2e rang)."""
+    """Nom affiché d'un emplacement : "A-1", "PLA-3", "B-3·2" (2e en profondeur)."""
     def named(labels: list, i: int) -> str:
         return str(labels[i] or "").strip() if 0 <= i < len(labels) else ""
 
     a = named(rack.get("level_labels") or [], level) or chr(65 + level)
     b = named(rack.get("position_labels") or [], position) or str(position + 1)
-    runs = (a[-1].isdigit() and b[0].isdigit()) or (a[-1].isalpha() and b[0].isalpha())
-    return f"{a}{'-' if runs else ''}{b}" + (f"·{depth + 1}" if depth else "")
+    return f"{a}-{b}" + (f"·{depth + 1}" if depth else "")
 
 
 def slot_locked(rack: dict, level: int, position: int, depth: int = 0) -> bool:

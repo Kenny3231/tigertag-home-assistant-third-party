@@ -383,7 +383,7 @@ De kaart is na de installatie automatisch beschikbaar.
 - Modi **🎨 Niveau** of **🖼️ Foto's**, planken als 3D-trap, AMS / EXT. van Bambu Lab-printers (een spoel neerzetten opent de keuze van het filamentprofiel)
 - Menu **⚙️ Opties**: stijl, positie van de zone ‘Niet opgeborgen’ (boven, onder, links, rechts), getoonde statistieken, verborgen rekken, slots vergrendelen
 - **Rekken beheren**: verplaatsen met magnetisch uitlijnen, automatisch herschikken zonder overlap, kleur per rek en printer
-- **Sensoren & drempels**: temperatuur en vochtigheid per rek, plank, rij, printer of AMS, drempels Waarschuwing / Alarm en visuele effecten
+- **Sensoren & drempels**: temperatuur en vochtigheid per rek, rij, diepte, printer of AMS, drempels Waarschuwing / Alarm en visuele effecten
 - Deze instellingen worden in Home Assistant opgeslagen en tussen browsers gedeeld; die van een browser worden automatisch overgenomen als Home Assistant er nog geen heeft
 
 ### YAML-configuratie

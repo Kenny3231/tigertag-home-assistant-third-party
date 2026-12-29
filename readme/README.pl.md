@@ -383,7 +383,7 @@ Karta jest automatycznie dostępna po instalacji.
 - Tryby **🎨 Poziom** lub **🖼️ Zdjęcia**, półki w układzie schodkowym 3D, AMS / EXT. drukarek Bambu Lab (upuszczenie szpuli otwiera wybór profilu filamentu)
 - Menu **⚙️ Opcje**: styl, położenie strefy „Nieodłożone” (góra, dół, lewo, prawo), wyświetlane statystyki, ukryte regały, blokowanie slotów
 - **Zarządzaj regałami**: przesuwanie z przyciąganiem, automatyczne układanie bez nakładania, kolor dla regału i drukarki
-- **Czujniki i progi**: temperatura i wilgotność dla regału, półki, rzędu, drukarki lub AMS, progi Ostrzeżenie / Alarm i efekty wizualne
+- **Czujniki i progi**: temperatura i wilgotność dla regału, rzędu, głębokości, drukarki lub AMS, progi Ostrzeżenie / Alarm i efekty wizualne
 - Te ustawienia są zapisywane w Home Assistant i współdzielone między przeglądarkami; ustawienia z przeglądarki są przejmowane automatycznie, jeśli Home Assistant jeszcze ich nie ma
 
 ### Konfiguracja YAML

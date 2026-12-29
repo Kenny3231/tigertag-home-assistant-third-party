@@ -383,7 +383,7 @@ La scheda è disponibile automaticamente dopo l'installazione.
 - Modalità **🎨 Livello** o **🖼️ Foto**, ripiani a gradinata 3D, AMS / EXT. delle stampanti Bambu Lab (rilasciando una bobina si apre la scelta del profilo filamento)
 - Menu **⚙️ Opzioni**: stile, posizione dell'area «Non riposte» (in alto, in basso, a sinistra, a destra), statistiche mostrate, scaffali nascosti, blocco degli slot
 - **Gestione scaffali**: spostamento con aggancio, riposizionamento automatico senza sovrapposizioni, colore per scaffale e stampante
-- **Sensori e soglie**: temperatura e umidità per scaffale, ripiano, fila, stampante o AMS, soglie Attenzione / Allarme ed effetti visivi
+- **Sensori e soglie**: temperatura e umidità per scaffale, riga, profondità, stampante o AMS, soglie Attenzione / Allarme ed effetti visivi
 - Queste impostazioni sono salvate in Home Assistant e condivise tra browser; quelle di un browser vengono riprese automaticamente se Home Assistant non ne ha ancora
 
 ### Configurazione YAML

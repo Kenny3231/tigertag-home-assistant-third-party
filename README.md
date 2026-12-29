@@ -383,7 +383,7 @@ The card is automatically available after installation.
 - **🎨 Gauge** or **🖼️ Photos** modes, 3D stepped shelves, AMS / EXT. of Bambu Lab printers (dropping a spool opens the filament profile choice)
 - **⚙️ Options** menu: style, position of the “Unstored” area (top, bottom, left, right), statistics displayed, hidden racks, slot locking
 - **Manage racks**: moving with snapping, automatic repositioning without overlap, colour per rack and printer
-- **Sensors & thresholds**: temperature and humidity per rack, shelf, row, printer or AMS, Warning / Alert thresholds and visual effects
+- **Sensors & thresholds**: temperature and humidity per rack, row, depth, printer or AMS, Warning / Alert thresholds and visual effects
 - These settings are stored in Home Assistant and shared between browsers; those of a browser are picked up automatically if Home Assistant has none yet
 
 ### YAML configuration

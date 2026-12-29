@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Ustaw regał szpuli",
-      "description": "Przypisuje szpulę do regału magazynowego w Firestore wraz z poziomem i pozycją. Automatycznie usuwa szpulę zajmującą to miejsce i przenosi zmianę na tag bliźniaczy, jeśli istnieje.",
+      "description": "Przypisuje szpulę do regału magazynowego w Firestore wraz z rzędem i kolumną. Automatycznie usuwa szpulę zajmującą to miejsce i przenosi zmianę na tag bliźniaczy, jeśli istnieje.",
       "fields": {
         "uid": {
           "name": "UID szpuli"
@@ -125,16 +125,16 @@
           "description": "ID regału w Firestore (pozostaw puste, aby zdjąć szpulę z regału)."
         },
         "level": {
-          "name": "Poziom",
-          "description": "Poziom w regale (0 = pierwszy poziom). Wymagany, jeśli podano rack_id."
+          "name": "Rząd",
+          "description": "Rząd w regale (0 = pierwszy rząd, wyświetlany jako A). Wymagany, jeśli podano rack_id."
         },
         "position": {
-          "name": "Pozycja",
-          "description": "Pozycja na poziomie (0 = pierwsza pozycja, wyświetlana jako 1). Wymagana, jeśli podano rack_id. Zablokowane miejsca są odrzucane."
+          "name": "Kolumna",
+          "description": "Kolumna w rzędzie (0 = pierwsza kolumna, wyświetlana jako 1). Wymagana, jeśli podano rack_id. Zablokowane miejsca są odrzucane."
         },
         "depth": {
           "name": "Głębokość",
-          "description": "Rząd w głębokich regałach (0 = przód, domyślnie)."
+          "description": "Głębokość w głębokich regałach (0 = przód, domyślnie)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "ID regału"
         },
         "level": {
-          "name": "Poziom (0 = A)"
+          "name": "Rząd (0 = A)"
         },
         "position": {
-          "name": "Pozycja (0 = 1)"
+          "name": "Kolumna (0 = 1)"
         },
         "depth": {
           "name": "Głębokość (0 = przód)"

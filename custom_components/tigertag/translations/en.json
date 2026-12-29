@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Set a spool's rack",
-      "description": "Assigns a spool to a Firestore storage rack, with its level and position. Automatically removes the current occupant of the slot and applies the change to the twin tag, if any.",
+      "description": "Assigns a spool to a Firestore storage rack, with its row and column. Automatically removes the current occupant of the slot and applies the change to the twin tag, if any.",
       "fields": {
         "uid": {
           "name": "Spool UID"
@@ -125,16 +125,16 @@
           "description": "Firestore ID of the rack (leave empty to remove the spool from the rack)."
         },
         "level": {
-          "name": "Level",
-          "description": "Level in the rack (0 = first level). Required if rack_id is provided."
+          "name": "Row",
+          "description": "Row in the rack (0 = first row, displayed as A). Required if rack_id is provided."
         },
         "position": {
-          "name": "Position",
-          "description": "Position within the level (0 = first position, displayed as 1). Required if rack_id is provided. Locked slots are rejected."
+          "name": "Column",
+          "description": "Column in the row (0 = first column, displayed as 1). Required if rack_id is provided. Locked slots are rejected."
         },
         "depth": {
           "name": "Depth",
-          "description": "Row in deep racks (0 = front, default)."
+          "description": "Depth in deep racks (0 = front, default)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "Rack ID"
         },
         "level": {
-          "name": "Level (0 = A)"
+          "name": "Row (0 = A)"
         },
         "position": {
-          "name": "Position (0 = 1)"
+          "name": "Column (0 = 1)"
         },
         "depth": {
           "name": "Depth (0 = front)"

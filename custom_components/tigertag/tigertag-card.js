@@ -228,9 +228,9 @@ const CSS = `
 }
 .tt-rack-box.tinted {
   background: linear-gradient(145deg,
-    color-mix(in srgb, var(--box-col) 22%, var(--card-background-color)),
-    color-mix(in srgb, var(--box-col) 6%, var(--card-background-color)));
-  border-color: color-mix(in srgb, var(--box-col) 50%, var(--divider-color));
+    color-mix(in srgb, var(--box-col) 24%, var(--card-background-color)),
+    color-mix(in srgb, var(--box-col) 9%, var(--card-background-color)));
+  border-color: color-mix(in srgb, var(--box-col) 60%, var(--divider-color));
 }
 .tt-rack-box.dragging-box { z-index: 50; box-shadow: 0 14px 36px rgba(0,0,0,.45); border-color: var(--tt-green); transition: none; }
 .tt-rack-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -412,6 +412,8 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
   display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
   transition: transform .13s, border-color .13s, box-shadow .13s, opacity .16s;
 }
+:where(.tt-depth-layer) .tt-rslot { background-color: var(--secondary-background-color); }
+:where(.tinted) .tt-rslot { background-color: var(--card-background-color); border: 1px solid color-mix(in srgb, var(--box-col) 28%, var(--card-background-color)); }
 .tt-rslot.occupied { border-style: solid; border-color: var(--divider-color); cursor: grab; background: var(--card-background-color); }
 .tt-rslot.occupied:hover { transform: translateY(-3px) scale(1.06); z-index: 20; border-color: #fff; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 .tt-rslot.drag-over { border-color: var(--tt-green) !important; border-style: solid !important; box-shadow: 0 0 0 3px rgba(16,185,129,.35); transform: scale(1.08); }
@@ -496,7 +498,6 @@ details.tt-env-details[open] summary { color: var(--primary-text-color); margin-
 .tt-ams-slot.dimmed { opacity: .2; filter: grayscale(.6); }
 .tt-ams-slot.occupied.mismatch { border: 2px solid #f59e0b !important; }
 .tt-ams-slot.mismatch::after { content: "⚠"; position: absolute; top: 1px; right: 2px; z-index: 3; color: #f59e0b; font-size: 12px; text-shadow: 0 0 3px #000; }
-.tt-rack-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .tt-mismatch-banner { display: flex; flex-direction: column; gap: 3px; margin: 8px 12px; padding: 8px 12px; border: 1px solid #f59e0b; border-radius: 10px; background: rgba(245,158,11,.12); color: var(--primary-text-color); font-size: 12px; }
 .tt-mismatch-sugg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 15px; }
 .tt-mismatch-sugg button { font: inherit; color: inherit; cursor: pointer; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--card-background-color); }
@@ -1616,13 +1617,14 @@ class TigerTagCard extends HTMLElement {
   _levelName(rack, i)    { return String(rack?.level_labels?.[i] || "").trim() || String.fromCharCode(65 + i); }
   _positionName(rack, i) { return String(rack?.position_labels?.[i] || "").trim() || String(i + 1); }
 
-  // "Atelier · PLA3" (·2 = deuxième rang)
+  // "A-1", "PLA-3" (·2 = deuxième en profondeur), comme slot_label() côté Python
+  _slotCode(rack, l, p, d) { return `${this._levelName(rack, l)}-${this._positionName(rack, p)}${d ? "·" + (d + 1) : ""}`; }
+
+  // "Atelier · PLA-3"
   _roomText(s) {
     const rack = this._getRacks()[s.rack_id];
     if (!rack || s.rack_level === null || s.rack_position === null) return s.rack_name;
-    const a = this._levelName(rack, s.rack_level), b = this._positionName(rack, s.rack_position);
-    const dash = (/\d$/.test(a) && /^\d/.test(b)) || (/\p{L}$/u.test(a) && /^\p{L}/u.test(b)) ? "-" : "";
-    return `${s.rack_name} · ${a}${dash}${b}${s.rack_depth ? "·" + (s.rack_depth + 1) : ""}`;
+    return `${s.rack_name} · ${this._slotCode(rack, s.rack_level, s.rack_position, s.rack_depth)}`;
   }
 
   // Imprimante où Studio déclare la bobine chargée
@@ -2578,6 +2580,7 @@ class TigerTagCard extends HTMLElement {
     const layout = this._loadRackLayout();
     const cur = allCfg[boxKey] || { temp: "", hum: "", tWarn: 30, tCrit: 40, hWarn: 45, hCrit: 55, effect: "pulse", sub: {} };
     let chosenColor = layout[boxKey]?.color || "";
+    const studioColor = boxKey.startsWith("rack_") && this._getRacks()[boxKey.slice(5)]?.color;
     const temps = this._haEnvEntities("temp");
     const hums  = this._haEnvEntities("hum");
     const opts = (list, selected) =>
@@ -2617,13 +2620,14 @@ class TigerTagCard extends HTMLElement {
       </div>
       <div class="tt-env-sec">
         <div class="tt-env-sec-title">${this._t("Couleur de fond")}</div>
-        <div class="tt-env-swatches">
+        ${studioColor ? `<div style="display:flex;align-items:center;gap:8px;font-size:12px"><i class="tt-env-swatch" style="background:${this._esc(studioColor)};cursor:default"></i>${this._t("Choisie dans Tiger Studio.")}</div>` : ""}
+        <div${studioColor ? " hidden" : ""}><div class="tt-env-swatches">
           ${PRESETS.map(c => `<button type="button" class="tt-env-swatch${chosenColor.toLowerCase() === c ? " active" : ""}" data-sw="${c}" style="background:${c}" title="${c}"></button>`).join("")}
         </div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap">
           <label class="tt-color-picker-btn">🎨 ${this._t("Couleur libre")} <span id="env-hex" style="opacity:.8">${this._esc(chosenColor || "")}</span><input type="color" id="env-color" value="${this._esc(chosenColor || "#10b981")}"></label>
           <button type="button" class="tt-rk-reset" id="env-color-clear" style="padding:4px 9px;font-size:11px">✕ ${this._t("Sans couleur")}</button>
-        </div>
+        </div></div>
       </div>
       <div class="tt-env-sec">
         <div class="tt-env-sec-title">${this._t("Sonde globale ({name}) & Seuils", { name: this._esc(boxTitle) })}</div>
@@ -2658,10 +2662,10 @@ class TigerTagCard extends HTMLElement {
     const hexLbl   = modal.querySelector("#env-hex");
     const syncSwatches = () => {
       if (hexLbl) hexLbl.textContent = chosenColor || "";
-      modal.querySelectorAll(".tt-env-swatch").forEach(b => b.classList.toggle("active", b.dataset.sw.toLowerCase() === chosenColor.toLowerCase()));
+      modal.querySelectorAll("[data-sw]").forEach(b => b.classList.toggle("active", b.dataset.sw.toLowerCase() === chosenColor.toLowerCase()));
     };
     colorInp.addEventListener("input", e => { chosenColor = e.target.value; syncSwatches(); });
-    modal.querySelectorAll(".tt-env-swatch").forEach(b => b.addEventListener("click", () => {
+    modal.querySelectorAll("[data-sw]").forEach(b => b.addEventListener("click", () => {
       chosenColor = b.dataset.sw;
       colorInp.value = chosenColor;
       syncSwatches();
@@ -3383,7 +3387,7 @@ class TigerTagCard extends HTMLElement {
     let autoX = 16, autoY = 16, rowMaxH = 0;
     const canvasW = Math.max(960, this._domRacks.clientWidth || 1100);
 
-    const placeBox = (box, key, estW, estH) => {
+    const placeBox = (box, key, estW, estH, color) => { // color : choisie dans Studio, prioritaire sur celle de la carte
       const saved = layout[key];
       box.dataset.boxKey = key;
       let x, y;
@@ -3397,8 +3401,8 @@ class TigerTagCard extends HTMLElement {
         autoX += estW + 16;
         rowMaxH = Math.max(rowMaxH, estH);
       }
-      if (saved && saved.color) {
-        box.style.setProperty("--box-col", saved.color);
+      if (color || saved?.color) {
+        box.style.setProperty("--box-col", color || saved.color);
         box.classList.add("tinted");
       }
       box.style.left = x + "px";
@@ -3444,39 +3448,38 @@ class TigerTagCard extends HTMLElement {
       box.className = "tt-rack-box" + (rEnv.cls || "");
       const rackLockedCount = locked.reduce((acc, k) => acc + (k.length === 2 ? depthCount : 1), 0);
       const total = Math.max(0, levels * positions * depthCount - rackLockedCount);
-      if (rack.color) box.style.borderTop = `3px solid ${rack.color}`;
       box.innerHTML = `<div class="tt-rack-head">
-        <div class="tt-rack-title">${rack.color ? `<i class="tt-rack-dot" style="background:${this._esc(rack.color)}"></i>` : ""}${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small>${rEnv.html}</div>
+        <div class="tt-rack-title">${this._esc(rack.name)}<small>${rackSpools.length}/${total}</small>${rEnv.html}</div>
         ${toolsHtml(boxKey, this._t("Déplacer ce rack"))}
       </div>`;
       const subGroups = [];
       if (levels > 1) {
         subGroups.push({
-          title: this._t("Sondes par étage"),
-          items: Array.from({ length: levels }, (_, l) => ({ key: `lvl_${l}`, label: this._t("Étage {name}", { name: this._levelName(rack, l) }) })),
+          title: this._t("Sondes par rangée"),
+          items: Array.from({ length: levels }, (_, l) => ({ key: `lvl_${l}`, label: this._t("Rangée {name}", { name: this._levelName(rack, l) }) })),
         });
       }
       if (depthCount > 1) {
         subGroups.push({
-          title: this._t("Sondes par rang"),
-          items: Array.from({ length: depthCount }, (_, d) => ({ key: `dep_${d}`, label: d === 0 ? this._t("Rang Devant") : this._t("Rang {n}", { n: d + 1 }) })),
+          title: this._t("Sondes par profondeur"),
+          items: Array.from({ length: depthCount }, (_, d) => ({ key: `dep_${d}`, label: d === 0 ? this._t("Devant") : this._t("Profondeur {n}", { n: d + 1 }) })),
         });
       }
       if (levels > 1 && depthCount > 1) {
         const combo = [];
         for (let l = 0; l < levels; l++) {
           for (let d = 0; d < depthCount; d++) {
-            combo.push({ key: `lvl_${l}_dep_${d}`, label: this._t("Étage {name}", { name: this._levelName(rack, l) }) + " · " + (d === 0 ? this._t("Devant") : this._t("Rang {n}", { n: d + 1 })) });
+            combo.push({ key: `lvl_${l}_dep_${d}`, label: this._t("Rangée {name}", { name: this._levelName(rack, l) }) + " · " + (d === 0 ? this._t("Devant") : this._t("Profondeur {n}", { n: d + 1 })) });
           }
         }
-        subGroups.push({ title: this._t("Sondes par étage & rang"), items: combo });
+        subGroups.push({ title: this._t("Sondes par rangée et profondeur"), items: combo });
       }
       box.querySelector(".tt-box-sensor-btn")?.addEventListener("click", () => this._openEnvModal(boxKey, rack.name, subGroups));
 
       const isPhoto = this._rackViewStyle === "photo";
       const makeSlot = (l, p, d) => {
         const el = document.createElement("div");
-        const code = `${this._levelName(rack, l)}${this._positionName(rack, p)}${d ? "·" + (d + 1) : ""}`;
+        const code = this._slotCode(rack, l, p, d);
         const occ = bySlot.get(`${l}:${p}:${d}`);
         const ghost = occ ? null : ghosts.get(`${l}:${p}:${d}`);
         const shown = occ || ghost;
@@ -3538,8 +3541,16 @@ class TigerTagCard extends HTMLElement {
         return el;
       };
 
+      const lvlW = Math.max(17, ...Array.from({ length: levels }, (_, l) => this._levelName(rack, l).length * 8));
+      const colNums = pad => {
+        const nums = document.createElement("div");
+        nums.className = "tt-col-nums";
+        nums.style.paddingLeft = pad + "px";
+        for (let p = 0; p < positions; p++) nums.innerHTML += `<span>${this._esc(this._positionName(rack, p))}</span>`;
+        return nums;
+      };
       if (depthCount > 1) {
-        // 3D Escalier pour CHAQUE étage (A, B, C…), séparé par un trait comme dans Studio
+        // 3D Escalier pour CHAQUE rangée (A, B, C…), séparé par un trait comme dans Studio
         const stepY = 20, stepX = 16;
         for (let l = 0; l < levels; l++) {
           const subCfg = (rEnvCfg.sub || {})[`lvl_${l}`];
@@ -3552,7 +3563,7 @@ class TigerTagCard extends HTMLElement {
             if (levels > 1) {
               const lbl = document.createElement("span");
               lbl.className = "tt-rack-lvl";
-              lbl.textContent = this._t("Étage {name}", { name: this._levelName(rack, l) });
+              lbl.textContent = this._t("Rangée {name}", { name: this._levelName(rack, l) });
               lbl.style.width = "auto";
               head.appendChild(lbl);
             }
@@ -3562,7 +3573,7 @@ class TigerTagCard extends HTMLElement {
           const stack = document.createElement("div");
           stack.className = "tt-depth-stack";
           stack.style.paddingTop = ((depthCount - 1) * stepY) + "px";
-          stack.style.paddingLeft = ((depthCount - 1) * stepX) + "px";
+          stack.style.paddingRight = ((depthCount - 1) * stepX) + "px";
           for (let d = depthCount - 1; d >= 0; d--) {
             const dSub = (rEnvCfg.sub || {})[`lvl_${l}_dep_${d}`] || (rEnvCfg.sub || {})[`dep_${d}`];
             const dEnv = dSub ? this._evalEnv({ ...rEnvCfg, ...dSub }) : { level: "ok", html: "" };
@@ -3576,14 +3587,11 @@ class TigerTagCard extends HTMLElement {
             for (let p = 0; p < positions; p++) layer.appendChild(makeSlot(l, p, d));
             stack.appendChild(layer);
           }
-          shelf.appendChild(stack);
+          shelf.append(stack, colNums(0));
           box.appendChild(shelf);
         }
       } else {
-        const nums = document.createElement("div");
-        nums.className = "tt-col-nums";
-        for (let p = 0; p < positions; p++) nums.innerHTML += `<span>${this._esc(this._positionName(rack, p))}</span>`;
-        box.appendChild(nums);
+        box.appendChild(colNums(lvlW + 5));
         for (let l = 0; l < levels; l++) {
           const subCfg = (rEnvCfg.sub || {})[`lvl_${l}`];
           const subEnv = subCfg ? this._evalEnv({ ...rEnvCfg, ...subCfg }) : { level: "ok", html: "" };
@@ -3591,6 +3599,7 @@ class TigerTagCard extends HTMLElement {
           row.className = "tt-rack-row" + (subEnv.cls || "");
           const lbl = document.createElement("span");
           lbl.className = "tt-rack-lvl"; lbl.textContent = this._levelName(rack, l);
+          lbl.style.width = lvlW + "px"; lbl.style.flex = "none";
           row.appendChild(lbl);
           for (let p = 0; p < positions; p++) row.appendChild(makeSlot(l, p, 0));
           if (subEnv.html) row.insertAdjacentHTML("beforeend", subEnv.html);
@@ -3598,10 +3607,10 @@ class TigerTagCard extends HTMLElement {
         }
       }
 
-      const estW = positions * 39 + (depthCount > 1 ? depthCount * 18 + (levels > 1 ? 26 : 0) : 54);
-      const shelfH = 66 + (depthCount > 1 ? (depthCount - 1) * 20 + 22 : 6);
+      const estW = positions * 39 + (depthCount > 1 ? depthCount * 18 + (levels > 1 ? 26 : 0) : 37 + lvlW);
+      const shelfH = 66 + (depthCount > 1 ? (depthCount - 1) * 20 + 36 : 6);
       const estH = levels * shelfH + 56;
-      maxBottom = Math.max(maxBottom, placeBox(box, "rack_" + rack.id, estW, estH));
+      maxBottom = Math.max(maxBottom, placeBox(box, "rack_" + rack.id, estW, estH, rack.color));
     });
 
     // Imprimantes Bambu Lab (AMS + EXT.) déplaçables librement sur le même canvas !
@@ -4953,17 +4962,17 @@ class TigerTagCard extends HTMLElement {
       ).join("");
     rackSec.appendChild(rackSel);
 
-    // Sélecteurs étage + position (visibles seulement si rack sélectionné)
+    // Sélecteurs rangée + colonne (visibles seulement si rack sélectionné)
     const rackPosRow = document.createElement("div");
     rackPosRow.style.cssText = "display:flex;gap:8px;margin-top:8px";
     rackPosRow.id = "tt-rack-pos-row";
 
-    // Sélecteur étage
+    // Sélecteur rangée
     const levelWrap = document.createElement("div");
     levelWrap.style.flex = "1";
     const levelLabel = document.createElement("div");
     levelLabel.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-bottom:3px";
-    levelLabel.textContent = this._t("Niveau");
+    levelLabel.textContent = this._t("Rangée");
     const levelSel = document.createElement("select");
     levelSel.className = "tt-loc-sel";
     levelSel.style.width = "100%";
@@ -4976,7 +4985,7 @@ class TigerTagCard extends HTMLElement {
     posWrap.style.flex = "1";
     const posLabel = document.createElement("div");
     posLabel.style.cssText = "font-size:10px;color:var(--secondary-text-color);margin-bottom:3px";
-    posLabel.textContent = this._t("Position");
+    posLabel.textContent = this._t("Colonne");
     const posSel = document.createElement("select");
     posSel.className = "tt-loc-sel";
     posSel.style.width = "100%";
@@ -4992,7 +5001,7 @@ class TigerTagCard extends HTMLElement {
     depthWrap.style.flex = "1";
     const depthLabel = document.createElement("div");
     depthLabel.style.cssText = posLabel.style.cssText;
-    depthLabel.textContent = this._t("Rang");
+    depthLabel.textContent = this._t("Profondeur");
     const depthSel = document.createElement("select");
     depthSel.className = "tt-loc-sel";
     depthSel.style.width = "100%";
@@ -5003,7 +5012,7 @@ class TigerTagCard extends HTMLElement {
     // Déclaré ici pour être accessible depuis fillRackPos (avant la def du bouton)
     let _refreshAssignBtn = () => {};
 
-    // Remplit les sélecteurs étage/position selon le rack choisi
+    // Remplit les sélecteurs rangée/colonne selon le rack choisi
     // Avec indicateur vert (libre) / rouge (occupé) par position
     const fillRackPos = (rackId, depth) => {
       const rack = racks[rackId];

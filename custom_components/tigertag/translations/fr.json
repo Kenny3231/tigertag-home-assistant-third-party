@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Définir le rack d'une bobine",
-      "description": "Associe une bobine à un rack de stockage Firestore, avec son étage et sa position. Retire automatiquement l'occupant du slot et propage au twin si présent.",
+      "description": "Associe une bobine à un rack de stockage Firestore, avec sa rangée et sa colonne. Retire automatiquement l'occupant du slot et propage au twin si présent.",
       "fields": {
         "uid": {
           "name": "UID de la bobine"
@@ -125,16 +125,16 @@
           "description": "ID Firestore du rack (laisser vide pour retirer du rack)."
         },
         "level": {
-          "name": "Étage",
-          "description": "Étage dans le rack (0 = premier étage). Obligatoire si rack_id est fourni."
+          "name": "Rangée",
+          "description": "Rangée dans le rack (0 = première rangée, affichée A). Obligatoire si rack_id est fourni."
         },
         "position": {
-          "name": "Position",
-          "description": "Position dans l'étage (0 = première position, affichée 1). Obligatoire si rack_id est fourni. Les slots verrouillés sont refusés."
+          "name": "Colonne",
+          "description": "Colonne dans la rangée (0 = première colonne, affichée 1). Obligatoire si rack_id est fourni. Les slots verrouillés sont refusés."
         },
         "depth": {
           "name": "Profondeur",
-          "description": "Rang dans les racks profonds (0 = devant, par défaut)."
+          "description": "Profondeur dans les racks profonds (0 = devant, par défaut)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "ID du rack"
         },
         "level": {
-          "name": "Étage (0 = A)"
+          "name": "Rangée (0 = A)"
         },
         "position": {
-          "name": "Position (0 = 1)"
+          "name": "Colonne (0 = 1)"
         },
         "depth": {
           "name": "Profondeur (0 = devant)"

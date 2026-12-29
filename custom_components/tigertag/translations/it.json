@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Imposta lo scaffale di una bobina",
-      "description": "Associa una bobina a uno scaffale di stoccaggio Firestore, con ripiano e posizione. Rimuove automaticamente la bobina che occupa il posto e applica la modifica al tag gemello, se presente.",
+      "description": "Associa una bobina a uno scaffale di stoccaggio Firestore, con riga e colonna. Rimuove automaticamente la bobina che occupa il posto e applica la modifica al tag gemello, se presente.",
       "fields": {
         "uid": {
           "name": "UID della bobina"
@@ -125,16 +125,16 @@
           "description": "ID Firestore dello scaffale (lasciare vuoto per rimuovere la bobina dallo scaffale)."
         },
         "level": {
-          "name": "Ripiano",
-          "description": "Ripiano dello scaffale (0 = primo ripiano). Obbligatorio se è indicato rack_id."
+          "name": "Riga",
+          "description": "Riga dello scaffale (0 = prima riga, mostrata come A). Obbligatorio se è indicato rack_id."
         },
         "position": {
-          "name": "Posizione",
-          "description": "Posizione nel ripiano (0 = prima posizione, mostrata come 1). Obbligatorio se è indicato rack_id. I posti bloccati vengono rifiutati."
+          "name": "Colonna",
+          "description": "Colonna nella riga (0 = prima colonna, mostrata come 1). Obbligatorio se è indicato rack_id. I posti bloccati vengono rifiutati."
         },
         "depth": {
           "name": "Profondità",
-          "description": "Fila negli scaffali profondi (0 = davanti, predefinito)."
+          "description": "Profondità negli scaffali profondi (0 = davanti, predefinito)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "ID dello scaffale"
         },
         "level": {
-          "name": "Ripiano (0 = A)"
+          "name": "Riga (0 = A)"
         },
         "position": {
-          "name": "Posizione (0 = 1)"
+          "name": "Colonna (0 = 1)"
         },
         "depth": {
           "name": "Profondità (0 = davanti)"

@@ -380,10 +380,10 @@ La carte est automatiquement disponible après installation.
 - Mise à jour différentielle de l'affichage (pas de clignotement au survol)
 
 ### Vue Racks
-- Modes **🎨 Jauge** ou **🖼️ Photos**, étages en escalier 3D, AMS / EXT. des imprimantes Bambu Lab (déposer une bobine ouvre le choix du profil filament)
+- Modes **🎨 Jauge** ou **🖼️ Photos**, racks en escalier 3D, AMS / EXT. des imprimantes Bambu Lab (déposer une bobine ouvre le choix du profil filament)
 - Menu **⚙️ Options** : style, position de la zone « Non rangées » (haut, bas, gauche, droite), statistiques affichées, racks masqués, blocage d'emplacements
 - **Gestion des racks** : déplacement avec aimantation, replacement automatique sans chevauchement, couleur par rack et imprimante
-- **Sondes & Seuils** : température et humidité par rack, étage, rang, imprimante ou AMS, seuils Attention / Alerte et effets visuels
+- **Sondes & Seuils** : température et humidité par rack, rangée, profondeur, imprimante ou AMS, seuils Attention / Alerte et effets visuels
 - Ces réglages sont enregistrés dans Home Assistant et partagés entre navigateurs ; ceux d'un navigateur sont repris automatiquement si Home Assistant n'en a pas encore
 
 ### Configuration YAML

@@ -383,7 +383,7 @@ Kart, kurulumdan sonra otomatik olarak kullanılabilir.
 - **🎨 Gösterge** veya **🖼️ Fotoğraflar** modları, 3D basamaklı katlar, Bambu Lab yazıcılarının AMS / EXT. yuvaları (bir makara bırakmak filament profili seçimini açar)
 - **⚙️ Seçenekler** menüsü: stil, “Yerleştirilmemiş” alanının konumu (üst, alt, sol, sağ), gösterilen istatistikler, gizli raflar, yuva kilitleme
 - **Raf yönetimi**: mıknatıslı taşıma, çakışmasız otomatik yerleştirme, raf ve yazıcı başına renk
-- **Sensörler ve eşikler**: raf, kat, sıra, yazıcı veya AMS başına sıcaklık ve nem, Uyarı / Alarm eşikleri ve görsel efektler
+- **Sensörler ve eşikler**: raf, satır, derinlik, yazıcı veya AMS başına sıcaklık ve nem, Uyarı / Alarm eşikleri ve görsel efektler
 - Bu ayarlar Home Assistant'a kaydedilir ve tarayıcılar arasında paylaşılır; Home Assistant'ta henüz ayar yoksa bir tarayıcıdakiler otomatik olarak devralınır
 
 ### YAML yapılandırması

@@ -14,10 +14,17 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 ### Ajouts
 - Alerte « bobine incohérente » : quand l'imprimante voit une autre matière ou une autre couleur que la bobine TigerTag placée dans l'emplacement, la carte principale l'affiche (bandeau et ⚠ sur l'emplacement). Nouvel attribut `slot_mismatch` sur le capteur de la bobine.
 - L'alerte propose les bobines en stock de la matière vue par l'imprimante : la bonne couleur d'abord, puis les autres. Rien n'est proposé s'il n'y en a pas.
-- Vue Racks : chaque rack prend la couleur choisie dans Tiger Studio.
+- Vue Racks : le fond de chaque rack prend la couleur choisie dans Tiger Studio. Elle remplace la couleur réglée dans la carte, qui ne sert plus que pour les racks sans couleur Studio et les imprimantes.
+- Vue Racks : numéros de colonne aussi sur les racks profonds.
+
+### Modifications
+- Un tiret sépare la rangée et la colonne dans le nom d'un emplacement : `A-18` au lieu de `A18`. L'attribut `rack_slot` change aussi : adaptez vos automatisations si elles le comparent.
+- Mêmes mots que Tiger Studio : « Rangée », « Colonne » et « Profondeur » remplacent « Étage / Niveau », « Position » et « Rang ».
 
 ### Corrections
 - Le premier chargement n'échoue plus quand les imprimantes ne peuvent pas être lues.
+- Racks profonds : le fond est décalé vers la droite, comme dans Tiger Studio, et les cases vides ne se mélangent plus.
+- Un nom de rangée long ne déborde plus sur la première case.
 
 ---
 

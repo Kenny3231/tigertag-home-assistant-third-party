@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Definir la estantería de una bobina",
-      "description": "Asigna una bobina a una estantería de almacenamiento de Firestore, con su nivel y posición. Retira automáticamente la bobina que ocupa el hueco y aplica el cambio a la etiqueta gemela, si existe.",
+      "description": "Asigna una bobina a una estantería de almacenamiento de Firestore, con su fila y columna. Retira automáticamente la bobina que ocupa el hueco y aplica el cambio a la etiqueta gemela, si existe.",
       "fields": {
         "uid": {
           "name": "UID de la bobina"
@@ -125,16 +125,16 @@
           "description": "ID de Firestore de la estantería (dejar vacío para retirar la bobina de la estantería)."
         },
         "level": {
-          "name": "Nivel",
-          "description": "Nivel en la estantería (0 = primer nivel). Obligatorio si se indica rack_id."
+          "name": "Fila",
+          "description": "Fila en la estantería (0 = primera fila, mostrada como A). Obligatorio si se indica rack_id."
         },
         "position": {
-          "name": "Posición",
-          "description": "Posición dentro del nivel (0 = primera posición, mostrada como 1). Obligatorio si se indica rack_id. Los huecos bloqueados se rechazan."
+          "name": "Columna",
+          "description": "Columna dentro de la fila (0 = primera columna, mostrada como 1). Obligatorio si se indica rack_id. Los huecos bloqueados se rechazan."
         },
         "depth": {
           "name": "Profundidad",
-          "description": "Fila en las estanterías profundas (0 = delante, por defecto)."
+          "description": "Profundidad en las estanterías profundas (0 = delante, por defecto)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "ID de la estantería"
         },
         "level": {
-          "name": "Nivel (0 = A)"
+          "name": "Fila (0 = A)"
         },
         "position": {
-          "name": "Posición (0 = 1)"
+          "name": "Columna (0 = 1)"
         },
         "depth": {
           "name": "Profundidad (0 = delante)"

@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Definir a estante de um carretel",
-      "description": "Associa um carretel a uma estante de armazenamento no Firestore, com nível e posição. Remove automaticamente o carretel que ocupa o espaço e aplica a alteração à tag gêmea, se houver.",
+      "description": "Associa um carretel a uma estante de armazenamento no Firestore, com linha e coluna. Remove automaticamente o carretel que ocupa o espaço e aplica a alteração à tag gêmea, se houver.",
       "fields": {
         "uid": {
           "name": "UID do carretel"
@@ -125,16 +125,16 @@
           "description": "ID da estante no Firestore (deixe vazio para retirar o carretel da estante)."
         },
         "level": {
-          "name": "Nível",
-          "description": "Nível na estante (0 = primeiro nível). Obrigatório se rack_id for informado."
+          "name": "Linha",
+          "description": "Linha na estante (0 = primeira linha, exibida como A). Obrigatório se rack_id for informado."
         },
         "position": {
-          "name": "Posição",
-          "description": "Posição dentro do nível (0 = primeira posição, exibida como 1). Obrigatório se rack_id for informado. Espaços bloqueados são recusados."
+          "name": "Coluna",
+          "description": "Coluna dentro da linha (0 = primeira coluna, exibida como 1). Obrigatório se rack_id for informado. Espaços bloqueados são recusados."
         },
         "depth": {
           "name": "Profundidade",
-          "description": "Fileira em estantes profundas (0 = frente, padrão)."
+          "description": "Profundidade em estantes profundas (0 = frente, padrão)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "ID da estante"
         },
         "level": {
-          "name": "Nível (0 = A)"
+          "name": "Linha (0 = A)"
         },
         "position": {
-          "name": "Posição (0 = 1)"
+          "name": "Coluna (0 = 1)"
         },
         "depth": {
           "name": "Profundidade (0 = frente)"

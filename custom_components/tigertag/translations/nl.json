@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Het rek van een spoel instellen",
-      "description": "Koppelt een spoel aan een opslagrek in Firestore, met niveau en positie. Verwijdert automatisch de spoel die de plek bezet en past de wijziging ook toe op de tweelingtag, indien aanwezig.",
+      "description": "Koppelt een spoel aan een opslagrek in Firestore, met rij en kolom. Verwijdert automatisch de spoel die de plek bezet en past de wijziging ook toe op de tweelingtag, indien aanwezig.",
       "fields": {
         "uid": {
           "name": "UID van de spoel"
@@ -125,16 +125,16 @@
           "description": "Firestore-ID van het rek (leeg laten om de spoel uit het rek te halen)."
         },
         "level": {
-          "name": "Niveau",
-          "description": "Niveau in het rek (0 = eerste niveau). Verplicht als rack_id is opgegeven."
+          "name": "Rij",
+          "description": "Rij in het rek (0 = eerste rij, weergegeven als A). Verplicht als rack_id is opgegeven."
         },
         "position": {
-          "name": "Positie",
-          "description": "Positie binnen het niveau (0 = eerste positie, weergegeven als 1). Verplicht als rack_id is opgegeven. Vergrendelde plekken worden geweigerd."
+          "name": "Kolom",
+          "description": "Kolom binnen de rij (0 = eerste kolom, weergegeven als 1). Verplicht als rack_id is opgegeven. Vergrendelde plekken worden geweigerd."
         },
         "depth": {
           "name": "Diepte",
-          "description": "Rij in diepe rekken (0 = vooraan, standaard)."
+          "description": "Diepte in diepe rekken (0 = vooraan, standaard)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "Rek-ID"
         },
         "level": {
-          "name": "Niveau (0 = A)"
+          "name": "Rij (0 = A)"
         },
         "position": {
-          "name": "Positie (0 = 1)"
+          "name": "Kolom (0 = 1)"
         },
         "depth": {
           "name": "Diepte (0 = vooraan)"

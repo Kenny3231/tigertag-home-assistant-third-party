@@ -115,7 +115,7 @@
     },
     "set_spool_rack": {
       "name": "Regal einer Spule festlegen",
-      "description": "Ordnet eine Spule mit Ebene und Position einem Lagerregal in Firestore zu. Entfernt automatisch die Spule, die den Platz bisher belegt, und überträgt die Änderung auf den Zwillings-Tag, falls vorhanden.",
+      "description": "Ordnet eine Spule mit Reihe und Spalte einem Lagerregal in Firestore zu. Entfernt automatisch die Spule, die den Platz bisher belegt, und überträgt die Änderung auf den Zwillings-Tag, falls vorhanden.",
       "fields": {
         "uid": {
           "name": "Spulen-UID"
@@ -125,16 +125,16 @@
           "description": "Firestore-ID des Regals (leer lassen, um die Spule aus dem Regal zu entfernen)."
         },
         "level": {
-          "name": "Ebene",
-          "description": "Ebene im Regal (0 = erste Ebene). Erforderlich, wenn rack_id angegeben ist."
+          "name": "Reihe",
+          "description": "Reihe im Regal (0 = erste Reihe, angezeigt als A). Erforderlich, wenn rack_id angegeben ist."
         },
         "position": {
-          "name": "Position",
-          "description": "Position in der Ebene (0 = erste Position, angezeigt als 1). Erforderlich, wenn rack_id angegeben ist. Gesperrte Plätze werden abgelehnt."
+          "name": "Spalte",
+          "description": "Spalte in der Reihe (0 = erste Spalte, angezeigt als 1). Erforderlich, wenn rack_id angegeben ist. Gesperrte Plätze werden abgelehnt."
         },
         "depth": {
           "name": "Tiefe",
-          "description": "Reihe in tiefen Regalen (0 = vorne, Standard)."
+          "description": "Tiefe in tiefen Regalen (0 = vorne, Standard)."
         }
       }
     },
@@ -183,10 +183,10 @@
           "name": "Regal-ID"
         },
         "level": {
-          "name": "Ebene (0 = A)"
+          "name": "Reihe (0 = A)"
         },
         "position": {
-          "name": "Position (0 = 1)"
+          "name": "Spalte (0 = 1)"
         },
         "depth": {
           "name": "Tiefe (0 = vorne)"
