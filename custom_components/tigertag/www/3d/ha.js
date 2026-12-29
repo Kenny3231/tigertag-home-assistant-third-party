@@ -27,6 +27,12 @@ export const studioPrinters = h => h?.states['sensor.tigertag_statistiques']?.at
 export const owned = h => printers(h).map(p => ({ model: p.model, ams: Object.values(h.devices).filter(d => d.via_device_id === p.id && /^ams/i.test(d.model || '')).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })).map(d => plain(d.model)) }));
 // appairage manuel prioritaire (`ha:id`, `studio:brand/doc_id`, `none`), sinon automatique par modèle (HA) puis marque/nom (Tiger Studio)
 const asStudio = sp => ({ kind: 'studio', ...sp, status: 'Tiger Studio', off: false, running: false, error: false, alert: false, why: '', door: false, pct: null, left: null, nozzle: null, bed: null, chamber: null, layer: null, layers: null, task: '', mapping: null });
+// modèle de la marque nommé dans « name », le plus long d'abord (« K2 Plus » n'est pas une « K2 ») ; '' si aucun
+const core = s => plain(s).replace(/(combo|emoji)$/, '');
+function modelIn(name, models) {
+  const words = String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), runs = new Set(words.flatMap((_, i) => words.slice(i).map((_, n) => words.slice(i, i + n + 1).join(''))));
+  return models.map(core).filter(m => runs.has(m)).sort((a, b) => b.length - a.length)[0] || '';
+}
 export function match(specs, haList, studioList = []) {
   const leftHa = [...(haList || [])], leftSt = [...(studioList || [])], out = specs.map(() => undefined);
   const take = (arr, fn) => { const i = arr.findIndex(fn); return i < 0 ? null : arr.splice(i, 1)[0]; };
@@ -36,18 +42,23 @@ export function match(specs, haList, studioList = []) {
     if (link.startsWith('ha:')) { out[i] = take(leftHa, p => p.id === link.slice(3)); return; }
     if (link.startsWith('studio:')) { const sp = take(leftSt, p => p.id === link.slice(7)); out[i] = sp ? asStudio(sp) : null; }
   });
-  specs.forEach((s, i) => { // 2. appairage automatique
+  const alone = {}; // marque -> imprimantes de la pièce sans modèle retrouvé
+  specs.forEach((s, i) => { // 2. appairage automatique, par modèle
     if (out[i] !== undefined) return;
-    const model = plain(typeof s === 'object' ? s.model : s), brand = typeof s === 'object' ? STUDIO_BRAND[s.brand] || plain(s.brand) : 'bambulab';
+    const model = plain(typeof s === 'object' ? s.model : s), brand = typeof s === 'object' ? STUDIO_BRAND[s.brand] || plain(s.brand) : 'bambulab', models = [model, ...(s.models || [])], same = p => modelIn(p.name, models) === core(model);
     if (brand === 'bambulab') {
       const ha = take(leftHa, p => p.model === model); if (ha) { out[i] = ha; return; }
-      const sp = take(leftSt, p => p.brand === 'bambulab' && plain(p.name).includes(model));
+      const sp = take(leftSt, p => p.brand === 'bambulab' && same(p));
       out[i] = sp ? asStudio(sp) : null; return;
     }
     const okBrand = p => p.brand === brand || (brand === 'flsun' && ['klipper', 'octoprint'].includes(p.brand));
-    const sp = take(leftSt, p => okBrand(p) && plain(p.name).includes(model)) || take(leftSt, p => p.brand === brand);
-    out[i] = sp ? asStudio(sp) : null;
+    const sp = take(leftSt, p => okBrand(p) && same(p));
+    if (sp) out[i] = asStudio(sp); else { out[i] = null; (alone[brand] ??= []).push([i, models]); }
   });
+  for (const [brand, list] of Object.entries(alone)) { // 3. nom libre (« Atelier ») : seulement s'il n'y a aucun doute, sinon « Reliée à »
+    const free = leftSt.filter(p => p.brand === brand && !modelIn(p.name, list[0][1]));
+    if (list.length === 1 && free.length === 1) out[list[0][0]] = asStudio(free[0]);
+  }
   return out;
 }
 export const duration = m => m === null ? '' : m < 60 ? tl`${m} min` : tl`${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
@@ -159,9 +170,10 @@ export function saveEnvConfig(h, boxKey, cfg) {
   return call('save_ui_settings', { env_sensors: { ...prev, [boxKey]: cfg } });
 }
 // Écoute des scans NFC (application compagnon ou TigerHome NFC)
-export function subscribeNfc(fn) {
-  const h = hass(); if (!h?.connection?.subscribeEvents) return null;
-  return h.connection.subscribeEvents(ev => { const uid = String(ev?.data?.uid || '').toUpperCase(); if (uid) fn(uid); }, 'tigertag_nfc_scan');
+export async function subscribeNfc(fn) { // false : HA réserve cette écoute aux administrateurs
+  const h = hass(); if (!h?.connection?.subscribeEvents) return true;
+  if (h.user?.is_admin === false) return false;
+  try { await h.connection.subscribeEvents(ev => { const uid = String(ev?.data?.uid || '').toUpperCase(); if (uid) fn(uid); }, 'tigertag_nfc_scan'); return true; } catch (e) { console.warn('Scan NFC :', e); return e?.code !== 'unauthorized'; }
 }
 // profils de filament de cette imprimante pour cette bobine, classés par l'intégration (la même liste que la carte)
 export async function profiles(uid, entity) {

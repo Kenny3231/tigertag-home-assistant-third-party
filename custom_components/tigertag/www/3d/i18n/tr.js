@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Bağlı",
   "Rangée {0}": "Sıra {0}",
   "Scan NFC : {0}": "NFC tarama: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "NFC tarama: yalnızca Home Assistant yöneticileri için",
   "Scan NFC : {0} non affichée (tables pleines)": "NFC tarama: {0} gösterilmiyor (masalar dolu)",
   "Bobine {0} introuvable dans l’atelier": "{0} makarası atölyede bulunamadı",
   "Filtrer par matière": "Malzemeye göre filtrele",

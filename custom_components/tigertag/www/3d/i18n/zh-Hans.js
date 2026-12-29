@@ -451,6 +451,7 @@ export default {
   "Reliée à": "关联到",
   "Rangée {0}": "第 {0} 排",
   "Scan NFC : {0}": "NFC 扫描：{0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "NFC 扫描：仅限 Home Assistant 管理员",
   "Scan NFC : {0} non affichée (tables pleines)": "NFC 扫描：{0} 未显示（桌面已满）",
   "Bobine {0} introuvable dans l’atelier": "在工作室中未找到耗材 {0}",
   "Filtrer par matière": "按材料筛选",

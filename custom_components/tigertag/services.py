@@ -752,7 +752,7 @@ async def _handle_set_printer_slot(call: ServiceCall) -> None:
             "loadedFromRack": prev_rack,
         },
     )
-    for s in own:
+    for s in own + evicted:
         if coord.get_location(s["uid"]):
             await coord.async_set_location(s["uid"], None)
     _push(coord)

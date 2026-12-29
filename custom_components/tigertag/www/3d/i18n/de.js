@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Verbunden mit",
   "Rangée {0}": "Reihe {0}",
   "Scan NFC : {0}": "NFC-Scan: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "NFC-Scan: nur für Home-Assistant-Administratoren",
   "Scan NFC : {0} non affichée (tables pleines)": "NFC-Scan: {0} nicht angezeigt (Tische voll)",
   "Bobine {0} introuvable dans l’atelier": "Spule {0} nicht in der Werkstatt gefunden",
   "Filtrer par matière": "Nach Material filtern",

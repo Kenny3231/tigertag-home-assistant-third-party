@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Linked to",
   "Rangée {0}": "Row {0}",
   "Scan NFC : {0}": "NFC scan: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "NFC scan: only for Home Assistant administrators",
   "Scan NFC : {0} non affichée (tables pleines)": "NFC scan: {0} not shown (tables full)",
   "Bobine {0} introuvable dans l’atelier": "Spool {0} not found in the workshop",
   "Filtrer par matière": "Filter by material",

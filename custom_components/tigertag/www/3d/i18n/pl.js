@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Powiązana z",
   "Rangée {0}": "Rząd {0}",
   "Scan NFC : {0}": "Skan NFC: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "Skan NFC: tylko dla administratorów Home Assistant",
   "Scan NFC : {0} non affichée (tables pleines)": "Skan NFC: {0} niewidoczna (stoły pełne)",
   "Bobine {0} introuvable dans l’atelier": "Szpula {0} nie znaleziona w warsztacie",
   "Filtrer par matière": "Filtruj według materiału",

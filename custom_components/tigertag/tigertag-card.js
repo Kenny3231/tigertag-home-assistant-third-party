@@ -1331,7 +1331,7 @@ class TigerTagCard extends HTMLElement {
     this._nfcUnsubscribe = this._hass.connection.subscribeEvents(
       (event) => this._onNfcScan(event),
       "tigertag_nfc_scan"
-    );
+    ).catch(e => console.warn("[TigerTag] scan NFC :", e)); // refusé aux comptes non administrateurs
   }
 
   _unsubscribeNfc() {

@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Ligada a",
   "Rangée {0}": "Fila {0}",
   "Scan NFC : {0}": "Leitura NFC: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "Leitura NFC: reservada aos administradores do Home Assistant",
   "Scan NFC : {0} non affichée (tables pleines)": "Leitura NFC: {0} não mostrada (mesas cheias)",
   "Bobine {0} introuvable dans l’atelier": "Bobina {0} não encontrada na oficina",
   "Filtrer par matière": "Filtrar por material",

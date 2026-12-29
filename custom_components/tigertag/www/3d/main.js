@@ -179,7 +179,7 @@ function select(s, fly = true) {
 // Dans HA, le déplacement part vers TigerTag ; s'il est refusé, tout revient en place.
 const inRack = sl => sl && !sl.ams && sl.zone !== 'table', noTag = s => s.data.id.startsWith('ams:'), entityOf = {}, studioOf = {};
 const brandOfPrinter = key => Object.entries(BRANDS).find(([, list]) => Object.hasOwn(list, key))?.[0] || '';
-const printerSpecs = () => placed.printers.map(p => ({ model: PRINTERS[p.printer].name, brand: brandOfPrinter(p.printer), ha: layout.printers.find(o => o.id === p.id)?.ha || '' }));
+const printerSpecs = () => placed.printers.map(p => ({ model: PRINTERS[p.printer].name, brand: brandOfPrinter(p.printer), models: Object.values(BRANDS[brandOfPrinter(p.printer)] || {}).map(t => t.name), ha: layout.printers.find(o => o.id === p.id)?.ha || '' }));
 let pending = 0, lowStock = LOW_STOCK, hiddenSpools = [], lastFound = [];
 const tables = () => { try { return JSON.parse((localStorage.getItem('tables-ha') || '{}').replaceAll('"table:0"', '"table:g1"')); } catch { return {}; } }; // table:0 : l'ancienne balance
 const saveTables = () => { if (real) localStorage.setItem('tables-ha', JSON.stringify(Object.fromEntries(spools.filter(o => o.data.slot.startsWith('table')).map(o => [o.data.id, o.data.slot])))); }; // place sur les tables : TigerTag ne la connaît pas, le navigateur la retient
@@ -988,7 +988,7 @@ function readHa() {
 }
 setInterval(readHa, 2000);
 // Écoute des scans NFC (application compagnon ou TigerHome NFC) : ouvre la fiche et vole vers la bobine
-if (real) subscribeNfc(uid => {
+const nfc = real && subscribeNfc(uid => {
   if (inside) leave(); if (!$('#menu').inert) openMenu(false);
   const s = spools.find(q => q.data.id.toUpperCase() === uid || q.data.twin === uid);
   if (s) { select(s, true); toast(tl`Scan NFC : ${s.data.name}`); return; }
@@ -1003,5 +1003,5 @@ setLook(roomPrefs); setMini(!!localStorage.getItem('stock-reduit')); applyMotion
 renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#debug'; renderer.setRenderTarget(composer.renderTarget1); const mats = [...renderer.compile(scene, camera)], limit = performance.now() + 4000; renderer.setRenderTarget(null);
 const warm = new Promise(done => { const look = () => mats.every(m => renderer.properties.get(m).currentProgram?.isReady() ?? true) || performance.now() > limit ? done() : setTimeout(look, 10); look(); }); // compileAsync échoue si une matière est libérée pendant l'attente
 if (sessionStorage.getItem('coupure-photo')) { sessionStorage.removeItem('coupure-photo'); setTimeout(() => toast(tl('Rendu photo trop lourd pour la carte graphique en ce moment.')), 1500); }
-Promise.all([document.fonts.ready, warm]).then(() => { frame(); requestAnimationFrame(() => requestAnimationFrame(() => $('#loading').classList.add('done'))); });
+Promise.all([document.fonts.ready, warm]).then(() => { frame(); requestAnimationFrame(() => requestAnimationFrame(() => $('#loading').classList.add('done'))); return nfc; }).then(ok => { if (!real || ok || localStorage.getItem('nfc-refus')) return; localStorage.setItem('nfc-refus', '1'); toast(tl('Scan NFC : réservé aux administrateurs de Home Assistant')); }); // dit une seule fois
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.demo = { things, get past() { return past; }, showItem, showPlan, add, get carry() { return carry; }, set zone(z) { zone = z; refresh(); }, get real() { return real; }, get placed() { return placed; }, machines, gear, get zone() { return zone; }, setRoom, controls, arrange, get layout() { return layout; }, plan, spools, slots, move, select, home, at, renderer, camera, flyZone, setPhoto, get tracer() { return tracer; } };

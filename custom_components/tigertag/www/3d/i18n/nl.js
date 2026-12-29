@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Gekoppeld aan",
   "Rangée {0}": "Rij {0}",
   "Scan NFC : {0}": "NFC-scan: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "NFC-scan: alleen voor Home Assistant-beheerders",
   "Scan NFC : {0} non affichée (tables pleines)": "NFC-scan: {0} niet getoond (tafels vol)",
   "Bobine {0} introuvable dans l’atelier": "Spoel {0} niet gevonden in de werkplaats",
   "Filtrer par matière": "Filteren op materiaal",

@@ -451,6 +451,7 @@ export default {
   "Reliée à": "Связана с",
   "Rangée {0}": "Ряд {0}",
   "Scan NFC : {0}": "NFC-сканирование: {0}",
+  "Scan NFC : réservé aux administrateurs de Home Assistant": "NFC-сканирование: только для администраторов Home Assistant",
   "Scan NFC : {0} non affichée (tables pleines)": "NFC-сканирование: {0} не показана (столы заняты)",
   "Bobine {0} introuvable dans l’atelier": "Катушка {0} не найдена в мастерской",
   "Filtrer par matière": "Фильтр по материалу",
