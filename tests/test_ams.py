@@ -266,3 +266,37 @@ async def test_replaced_spool_stays_out_when_home_is_taken(hass: HomeAssistant, 
                           "spool_level": 1, "spool_position": 1, "spool_depth": None}
     await _assign(hass, RED, SLOT_1)
     assert WHITE not in {a[0] for a in mock_api["set_rack_assignments"].call_args.args[0]}
+
+
+async def test_studio_printers_and_set_printer_slot(hass: HomeAssistant, mock_api, config_entry) -> None:
+    """Imprimante hors Bambu Lab déclarée dans Studio : exposée et assignable via set_printer_slot."""
+    mock_api["printers"].return_value = [{
+        "brand": "creality", "doc_id": "k2plus", "printerName": "Atelier K2",
+        "units": {
+            "cfs_0": {"kind": "cfs", "index": 0, "label": "CFS 1", "slots": [
+                {"label": "C1", "loadedSpoolId": WHITE, "loadedTagUid": WHITE,
+                 "loadedFromRack": {"rackId": RACK_ID, "level": 1, "position": 2, "depth": 0}},
+                {"label": "C2"},
+            ]},
+            "ext": {"kind": "ext", "index": 0, "label": "Ext.", "slots": [{"label": "Ext."}]},
+        },
+    }]
+    await _setup(hass, config_entry)
+    stats = hass.states.get("sensor.tigertag_statistiques")
+    sp = stats.attributes["studio_printers"]
+    assert len(sp) == 1 and sp[0]["id"] == "creality/k2plus" and sp[0]["units"][0]["slots"][0]["uid"] == WHITE
+
+    await hass.services.async_call(
+        DOMAIN, "set_printer_slot",
+        {"uid": RED, "brand": "creality", "printer_id": "k2plus", "unit_id": "cfs_0", "slot_index": 0},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    sent_racks, sent_printers = mock_api["set_rack_assignments"].call_args.args
+    racks_by_doc = {a[0]: a[1:] for a in sent_racks}
+    assert racks_by_doc[RED] == (None,) * 4
+    assert racks_by_doc[WHITE] == (RACK_ID, 1, 2, 0)
+    assert sent_printers[0][:3] == ("creality", "k2plus", "cfs_0")
+    assert sent_printers[0][3][0]["loadedTagUid"] == RED
+    assert hass.states.get("sensor.tigertag_statistiques").attributes["studio_printers"][0]["units"][0]["slots"][0]["uid"] == RED
+

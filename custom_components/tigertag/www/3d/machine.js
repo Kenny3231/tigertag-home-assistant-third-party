@@ -12,7 +12,8 @@ import { model, lid } from './pieces.js';
 import { tl } from './i18n.js';
 
 const FEED = 0.35, BLANK = new THREE.Color(0xf2f2ef), V = (x, y, z) => new THREE.Vector3(x, y, z);
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const setMachineCalm = v => { calm = v; };
 
 class Span extends THREE.Curve { // portion [a, b] d'une courbe
   constructor(curve, a, b) { super(); Object.assign(this, { curve, a, b, arcLengthDivisions: 90 }); }

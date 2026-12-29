@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SPOOLS, LOW_STOCK } from './data.js';
 import { Spool, HALF, liftOn, radiusFor } from './spool.js';
-import { axisHeight } from './machine.js';
+import { axisHeight, setMachineCalm } from './machine.js';
 import { SQUAD } from './data.js';
 import { WORLDS } from './worlds.js';
 import { TIERS } from './squad.js';
@@ -24,14 +24,15 @@ import { dashboards, views, address, syncScreens, placeScreens, screenOf, openSc
 import { fixed as hung, site, ledOf, hasBoard, BOARD_Y, LAMPS, DESK, FURNITURE, MAX, plan, bake, tidy, valid, rehome, cannotStack, canShelf, second, newId, load, save, drop, adopt, fits, below, tuckedIn, present, bears, titleOf, settleOn, occupied } from './layout.js';
 import { TYPES, flatTop, holds, levelName } from './racks.js';
 import { setSquad, prefs, setPrefs, hasAccount } from './squad.js';
-import { hass, printers as readPrinters, match, duration, working, trays, stock, owned, toRack, toNowhere, toPrinter, probes, profiles, recall, remember } from './ha.js';
+import { hass, printers as readPrinters, studioPrinters, match, duration, working, trays, studioTrays, stock, owned, toRack, toNowhere, toPrinter, toStudioPrinter, probes, printerEnvInfo, envEntities, envConfigOf, saveEnvConfig, subscribeNfc, profiles, recall, remember } from './ha.js';
 import { glassMeshes, ROD } from './parts.js';
-import { drawProbes, pulse } from './sondes.js';
+import { drawProbes, pulse, setProbeCalm } from './sondes.js';
 import { roomEnvironment, label } from './textures.js';
 import { tl, num, hm, lang } from './i18n.js';
 
 const $ = s => document.querySelector(s);
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sysCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calm = sysCalm();
 
 // ── Rendu ───────────────────────────────────────────────────────────────────
 const canvas = $('#view');
@@ -66,10 +67,11 @@ Object.assign(bloom.blendMaterial, { blending: THREE.CustomBlending, blendSrc: T
 composer.addPass(ao); composer.addPass(bloom); composer.addPass(new OutputPass());
 
 // ── Réglages de la pièce, gardés dans le navigateur ─────────────────────────
-const LIGHTS = { jour: tl('Plein jour'), dore: tl('Fin de journée'), soir: tl('Soir') }, QUALITY = { auto: tl('Équilibrée'), haute: tl('Haute'), legere: tl('Légère') };
-const roomPrefs = { wall: '', top: '', light: 'jour', quality: 'auto', bright: 1 };
-try { const p = JSON.parse(localStorage.getItem('piece')) || {}; if (/^#[0-9a-f]{6}$/i.test(p.wall)) roomPrefs.wall = p.wall; if (p.bright >= 0.4 && p.bright <= 1.6) roomPrefs.bright = p.bright; for (const [k, t] of [['top', TOPS], ['light', LIGHTS], ['quality', QUALITY]]) if (Object.hasOwn(t, p[k])) roomPrefs[k] = p[k]; } catch { /* illisible : valeurs de départ */ }
-function setRoom(o, quiet) { Object.assign(roomPrefs, o); localStorage.setItem('piece', JSON.stringify(roomPrefs)); if ('wall' in o || 'top' in o) setLook(roomPrefs); if ('quality' in o) setQuality(); setLight(); drawRoom(); if (!quiet) keep(); }
+const LIGHTS = { jour: tl('Plein jour'), dore: tl('Fin de journée'), soir: tl('Soir') }, QUALITY = { auto: tl('Équilibrée'), haute: tl('Haute'), legere: tl('Légère') }, MOTION = { auto: tl('Selon l’appareil'), on: tl('Activées'), off: tl('Réduites') };
+const roomPrefs = { wall: '', top: '', light: 'jour', quality: 'auto', motion: 'auto', bright: 1 };
+try { const p = JSON.parse(localStorage.getItem('piece')) || {}; if (/^#[0-9a-f]{6}$/i.test(p.wall)) roomPrefs.wall = p.wall; if (p.bright >= 0.4 && p.bright <= 1.6) roomPrefs.bright = p.bright; for (const [k, t] of [['top', TOPS], ['light', LIGHTS], ['quality', QUALITY], ['motion', MOTION]]) if (Object.hasOwn(t, p[k])) roomPrefs[k] = p[k]; } catch { /* illisible : valeurs de départ */ }
+function applyMotion() { calm = roomPrefs.motion === 'on' ? false : roomPrefs.motion === 'off' ? true : sysCalm(); setMachineCalm(calm); setProbeCalm(calm); document.documentElement.dataset.motion = roomPrefs.motion; stale = true; }
+function setRoom(o, quiet) { Object.assign(roomPrefs, o); localStorage.setItem('piece', JSON.stringify(roomPrefs)); if ('wall' in o || 'top' in o) setLook(roomPrefs); if ('quality' in o) setQuality(); if ('motion' in o) applyMotion(); setLight(); drawRoom(); if (!quiet) keep(); }
 const aoSize = ao.setSize.bind(ao); ao.setSize = (w, h) => { const k = roomPrefs.quality === 'haute' ? 1 : 2; aoSize(Math.ceil(w / k), Math.ceil(h / k)); ao.normalRenderTarget.setSize(w, h); ao.pdMaterial.uniforms.radius.value = 8 / k; }; // ombre douce, déjà floutée : la moitié de la définition suffit, sauf en qualité haute ; profondeur et orientation restent entières pour l'agrandir proprement
 function setQuality() { const q = roomPrefs.quality, n = q === 'legere' ? 2048 : 4096; ao.enabled = bloom.enabled = q !== 'legere'; ao.updateGtaoMaterial({ samples: q === 'haute' ? 24 : 16 }); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } resize(); }
 
@@ -175,8 +177,10 @@ function select(s, fly = true) {
 
 // Règles TigerTag : slot bloqué refusé ; une bobine n'a qu'un seul emplacement ; deux bobines de rack s'échangent.
 // Dans HA, le déplacement part vers TigerTag ; s'il est refusé, tout revient en place.
-const inRack = sl => sl && !sl.ams && sl.zone !== 'table', noTag = s => s.data.id.startsWith('ams:'), entityOf = {};
-let pending = 0;
+const inRack = sl => sl && !sl.ams && sl.zone !== 'table', noTag = s => s.data.id.startsWith('ams:'), entityOf = {}, studioOf = {};
+const brandOfPrinter = key => Object.entries(BRANDS).find(([, list]) => Object.hasOwn(list, key))?.[0] || '';
+const printerSpecs = () => placed.printers.map(p => ({ model: PRINTERS[p.printer].name, brand: brandOfPrinter(p.printer), ha: layout.printers.find(o => o.id === p.id)?.ha || '' }));
+let pending = 0, lowStock = LOW_STOCK, hiddenSpools = [], lastFound = [];
 const tables = () => { try { return JSON.parse((localStorage.getItem('tables-ha') || '{}').replaceAll('"table:0"', '"table:g1"')); } catch { return {}; } }; // table:0 : l'ancienne balance
 const saveTables = () => { if (real) localStorage.setItem('tables-ha', JSON.stringify(Object.fromEntries(spools.filter(o => o.data.slot.startsWith('table')).map(o => [o.data.id, o.data.slot])))); }; // place sur les tables : TigerTag ne la connaît pas, le navigateur la retient
 function why(s, sl) { // raison d'un refus, ou rien
@@ -184,7 +188,7 @@ function why(s, sl) { // raison d'un refus, ou rien
   if (!real) return '';
   if (noTag(s)) return tl('Cette bobine n’a pas de fiche TigerTag : elle ne peut pas être déplacée d’ici');
   if (inRack(sl) && !layout.racks.find(r => r.id === sl.zone)?.tt) return tl('Ce rangement n’existe pas dans TigerTag : crée-le d’abord dans TigerTag Studio');
-  if (sl.ams && !entityOf[sl.id]) return tl('Cette imprimante n’est pas reliée à Home Assistant');
+  if (sl.ams && !entityOf[sl.id] && !studioOf[sl.id]) return tl('Cette imprimante n’est pas reliée à Home Assistant');
   return '';
 }
 const homeOf = (occ, s) => { const h = slotById.get(occ.data.from), o = h && at(h.id); return h && !h.locked && (!o || o === s) ? h : null; }; // place de rack où retourne une bobine remplacée dans l'imprimante, comme dans l'intégration
@@ -208,29 +212,38 @@ async function send(s, sl, prev, swapped, profile) {
   if (sl.zone === 'table' && prev.zone === 'table') return;
   pending++;
   try {
-    if (sl.ams) await toPrinter(s.data.id, entityOf[sl.id], profile); else if (inRack(sl)) await toRack(s.data.id, sl.id); else await toNowhere(s.data.id);
+    if (sl.ams) { if (entityOf[sl.id]) await toPrinter(s.data.id, entityOf[sl.id], profile); else if (studioOf[sl.id]) await toStudioPrinter(s.data.id, studioOf[sl.id]); }
+    else if (inRack(sl)) await toRack(s.data.id, sl.id); else await toNowhere(s.data.id);
     if (swapped) await toRack(swapped.data.id, prev.id);
   } catch (e) { toast(tl`Déplacement refusé : ${e?.message || tl('erreur de Home Assistant')}`); told = ''; }
   pending--;
 }
 // Avant de charger une imprimante : demander
 function ask(s, sl, occ) {
-  const d = s.data, m = machines.find(m => sl.id.startsWith(`ams:${m.id}:`)), prev = slotById.get(d.slot), lines = [];
+  const d = s.data, m = machines.find(m => sl.id.startsWith(`ams:${m.id}:`)), prev = slotById.get(d.slot), lines = [], hasProf = !real || !!entityOf[sl.id];
   $('#a-title').textContent = sl.label; $('#a-swatch').style.background = css(d); $('#a-name').textContent = `${d.name} · ${d.material}`; $('#a-sub').textContent = `${d.brand} · ${d.weight} g`;
   if (occ) lines.push(noTag(occ) ? tl`L’imprimante y déclare ${occ.data.name} : ce réglage sera remplacé.` : homeOf(occ, s) ? tl`${occ.data.name} en sortira et retournera à sa place : ${homeOf(occ, s).label}.` : tl`${occ.data.name} en sortira et sera posée sur une table.`);
   if (inRack(prev)) lines.push(tl`Sa place ${prev.label} restera marquée par un fantôme.`);
-  if (real) lines.push(tl`Matière, couleur et températures seront envoyées à ${m.name}, avec ce profil.`);
+  if (real) lines.push(hasProf ? tl`Matière, couleur et températures seront envoyées à ${m.name}, avec ce profil.` : tl`L’emplacement sera enregistré dans Tiger Studio.`);
   const busy = working(m.live) && m.real === `${m.slots.find(x => sl.id === `ams:${m.id}:${x.unit}:${x.tray}`)?.unit}:${sl.id.split(':').at(-1)}`;
-  $('#a-warn').hidden = !busy; $('#a-text').replaceChildren(...lines.map(textContent => el('li', { textContent })));
-  $('#a-ok').onclick = () => { $('#ask').close(); if (spools.includes(s) && move(s, sl.id, true, chosen($('#a-profile')))) { if (selected === s) { selected = null; $('#card').hidden = true; } home(s); renderList(); } };
-  listProfiles($('#a-profile'), s, sl.id); $('#ask').showModal();
+  $('#a-warn').hidden = !busy; $('#a-prof-wrap').hidden = !hasProf; $('#a-text').replaceChildren(...lines.map(textContent => el('li', { textContent })));
+  $('#a-ok').onclick = () => { $('#ask').close(); if (spools.includes(s) && move(s, sl.id, true, hasProf ? chosen($('#a-profile')) : null)) { if (selected === s) { selected = null; $('#card').hidden = true; } home(s); renderList(); } };
+  if (hasProf) listProfiles($('#a-profile'), s, sl.id); $('#ask').showModal();
 }
 
 // ── Interface ───────────────────────────────────────────────────────────────
-const FILTERS = [[tl('Tout'), () => true], [tl('Stock faible'), d => d.weight < LOW_STOCK && !d.id.startsWith('ams:')], ['PLA', d => /PLA/.test(d.material)], ['PETG', d => d.material === 'PETG'], [tl('Non rangées'), d => d.slot.startsWith('table')], [tl('Dans l’AMS'), d => d.slot.startsWith('ams') && !d.slot.includes(':ext:')]];
-let filter = 0;
-FILTERS.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { filter = i; refresh(); }; $('#filters').append(b); });
+const FILTERS = [
+  ['all', tl('Tout'), () => true],
+  ['low', tl('Stock faible'), d => d.weight < lowStock && !d.id.startsWith('ams:')],
+  ['fav', tl('★ Favoris'), d => !!d.fav],
+  ['loose', tl('Non rangées'), d => d.slot.startsWith('table')],
+  ['ams', tl('Dans l’AMS'), d => d.slot.startsWith('ams') && !d.slot.includes(':ext:')],
+];
+let filter = 0, matFilter = '', placeFilter = '';
+FILTERS.forEach(([k, n], i) => { const b = document.createElement('button'); b.dataset.filter = k; b.textContent = n; b.onclick = () => { filter = i; refresh(); }; $('#filters').append(b); });
 { const b = document.createElement('button'); b.id = 'f-color'; b.textContent = tl('✕ Couleur'); b.hidden = true; b.onclick = () => { zone = null; refresh(); }; $('#filters').append(b); }
+$('#f-mat').onchange = e => { matFilter = e.target.value; refresh(); };
+$('#f-rack').onchange = e => { placeFilter = e.target.value; refresh(); };
 // Nuancier : les mêmes règles que la barre de couleurs de la vue Racks
 let zone = null; // { mode: 'hue' ou 'mono', a, b } de 0 à 1
 const hsl = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2, h = !d ? 0 : M === r ? (g - b) / d % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; return { h: (Math.round(h * 60) + 360) % 360, s: d ? Math.round(d / (1 - Math.abs(2 * l - 1)) * 100) : 0, l: Math.round(l * 100) }; };
@@ -244,6 +257,7 @@ function screens() {
   const laptops = [...gear.values()].filter(g => g.sees === 'dash'), on = laptops.filter(g => !g.o.off), pcs = on.filter(g => g.o.on !== 'mur'), lit = pcs.length ? pcs : on; laptops.forEach(g => { g.card = null; }); // une télé murale ne sert que sans ordinateur allumé
   for (const { o } of gear.values()) { const d = o.type.startsWith('pod') && at(`table:${o.id}`)?.data, pc = d && closest(o, lit, g => g.o.on, g => gap(o, g.o.x, g.o.z ?? -4)); if (pc) pc.card ??= sheet(d); } // TigerPOD : la fiche s'affiche sur l'ordinateur voisin
   if (syncScreens(gear, real ? hass() : null)) stale = true;
+  if (inside) openScreen(screenOf(inside.id) ? inside.id : null);
   for (const m of machines) if (m.pad) { const s = m.pad.sees === 'printers' ? { printers: machines.map(printerInfo) } : printerInfo(m), key = JSON.stringify(s); if (key !== m.pad.told) { m.pad.told = key; m.pad.screen.userData.draw(s); stale = true; } }
   for (const g of gear.values()) {
     if (!g.screen || g.sees === 'dash') continue; let s = null; const o = g.o;
@@ -260,14 +274,30 @@ const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
 const css = d => d.colors ? `linear-gradient(135deg, ${d.colors.join(',')})` : d.color;
 
 const blocks = () => [...racks.values()].flatMap(r => r.blocks), blockAt = () => { const o = ray.intersectObjects(blocks().filter(b => b.visible), true)[0]?.object; return o ? o.parent.userData.slot : null; };
+function syncSubfilters() {
+  const hasFav = spools.some(s => s.data.fav);
+  const favBtn = $('#filters [data-filter="fav"]'); if (favBtn) favBtn.hidden = !hasFav;
+  if (!hasFav && FILTERS[filter]?.[0] === 'fav') filter = 0;
+  const mats = [...new Set(spools.map(s => s.data.material).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (matFilter && !mats.includes(matFilter)) matFilter = '';
+  const mKey = JSON.stringify([mats, matFilter]);
+  if ($('#f-mat').dataset.key !== mKey) { $('#f-mat').dataset.key = mKey; $('#f-mat').replaceChildren(new Option(tl('Toutes matières'), ''), ...mats.map(m => new Option(m, m, false, m === matFilter))); }
+  const places = [...layout.racks.map(r => [`r:${r.id}`, r.name]), ...machines.map(m => [`m:${m.id}`, m.name])];
+  if (placeFilter && !places.some(([k]) => k === placeFilter)) placeFilter = '';
+  const pKey = JSON.stringify([places, placeFilter]);
+  if ($('#f-rack').dataset.key !== pKey) { $('#f-rack').dataset.key = pKey; $('#f-rack').replaceChildren(new Option(tl('Tous lieux'), ''), ...places.map(([k, n]) => new Option(n, k, false, k === placeFilter))); }
+}
+const inPlace = d => !placeFilter || (placeFilter.startsWith('r:') ? slotById.get(d.slot)?.zone === placeFilter.slice(2) : d.slot.startsWith(`ams:${placeFilter.slice(2)}:`));
 function refresh() {
   blocks().forEach(b => { b.visible = !at(b.userData.slot.id); }); // une bobine posée là malgré tout reste visible
-  compact(); drawPhantoms(); drawWarns();
+  compact(); drawPhantoms(); drawWarns(); syncSubfilters();
   const q = plain($('#search').value.trim());
-  matches = q || filter || zone ? spools.filter(s => FILTERS[filter][1](s.data) && inZone(s.data) && plain(`${s.data.name} ${s.data.brand} ${s.data.material} ${slotById.get(s.data.slot).label}`).includes(q)) : null;
-  [...$('#filters').children].forEach((b, i) => b.setAttribute('aria-pressed', i === filter));
-  const known = spools.filter(s => !noTag(s)), kg = known.reduce((a, s) => a + s.data.weight, 0) / 1000, low = known.filter(s => s.data.weight < LOW_STOCK).length; // le filament déclaré par la seule imprimante n'est pas du stock
+  matches = q || filter || matFilter || placeFilter || zone ? spools.filter(s => FILTERS[filter][2](s.data) && (!matFilter || s.data.material === matFilter) && inPlace(s.data) && inZone(s.data) && plain(`${s.data.name} ${s.data.brand} ${s.data.material} ${s.data.where || slotById.get(s.data.slot).label}`).includes(q)) : null;
+  [...$('#filters').children].forEach((b, i) => { if (i < FILTERS.length) b.setAttribute('aria-pressed', i === filter); });
+  const known = [...spools.filter(s => !noTag(s)).map(s => s.data), ...hiddenSpools], kg = known.reduce((a, d) => a + d.weight, 0) / 1000, low = known.filter(d => d.weight < lowStock).length; // le filament déclaré par la seule imprimante n'est pas du stock
   $('#totals').textContent = tl`${known.length} bobines · ${num(kg, 1)} kg · ${low} en stock faible`;
+  const hn = $('#hidden-note'); hn.hidden = !hiddenSpools.length;
+  if (hiddenSpools.length) hn.textContent = hiddenSpools.length > 1 ? tl`⚠ +${hiddenSpools.length} bobines non affichées (tables pleines : ajoute une table ou un carton)` : tl`⚠ +1 bobine non affichée (tables pleines : ajoute une table ou un carton)`;
   $('#f-color').hidden = !zone; screens();
   renderList(); if (selected) fillCard(); shade(); invalidatePhoto();
 }
@@ -305,7 +335,7 @@ function showTip(s, ghost, e) {
   if (t.dataset.key !== d.id + ghost + d.weight + place) {
     t.dataset.key = d.id + ghost + d.weight + place;
     const pic = d.img ? el('img', { src: d.img, alt: '' }) : el('i'); if (!d.img) pic.style.background = css(d);
-    const bar = el('i'); bar.style.width = `${pct}%`; if (d.weight < LOW_STOCK) bar.className = 'low';
+    const bar = el('i'); bar.style.width = `${pct}%`; if (d.weight < lowStock) bar.className = 'low';
     t.replaceChildren(pic, el('div', {}, el('b', { textContent: d.brand }), el('span', { textContent: `${d.material} · ${d.name}` }), el('small', { textContent: ghost ? tl`Sa place. Elle est dans ${place}` : place }), ...(d.unknown ? [el('span', { textContent: tl('Poids inconnu') })] : [el('span', { textContent: `${d.weight} / ${cap} g · ${pct} %` }), el('div', { className: 'bar' }, bar)])));
   }
   t.style.left = `${Math.min(innerWidth - 260, e.clientX + 16)}px`; t.style.top = `${Math.min(innerHeight - 130, e.clientY + 16)}px`;
@@ -316,7 +346,7 @@ function renderList() {
   $('#list').replaceChildren(...(matches || spools).map(s => {
     const d = s.data, li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('span'), g = document.createElement('b'), sm = document.createElement('small');
     i.style.background = css(d); n.textContent = `${d.name} · ${d.material}`; g.textContent = noTag(s) ? '?' : `${d.weight} g`; sm.textContent = d.where || slotById.get(d.slot).label;
-    b.append(i, n, g, sm); b.className = d.weight < LOW_STOCK && !noTag(s) ? 'low' : ''; b.setAttribute('aria-current', s === selected); b.onclick = () => select(s === selected ? null : s); li.append(b); return li;
+    b.append(i, n, g, sm); b.className = d.weight < lowStock && !noTag(s) ? 'low' : ''; b.setAttribute('aria-current', s === selected); b.onclick = () => select(s === selected ? null : s); li.append(b); return li;
   }));
   if (matches && !matches.length) $('#list').textContent = tl('Aucune bobine ne correspond.');
 }
@@ -412,11 +442,11 @@ function unzoom() { if (!wide || wide.back) return; const { p, t, z } = wide; wi
 // Installé devant l'écran d'un portable : la souris et le clavier vont à la page affichée, jusqu'à un clic à côté
 const HOME = `https://${lang.split('-')[0]}.wikipedia.org/`, LIMITS = ['minAzimuthAngle', 'maxAzimuthAngle', 'maxPolarAngle', 'minDistance'].map(k => [k, controls[k]]); let inside = null; // { id, p, t } : portable utilisé, et vue à retrouver
 function enter(id) {
-  const g = gear.get(id), f = g && screenOf(id); if (!f || inside || photo) return false; if (selected) select(null); if (!$('#plan').hidden) showPlan(false); showTip(null); inside = { id, p: camera.position.clone(), t: controls.target.clone() }; bar(); $('#ecran').hidden = false;
+  const g = gear.get(id); if (!g || g.sees !== 'dash' || inside || photo) return false; if (selected) select(null); if (!$('#plan').hidden) showPlan(false); showTip(null); inside = { id, p: camera.position.clone(), t: controls.target.clone() }; bar(); $('#ecran').hidden = false;
   const c = g.screen.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(g.screen.matrixWorld), k = 2 * Math.tan(camera.fov * Math.PI / 360), free = Math.max($('#ecran').getBoundingClientRect().top / innerHeight, 0.4), d = Math.max(g.view[1] * 1.1 / k / free, g.view[0] * 1.1 / k * innerHeight / (innerWidth - stockWidth()));
   c.addScaledVector(new THREE.Vector3(0, 1, 0).transformDirection(g.screen.matrixWorld), -k * d * (1 - free) / 2); // l'écran tient en entier au-dessus de la barre
   Object.assign(controls, { enabled: false, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, maxPolarAngle: Math.PI, minDistance: 0.5 }); cam = { p0: camera.position.clone(), t0: inside.t.clone(), p: c.clone().addScaledVector(n, d), t: c, k: 0, ms: calm ? 1 : 1100 };
-  document.body.classList.add('inside'); openScreen(id); screens(); return true;
+  document.body.classList.add('inside'); openScreen(screenOf(id) ? id : null); screens(); return true;
 }
 function leave() { if (!inside) return; const { p, t } = inside; inside = null; openScreen(null); $('#ecran').hidden = true; document.body.classList.remove('inside'); controls.enabled = true; LIMITS.forEach(([k, v]) => { controls[k] = v; }); cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t, k: 0, ms: calm ? 1 : 1100 }; }
 // ce que l'écran affiche : rien, un site ou un tableau de bord et sa vue ; dans la fiche du portable et dans la barre de l'écran
@@ -434,7 +464,7 @@ function pickCams(ids, eyes, done) { // caméras cochées d'abord, dans l'ordre 
     return el('div', {}, el('label', { title: !on && full ? tl('Quatre caméras au plus par écran') : '' }, el('input', { type: 'checkbox', checked: on, disabled: !on && full, onchange: () => done(on ? ids.filter(k => k !== id) : [...ids, id]) }), name), ...(on && ids.length > 1 ? [move('‹', tl`Avancer ${name}`, i - 1), move('›', tl`Reculer ${name}`, i + 1)] : []));
   }));
 }
-function bar() { if (!inside) return; const o = itemOf(layout, inside.id)?.o; if (!o || o.off) return leave(); $('#e-src').replaceChildren(...sources(inside.id)); $('#ecran form').hidden = !o.web; $('#ecran input').value = o.web || ''; } // éteint ou retiré : on s'en va
+function bar() { if (!inside) return; const o = itemOf(layout, inside.id)?.o; if (!o) return leave(); $('#e-src').replaceChildren(...sources(inside.id)); $('#ecran form').hidden = !o.web; $('#ecran input').value = o.web || ''; } // retiré : on s'en va
 function browse(id, text) { const u = address(text.trim()); if (!u) { toast(tl('Cette adresse n’est pas valable')); return false; } if (itemOf(layout, id).o.web === u) reload(id); else { change(n => { itemOf(n, id).o.web = u; }, null, id); syncScreens(gear, real ? hass() : null); } return true; }
 $('#ecran form').onsubmit = e => { e.preventDefault(); if (inside && browse(inside.id, $('#ecran input').value)) bar(); };
 $('#e-out').onclick = leave; document.addEventListener('pointerdown', e => { if (inside && !e.target.closest('#ecran, iframe, .cameras')) leave(); }, true);
@@ -524,6 +554,32 @@ function drawItems() { // tout l'atelier, meuble par meuble
   const on = (id, head) => { const list = [...layout.printers, ...layout.racks, ...layout.gear].filter(o => (o.on === id || tuckedIn(o) === id) && !away(o)), all = [...layout.printers, ...layout.racks, ...layout.gear]; for (const o of list) list.push(...all.filter(q => q.on === o.id)); return el('section', {}, head, ...list.map(o => row(o.id))); }; // avec ce qui est empilé dessus
   $('#o-list').replaceChildren(...layout.furniture.map(f => on(f.id, row(f.id, true))), on('sol', el('h3', { textContent: tl('Par terre') })), (() => { const s = on('mur', el('h3', { textContent: tl('Au mur') })); s.append(row('sign')); if (placed.boardX !== undefined) s.append(row('board')); return s; })());
 }
+// Réglage des sondes température / humidité d'un rack ou d'une imprimante (partagé avec la vue Racks 2D via save_ui_settings)
+function probeForm(h, boxKey, subDefs = []) {
+  const cur = envConfigOf(h, boxKey), temps = envEntities(h, 'temp'), hums = envEntities(h, 'hum');
+  const opts = (list, val) => [['', tl('Aucune')], ...list.map(e => [e.id, `${e.name} (${e.state}${e.unit})`])];
+  const sel = (label, list, val) => { const s = el('select', {}, ...opts(list, val).map(([v, n]) => new Option(n, v, false, v === val))); return [el('label', {}, label, s), s]; };
+  const numIn = (label, val, min, max) => { const i = el('input', { type: 'number', value: String(val), min, max }); return [el('label', {}, label, i), i]; };
+  const [gTL, gT] = sel(tl('Température'), temps, cur.temp || ''), [gHL, gH] = sel(tl('Humidité'), hums, cur.hum || '');
+  const [twL, tw] = numIn(tl('Attention (°C)'), cur.tWarn ?? 30, -20, 119), [tcL, tc] = numIn(tl('Alerte (°C)'), Math.max((cur.tWarn ?? 30) + 1, cur.tCrit ?? 40), -19, 120);
+  const [hwL, hw] = numIn(tl('Attention (%)'), cur.hWarn ?? 45, 0, 99), [hcL, hc] = numIn(tl('Alerte (%)'), Math.max((cur.hWarn ?? 45) + 1, cur.hCrit ?? 55), 1, 100);
+  const fxSel = el('select', {}, ...[['pulse', tl('Respiration')], ['blink', tl('Clignotement')], ['subtle', tl('Halo fixe')]].map(([v, n]) => new Option(n, v, false, v === (cur.effect || 'pulse'))));
+  const subCtrls = subDefs.map(({ key, label }) => {
+    const sc = (cur.sub || {})[key] || {}, [tL, tS] = sel(tl('Température'), temps, sc.temp || ''), [hL, hS] = sel(tl('Humidité'), hums, sc.hum || '');
+    return { key, tS, hS, nodes: [el('h4', { textContent: label }), el('div', { className: 'probe-grid' }, tL, hL)] };
+  });
+  const saveBtn = el('button', { type: 'button', textContent: tl('Enregistrer les sondes'), onclick: async () => {
+    const tW = Number(tw.value || 30), tC = Math.max(tW + 1, Number(tc.value || 40)), hW = Number(hw.value || 45), hC = Math.max(hW + 1, Number(hc.value || 55));
+    const sub = { ...(cur.sub || {}) };
+    for (const c of subCtrls) { if (c.tS.value || c.hS.value) sub[c.key] = { temp: c.tS.value, hum: c.hS.value }; else delete sub[c.key]; }
+    saveBtn.disabled = true;
+    try { await saveEnvConfig(h, boxKey, { temp: gT.value, hum: gH.value, tWarn: tW, tCrit: tC, hWarn: hW, hCrit: hC, effect: fxSel.value, sub }); sensed = ''; sense(hass(), lastFound); toast(tl('Sondes enregistrées')); }
+    catch (err) { toast(tl`Enregistrement refusé : ${err?.message || tl('erreur de Home Assistant')}`); }
+    saveBtn.disabled = false;
+  } });
+  return el('details', { className: 'probe-cfg' }, el('summary', { textContent: tl('Sondes température / humidité') }),
+    el('div', { className: 'probe-body' }, el('div', { className: 'probe-grid' }, gTL, gHL), el('div', { className: 'probe-grid' }, twL, tcL), el('div', { className: 'probe-grid' }, hwL, hcL), el('label', {}, tl('Effet d’alerte'), fxSel), ...subCtrls.flatMap(c => c.nodes), saveBtn));
+}
 // Fiche d'un objet
 let typing = false; // un texte s'enregistre quand on quitte son champ, souvent en cliquant ailleurs dans le panneau : le redessiner à cet instant ferait perdre le clic
 function drawItem() {
@@ -536,6 +592,14 @@ function drawItem() {
     if (more.length) form.push(choice(`${unit} 2`, [['', tl('Aucun')], ...more.map(T)], o.ams[1] || '', v => set((o, n) => { o.ams = v ? [o.ams[0], v] : [o.ams[0]]; if (v && plan(n, id).error) o.mount = 'etagere'; })));
     if (canShelf(o)) form.push(choice(tl('Pose'), [['cote', o.ams[1] ? tl('Côte à côte') : P.open ? tl('À côté') : tl('Sur l’imprimante')], ['etagere', tl('Sur une étagère')]], o.mount, v => set(o => { o.mount = v; })));
     form.push(...(hung(o) ? [] : [choice(tl('Externe'), [['', tl('Aucune')], ['1', P.open ? tl('Au-dessus') : tl('À droite')]], o.ext ? '1' : '', v => set(o => { o.ext = !!v; }))]), ...(P.pad ? [choice(tl('Écran'), [['', tl('Aucun')], ...Object.entries(PADS).map(([k, t]) => [k, t.name])], o.pad || '', v => set(o => { if (v) o.pad = v; else delete o.pad; }))] : []), choice(tl('État'), [['', tl('Automatique')], ['ok', tl('En service')], ['hs', tl('Hors service')]], o.state || '', v => set(o => { o.state = v; })), choice(tl('Pièce imprimée'), Object.entries(MODELS).map(([k, t]) => [k, t.name]), o.piece || 'vase', v => set(o => { o.piece = v; })));
+    const h = real && hass();
+    if (h) {
+      const haList = readPrinters(h), stList = studioPrinters(h), links = [['', tl('Automatique')], ...haList.map(p => [`ha:${p.id}`, `HA · ${p.name}`]), ...stList.map(p => [`studio:${p.id}`, `Tiger Studio · ${p.name}`]), ['none', tl('Aucune')]];
+      if (o.ha && !links.some(([k]) => k === o.ha)) links.push([o.ha, o.ha]);
+      form.push(choice(tl('Reliée à'), links, o.ha || '', v => { told = ''; set(o => { if (v) o.ha = v; else delete o.ha; }); }));
+      const idx = placed.printers.findIndex(p => p.id === id), m = machines.find(m => m.id === id), info = printerEnvInfo(h, lastFound?.[idx], m?.name || nameOf(id), m?.units.length || o.ams.length);
+      form.push(probeForm(h, info.envKey, info.amsKeys.map(k => ({ key: k, label: k }))));
+    }
     if (real) form.push(el('p', { className: 'hint', textContent: tl('Ce modèle s’affiche quand la vraie pièce en cours n’est pas disponible.') }));
   }
   if (kind === 'rack') {
@@ -543,7 +607,11 @@ function drawItem() {
     const spots = wall ? [['mur', tl('Au mur, libre')], ...desks.map(([k, n]) => [k, tl`Au-dessus : ${n}`]), ['sol', tl('Au mur, à la suite')]] : [['sol', tl('Par terre')], ...desks, ...desks.map(([k, n]) => [`sous:${k}`, tl`Sous : ${n}`]), ...layout.racks.filter(q => !over(q) && !cannotStack(o, q) && !occupied(layout, q.id, id)).map(q => [q.id, tl`Empilé sur ${q.name}`])];
     if (!o.tt) { const name = el('input', { value: o.name, maxLength: 24, onchange: () => set(o => { o.name = name.value.trim() || o.name; }) }); form.push(el('label', {}, tl('Nom'), name)); }
     form.push(choice(tl('Modèle'), Object.entries(TYPES).filter(([k]) => (!o.tt || fits(k, o)) && (holds(k) || !layout.printers.some(p => p.on === id))).map(([k, v]) => [k, v.name]), o.type, v => set((o, n) => { const was = o.type; o.type = v; if (!o.tt) { ['levels', 'positions', 'depths'].forEach((k, i) => { o[k] = Math.min(o[k], TYPES[v].max[i]); }); const u = TYPES[v].per; if (u) o.positions = Math.max(1, Math.round(o.positions / u)) * u; } if (v === 'mural' && was !== v) rehome(o, 'mur'); else if (was === 'mural' && v !== was) rehome(o, 'sol'); if (!flatTop(v)) { n.racks.forEach(q => { if (q.on === id) rehome(q, 'sol'); }); n.gear.forEach(q => { if (q.on === id) Object.assign(q, { on: 'sol', x: 0, z: 6 }); }); } if (o.on !== 'sol' && plan(n, id).error) rehome(o, 'sol'); })), choice(tl('Place'), spots, o.on, v => set(o => rehome(o, v))));
-    if (o.tt) form.push(el('p', { className: 'hint', textContent: rackHint(o) }));
+    if (o.tt) {
+      form.push(el('p', { className: 'hint', textContent: rackHint(o) }));
+      const h = real && hass();
+      if (h) form.push(probeForm(h, `rack_${o.id}`, o.levels > 1 ? Array.from({ length: o.levels }, (_, l) => ({ key: `lvl_${l}`, label: tl`Rangée ${levelName(o, l)}` })) : []));
+    }
     else form.push(choice(tl('Rangées'), count(max[0]), String(o.levels), v => set(o => { o.levels = +v; })), choice(tl('Colonnes'), t.per ? count(max[1] / t.per).map(([k]) => [String(k * t.per), `${k * t.per} (${BOITE(+k)})`]) : count(max[1]), String(o.positions), v => set(o => { o.positions = +v; })), choice(tl('Profondeur'), count(max[2]), String(o.depths), v => set(o => { o.depths = +v; })));
   }
   if (kind === 'gear') {
@@ -618,7 +686,7 @@ function drawNav() {
   const seen = document.querySelector('#where [aria-pressed="true"]')?.dataset.view, b = (name, view, image) => { const e = el('button', { title: name }, picture(image), el('span', { textContent: name })); e.dataset.view = view; e.setAttribute('aria-pressed', view === seen); return e; };
   $('#machines').replaceChildren(...machines.map(m => b(m.name, `ams:${m.id}`, imageOf(itemOf(layout, m.id))))); $('#stores').replaceChildren(...layout.racks.map(r => b(r.name, r.id, imageOf({ kind: 'rack', o: r }))));
 }
-const tab = k => { document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k)); document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== k; }); };
+const tab = k => { if (pick3d) { pick3d = null; drawPlan(); } document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k)); document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== k; }); $('#p-all').scrollTop = 0; };
 document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => tab(b.dataset.tab); });
 function showItem(id, fly) { pick3d = id; showPlan(true); drawPlan(); $('#p-all').scrollTop = 0; if (fly && id) { $('#i-see').click(); } }
 // contour de l'objet choisi
@@ -627,10 +695,10 @@ function frameItem() { const t = things.get(pick3d); mark.visible = !!t && !phot
 // Pièce : murs, plateaux, lumière, qualité
 function drawRoom() {
   const wall = field(tl('Murs'), 'color', roomPrefs.wall || '#74827e', e => Object.assign(e, { onchange: () => setRoom({ wall: e.value }) })), list = o => Object.entries(o).map(([k, v]) => [k, v.name || v]);
-  $('#s-list').replaceChildren(wall, ...(roomPrefs.wall ? [el('button', { textContent: tl('Murs d’origine'), onclick: () => setRoom({ wall: '' }) })] : []), choice(tl('Plateaux'), list(TOPS), roomPrefs.top, top => setRoom({ top })), choice(tl('Lumière'), list(LIGHTS), roomPrefs.light, light => setRoom({ light })), field(tl('Luminosité générale'), 'range', 0, i => Object.assign(i, { min: 40, max: 160, step: 5, value: Math.round(roomPrefs.bright * 100), onchange: () => setRoom({ bright: i.value / 100 }) })), choice(tl('Qualité'), list(QUALITY), roomPrefs.quality, quality => setRoom({ quality })), el('p', { className: 'hint', textContent: tl('Haute : plus net, demande une bonne carte graphique. Légère : pour un téléphone ou une tablette.') }));
+  $('#s-list').replaceChildren(wall, ...(roomPrefs.wall ? [el('button', { textContent: tl('Murs d’origine'), onclick: () => setRoom({ wall: '' }) })] : []), choice(tl('Plateaux'), list(TOPS), roomPrefs.top, top => setRoom({ top })), choice(tl('Lumière'), list(LIGHTS), roomPrefs.light, light => setRoom({ light })), field(tl('Luminosité générale'), 'range', 0, i => Object.assign(i, { min: 40, max: 160, step: 5, value: Math.round(roomPrefs.bright * 100), onchange: () => setRoom({ bright: i.value / 100 }) })), choice(tl('Qualité'), list(QUALITY), roomPrefs.quality, quality => setRoom({ quality })), choice(tl('Animations'), list(MOTION), roomPrefs.motion, motion => setRoom({ motion })), el('p', { className: 'hint', textContent: tl('Haute : plus net, demande une bonne carte graphique. Légère : pour un téléphone ou une tablette.') }));
 }
 $('#p-undo').onclick = () => undo(past, future); $('#p-redo').onclick = () => undo(future, past); $('#p-auto').onclick = () => { if (arrange(tidy(structuredClone(layout)), 'all')) toast(tl('Atelier rangé. « Annuler » remet comme avant.')); };
-$('#i-back').onclick = () => { pick3d = null; drawPlan(); };
+$('#i-back').onclick = () => tab('objects');
 addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); if (k === 'y' || e.shiftKey) undo(future, past); else undo(past, future); } });
 // Pivoter l'objet choisi : 15° par appui, un quart de tour pour un rangement ; les angles qui ne tiennent pas sont sautés
 const held = ({ kind, o }) => kind === 'furniture' ? tl('Les meubles restent le long du mur') : kind === 'sign' || kind === 'board' || o.type === 'mural' || (kind === 'gear' && GEAR[o.type].wall) ? tl('Cet objet est accroché au mur') : kind === 'printer' && canShelf(o) && o.mount === 'etagere' ? tl('Son étagère est fixée au mur : mets d’abord l’AMS sur l’imprimante') : ''; // pourquoi l'objet ne tourne pas, ou rien
@@ -680,8 +748,8 @@ function grab(e) {
 }
 const board = g => { const p = g.screen.geometry.parameters, o = g.group.position; if (!onPlane(FRONT, o.z + 0.145)) return null; return { u: (hit.x - o.x) / p.width + 0.5, v: (hit.y - o.y) / p.height + 0.5 }; };
 let carry = null, paint = null; // objet tenu ; geste sur le nuancier
-// Hors « Aménager », seuls les appareils TigerTag se déplacent ; un autre objet garde son clic, et glisser dessus tourne la vue. Un tapis, grand et sous la souris, se choisit d'abord d'un clic.
-const movable = id => { const type = gear.get(id)?.o.type; return editing() ? !GEAR[type]?.flat || pick3d === id : TIGER.includes(type); };
+// Hors « Aménager », aucun objet ne se déplace (seules les bobines se déplacent). En aménagement, un tapis se choisit d'abord d'un clic.
+const movable = id => editing() && (!GEAR[gear.get(id)?.o.type]?.flat || pick3d === id);
 function paintStart(g) { const b = board(g); if (b && zone && onReset(b)) { zone = null; refresh(); return true; } const q = b && b.v > 0.12 && b.v < 0.82 && bandAt(b.u); if (!q) return false; const z = zone?.mode === q.mode ? zone : null, near = (a, b) => Math.abs(a - b) < 0.018; paint = { g, mode: q.mode, start: q.at, kind: z && near(q.at, z.a) ? 'l' : z && near(q.at, z.b) ? 'r' : z && q.at > z.a && q.at < z.b ? 'move' : 'new', a: z?.a, b: z?.b }; if (paint.kind === 'new') { zone = { mode: q.mode, a: Math.max(0, q.at - 0.06), b: Math.min(1, q.at + 0.06) }; refresh(); } return true; }
 function paintMove() {
   const b = board(paint.g), q = b && bandAt(Math.max(paint.mode === 'hue' ? 0.03 : 0.77, Math.min(paint.mode === 'hue' ? 0.73 : 0.97, b.u))); if (!q) return; const p = q.at, s = paint.start;
@@ -765,11 +833,12 @@ canvas.addEventListener('pointermove', e => {
 });
 const lampAt = () => ray.intersectObjects([...[...things.values()].filter(t => t.kind !== 'decor' && t.kind !== 'board').map(t => t.group), decor()], true)[0]?.object.userData.lamp; // bandeau d'un établi ou PC, si rien ne le cache
 let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
-canvas.addEventListener('click', e => { if (photo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); const k = !editing() && lampAt(); if (k) return turn([k], dark(k)); const z = !editing() && viewAt(); if (z) return visit(z); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
+canvas.addEventListener('click', e => { if (photo || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6 || paint) return; const g = grab(e); if (g?.id === 'principal') return editing() && showItem('principal'); if (g) return; const ph = phantomAt(); if (ph) return select(ph); const no = blockAt(); if (no) return toast(real ? tl`${no.label} est bloqué. Il se débloque dans la vue Racks de la carte TigerTag.` : tl`${no.label} est bloqué.`); const k = !editing() && lampAt(); if (k) return turn([k], dark(k)); const z = !editing() && viewAt(); if (z) return visit(z); if (signHit(ray)) { showSquad(true); flyZone('squad'); } });
+canvas.addEventListener('dblclick', () => { if (photo || inside || editing()) return; visit('all'); });
 canvas.addEventListener('pointerleave', () => showTip(null));
 const release = e => {
   controls.enabled = true; if (paint) { paint = null; return; }
-  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup' && !editing() && LIGHT.includes(gear.get(id)?.o.type)) turn([id], dark(id)); else if (!on && e.type === 'pointerup' && (editing() || gear.get(id)?.sees !== 'dash' || !enter(id))) showItem(id); return; }
+  if (carry) { const { id, on } = carry; dropCarry(e.type === 'pointerup'); if (!on && e.type === 'pointerup') { if (editing()) showItem(id); else if (LIGHT.includes(gear.get(id)?.o.type)) turn([id], dark(id)); else if (gear.get(id)?.sees === 'dash') enter(id); else if (gear.get(id)?.sees !== 'swatch') visit(`gear:${id}`); } return; }
   if (!press) return;
   const s = press.s, d = dragging; press = dragging = null; showGhosts(false);
   if (!d) { if (e.type === 'pointerup') select(s === selected ? null : s); return; }
@@ -860,52 +929,75 @@ let told = '', told2 = '', toldSquad = '';
 function remove(s) { if (selected === s) { selected = null; $('#card').hidden = true; } spools.splice(spools.indexOf(s), 1); scene.remove(s.group); s.body.traverse(o => { if (o.userData.own) o.geometry.dispose(); const k = glassMeshes.indexOf(o); if (k >= 0) glassMeshes.splice(k, 1); }); s.mat.dispose(); }
 function readStock(h, found) {
   const st = stock(h); if (!st || carry) return; // rien ne bouge sous la main
+  lowStock = st.lowStock;
   const rk = JSON.stringify(st.racks); if (rk !== told2) { told2 = rk; const n = adopt(layout, st.racks); if (JSON.stringify(n) !== JSON.stringify(layout)) { arrange(n, null, null, 'sync'); return; } } // arrange() relit HA aussitôt
   const sq = JSON.stringify(st.squad); if (st.squad && sq !== toldSquad) { toldSquad = sq; setSquad(st.squad).then(() => { $('#tier').value = SQUAD.tier; redraw(); }); }
-  const list = st.spools.map(d => ({ ...d })), where = {}, seats = tables(); for (const k of Object.keys(entityOf)) delete entityOf[k]; // place dans l'imprimante -> bobine TigerTag
-  placed.printers.forEach((p, i) => { if (found[i]) for (const [k, t] of Object.entries(trays(h, found[i].id))) { const id = `ams:${p.id}:${k}`, s = list.find(d => d.ams === t.entity); if (s) s.slot = id; else if (t.tray && slotById.has(id)) list.push({ id, slot: id, ...t.tray }); if (slotById.has(id)) entityOf[id] = t.entity; where[t.entity] = `${p.name} · ${k === 'ext:0' ? tl('Bobine externe') : `AMS ${+k.split(':')[0] + 1} · T${+k.split(':')[1] + 1}`}`; } });
-  const sig = JSON.stringify(list); if (sig === told || dragging || photo || pending || $('#ask').open) return; told = sig;
+  const list = st.spools.map(d => ({ ...d })), where = {}, seats = tables();
+  for (const k of Object.keys(entityOf)) delete entityOf[k]; for (const k of Object.keys(studioOf)) delete studioOf[k]; // place dans l'imprimante -> bobine TigerTag
+  placed.printers.forEach((p, i) => {
+    const f = found?.[i]; if (!f) return;
+    if (f.kind === 'ha') {
+      for (const [k, t] of Object.entries(trays(h, f.id))) { const id = `ams:${p.id}:${k}`, s = list.find(d => d.ams === t.entity); if (s) s.slot = id; else if (t.tray && slotById.has(id)) list.push({ id, slot: id, ...t.tray }); if (slotById.has(id)) entityOf[id] = t.entity; where[t.entity] = `${p.name} · ${k === 'ext:0' ? tl('Bobine externe') : `AMS ${+k.split(':')[0] + 1} · T${+k.split(':')[1] + 1}`}`; }
+    } else if (f.kind === 'studio') {
+      for (const [k, t] of Object.entries(studioTrays(f))) { const id = `ams:${p.id}:${k}`; if (slotById.has(id)) studioOf[id] = t.studio; const s = t.uid && list.find(d => d.id.toUpperCase() === t.uid || d.twin === t.uid); if (s) { if (slotById.has(id)) s.slot = id; else s.where = t.label; } }
+    }
+  });
+  const sig = JSON.stringify([list, lowStock, Object.keys(entityOf), Object.keys(studioOf)]); if (sig === told || dragging || photo || pending || $('#ask').open) return; told = sig;
   spools.filter(s => !list.some(d => d.id === s.data.id)).forEach(remove); taken.clear();
-  for (const d of list) { const want = d.rack || d.slot; delete d.slot; if (want && slotById.has(want) && !taken.has(want)) { d.slot = want; taken.add(want); } else if (d.ams) d.where = where[d.ams] || tl('Dans une imprimante'); }
+  for (const d of list) { const want = d.rack || d.slot; delete d.slot; if (want && slotById.has(want) && !taken.has(want)) { d.slot = want; taken.add(want); } else if (d.ams) d.where = where[d.ams] || tl('Dans une imprimante'); else if (d.loadedIn && !d.where) d.where = d.loadedIn; }
   const loose = list.filter(d => !d.slot), sit = (d, id) => { d.slot = id; taken.add(id); };
   for (const d of loose) { const f = [spools.find(s => s.data.id === d.id)?.data.slot, seats[d.id]].find(id => id?.startsWith('table') && slotById.has(id) && !taken.has(id)); if (f) sit(d, f); }
   for (const d of loose) if (!d.slot) { const f = spare(); if (f) sit(d, f.id); }
+  hiddenSpools = [];
   for (const d of list) {
-    if (!d.slot) continue; // shortcut: tables pleines, la bobine n'est pas montrée ; ajouter une table
+    if (!d.slot) { hiddenSpools.push(d); continue; } // tables pleines : signalé dans #hidden-note
     d.where ??= undefined; let s = spools.find(s => s.data.id === d.id);
     if (!s) { s = new Spool(d); scene.add(s.group); spools.push(s); const r = restPose(s); s.group.position.copy(r.p); s.group.quaternion.copy(r.q); s.path = null; continue; }
-    const from = s.data.slot; s.update({ colors: undefined, unknown: undefined, from: undefined, ...d }); if (from !== d.slot && s !== selected) home(s); else if (!s.path && s !== selected) { const r = restPose(s); s.group.position.copy(r.p); s.group.quaternion.copy(r.q); }
+    const from = s.data.slot; s.update({ colors: undefined, unknown: undefined, from: undefined, fav: undefined, loadedIn: undefined, twin: undefined, ...d }); if (from !== d.slot && s !== selected) home(s); else if (!s.path && s !== selected) { const r = restPose(s); s.group.position.copy(r.p); s.group.quaternion.copy(r.q); }
   }
   refresh();
 }
 const UNLINKED = { status: 'Non reliée', pct: null, left: null }; // imprimante absente de Home Assistant : pas de fausse impression en cours
 let sensed = '';
-function sense(h) { // sondes : celles de la carte dans HA, sinon les valeurs de démonstration
-  const envs = inHa ? h ? probes(h, layout.racks) : {} : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
-  drawProbes(layout.racks, envs); const bad = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`rangée ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`profondeur ${z.d + 1}`}`), z.why])).sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), wrong = spools.filter(isWrong), sig = JSON.stringify([bad, wrong.map(s => [s.data.id, s.data.name, placeOf(s), s.data.mismatch])]); if (sig === sensed) return; sensed = sig;
+function sense(h, found = lastFound) { // sondes : celles de la carte dans HA (racks + imprimantes/AMS), sinon les valeurs de démonstration
+  const mList = machines.map(m => { const i = placed.printers.findIndex(p => p.id === m.id); return { id: m.id, name: m.name, ...printerEnvInfo(h, found?.[i], m.name, m.units.length) }; });
+  const envs = inHa ? h ? probes(h, layout.racks, mList) : {} : Object.fromEntries(layout.racks.filter(r => r.hum !== undefined).map(r => [r.id, { zones: [{ key: 'all', l: null, d: null, temp: r.temp, hum: r.hum, unit: '°C', level: 'ok', effect: 'pulse' }] }]));
+  drawProbes(layout.racks, envs, machines);
+  const badRacks = layout.racks.flatMap(r => (envs[r.id]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, r.name + (z.l === null ? '' : ` · ${tl`rangée ${levelName(r, z.l)}`}`) + (z.d === null ? '' : ` · ${tl`profondeur ${z.d + 1}`}`), z.why]));
+  const badPrinters = mList.flatMap(m => (envs[`printer:${m.id}`]?.zones || []).filter(z => z.level !== 'ok').map(z => [z.level, m.name + (z.mUnit === null ? '' : ` · ${z.key}`), z.why]));
+  const bad = [...badRacks, ...badPrinters].sort((a, b) => (a[0] !== 'crit') - (b[0] !== 'crit')), wrong = spools.filter(isWrong), sig = JSON.stringify([bad, wrong.map(s => [s.data.id, s.data.name, placeOf(s), s.data.mismatch])]); if (sig === sensed) return; sensed = sig;
   $('#probes').replaceChildren(...bad.map(([level, name, why]) => el('li', { className: level }, el('b', { textContent: level === 'crit' ? tl`Alerte : ${name}` : tl`Attention : ${name}` }), el('span', { textContent: why }))),
     ...wrong.map(s => el('li', {}, el('button', { className: 'go', onclick: () => select(s) }, el('b', { textContent: `⚠ ${tl`Bobine incohérente : ${s.data.name}`}` }), el('span', { textContent: placeOf(s) })), ...wrongInfo(s.data.mismatch))));
 }
 function seek(h, m, l) { // vraie pièce en cours : le fichier arrive parfois après le début, on réessaie chaque minute
-  if (l?.off) return; const job = l?.task && l.layers ? [l.id, l.task, l.layers].join('|') : ''; if (job !== m.job) { Object.assign(m, { job, tries: 0, next: 0 }); m.setReal(null); }
+  if (l?.off || l?.kind !== 'ha') return; const job = l?.task && l.layers ? [l.id, l.task, l.layers].join('|') : ''; if (job !== m.job) { Object.assign(m, { job, tries: 0, next: 0 }); m.setReal(null); }
   if (!job || m.actual || m.seeking || m.tries > 9 || Date.now() < m.next) return; m.seeking = true; m.tries++; m.next = Date.now() + 60000;
   current(h, l.id, l.task, l.layers).then(p => { if (p && m.job === job) { m.setReal(p); stale = true; } }).catch(e => console.warn('Pièce en cours :', e)).finally(() => { m.seeking = false; });
 }
 function readHa() {
-  if (photo) return; screens(); const h = hass(); sense(h); if (inside && !itemOf(layout, inside.id)) leave();
+  if (photo) return; screens(); const h = hass(); if (inside && !itemOf(layout, inside.id)) leave();
   if (h && !real && stock(h)) { location.reload(); return; } // TigerTag vient de démarrer
-  const found = h && match(placed.printers.map(p => PRINTERS[p.printer].name), readPrinters(h)); let changed = false;
+  const found = h ? match(printerSpecs(), readPrinters(h), studioPrinters(h)) : null; lastFound = found || []; let changed = false;
   if (h && real) { const now = placed; readStock(h, found); if (placed !== now) return; }
-  machines.forEach(m => { const i = placed.printers.findIndex(p => p.id === m.id), t = h && found[i] && trays(h, found[i].id), k = t && Object.keys(t).find(k => t[k].active); m.real = t ? k || '' : null; });
+  sense(h, found);
+  machines.forEach(m => { const i = placed.printers.findIndex(p => p.id === m.id), f = found?.[i], t = h && f?.kind === 'ha' && trays(h, f.id), k = t && Object.keys(t).find(k => t[k].active); m.real = t ? k || '' : null; });
   placed.printers.forEach((p, i) => { const l = found?.[i] || (inHa ? UNLINKED : null), set = layout.printers.find(o => o.id === p.id).state, hs = set === 'hs' ? 'Hors service' : set === 'ok' || !l ? '' : l.off ? 'Hors ligne' : l.error ? 'Erreur' : ''; const m = machines.find(m => m.id === p.id); changed = m.status(l, hs) || changed; if (h && real) seek(h, m, l); });
   if (!changed) return;
   stale = true; if (!$('#tip').dataset.key) $('#tip').hidden = true; // l'incident survolé a pu changer
-  $('#prints').replaceChildren(...machines.filter(m => m.live || m.hs).map(m => { const l = m.live, on = working(l) && !m.hs; return el('li', { className: m.taped ? 'hs' : m.mark }, el('b', { textContent: m.name }), el('span', { textContent: [tl(m.hs || l.status), on && l.pct !== null && `${Math.round(l.pct)} %`, on && l.left !== null && tl`reste ${duration(l.left)}`, l && !l.off && l.nozzle && tl`buse ${l.nozzle}`, l && !l.off && l.bed && tl`plateau ${l.bed}`, l && !l.off && l.chamber && tl`chambre ${l.chamber}`, m.mark && (l.why || tl('Vérifier l’imprimante'))].filter(Boolean).join(' · ') })); }));
+  $('#prints').replaceChildren(...machines.filter(m => m.live || m.hs).map(m => { const l = m.live, on = working(l) && !m.hs; return el('li', { className: m.taped ? 'hs' : m.mark }, el('b', { textContent: m.name }), el('span', { textContent: [tl(m.hs || l.status), l?.kind === 'studio' && l.name && l.name !== m.name && l.name, on && l.pct !== null && `${Math.round(l.pct)} %`, on && l.left !== null && tl`reste ${duration(l.left)}`, l && !l.off && l.nozzle && tl`buse ${l.nozzle}`, l && !l.off && l.bed && tl`plateau ${l.bed}`, l && !l.off && l.chamber && tl`chambre ${l.chamber}`, m.mark && (l.why || tl('Vérifier l’imprimante'))].filter(Boolean).join(' · ') })); }));
 }
 setInterval(readHa, 2000);
+// Écoute des scans NFC (application compagnon ou TigerHome NFC) : ouvre la fiche et vole vers la bobine
+if (real) subscribeNfc(uid => {
+  if (inside) leave(); if (!$('#menu').inert) openMenu(false);
+  const s = spools.find(q => q.data.id.toUpperCase() === uid || q.data.twin === uid);
+  if (s) { select(s, true); toast(tl`Scan NFC : ${s.data.name}`); return; }
+  const hid = hiddenSpools.find(d => d.id.toUpperCase() === uid || d.twin === uid);
+  toast(hid ? tl`Scan NFC : ${hid.name} non affichée (tables pleines)` : tl`Bobine ${uid} introuvable dans l’atelier`);
+});
 
 addEventListener('resize', resize);
-setLook(roomPrefs); setMini(!!localStorage.getItem('stock-reduit')); setQuality(); drawRoom(); setLight(); drawTiles(); makeGhosts(); drawNav(); refresh(); readHa(); if (real) resume();
+setLook(roomPrefs); setMini(!!localStorage.getItem('stock-reduit')); applyMotion(); setQuality(); drawRoom(); setLight(); drawTiles(); makeGhosts(); drawNav(); refresh(); readHa(); if (real) resume();
 { const [p, t] = viewOf('all'); flyTo(new THREE.Vector3(...p), new THREE.Vector3(...t)); cam.k = 0.999; }
 // les programmes de la carte graphique se préparent en parallèle, sans bloquer la page ; la première image vient après
 renderer.debug.checkShaderErrors = ['localhost', '127.0.0.1'].includes(location.hostname) && location.hash === '#debug'; renderer.setRenderTarget(composer.renderTarget1); const mats = [...renderer.compile(scene, camera)], limit = performance.now() + 4000; renderer.setRenderTarget(null);

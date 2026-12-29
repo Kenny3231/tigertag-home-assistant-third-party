@@ -69,9 +69,10 @@
 <div id="ecran" role="toolbar" aria-label="Écran" hidden><span id="e-src"></span><form><input type="text" inputmode="url" autocomplete="url" aria-label="Adresse du site"><button>Aller</button></form><button id="e-out">Quitter l’écran</button></div>
 
 <aside id="stock">
-  <header><div class="line"><h1>Stock</h1><button id="mini" aria-expanded="true" aria-controls="stock">Réduire</button></div><p id="totals"></p></header>
+  <header><div class="line"><h1>Stock</h1><button id="mini" aria-expanded="true" aria-controls="stock">Réduire</button></div><p id="totals"></p><p id="hidden-note" class="warn-box" role="status" hidden></p></header>
   <input id="search" type="search" placeholder="Couleur, matière, marque, lieu" aria-label="Rechercher une bobine">
   <div id="filters" role="group" aria-label="Filtres"></div>
+  <div id="subfilters"><select id="f-mat" aria-label="Filtrer par matière"></select><select id="f-rack" aria-label="Filtrer par lieu"></select></div>
   <ul id="probes" role="status" aria-label="Alertes des sondes"></ul>
   <ul id="prints" aria-label="Imprimantes"></ul>
   <ul id="list"></ul>
@@ -98,7 +99,7 @@
   <h2 id="a-title"></h2>
   <div class="head"><i id="a-swatch"></i><div><b id="a-name"></b><p id="a-sub"></p></div></div>
   <p id="a-warn" hidden>Attention : cet emplacement sert à l’impression en cours.</p>
-  <label>Profil d’impression<select id="a-profile"></select></label>
+  <label id="a-prof-wrap">Profil d’impression<select id="a-profile"></select></label>
   <ul id="a-text"></ul>
   <div class="line"><button id="a-no">Annuler</button><button id="a-ok">Charger la bobine</button></div>
 </dialog>

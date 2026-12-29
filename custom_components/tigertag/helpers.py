@@ -440,6 +440,43 @@ def loaded_link(spool: dict, links: list[dict]) -> dict:
     return {}
 
 
+def studio_printers_summary(
+    printers: list[dict[str, Any]],
+    inventory: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Imprimantes Tiger Studio (toutes marques) avec leurs unités et bobines chargées."""
+    by_doc = {s.get("_doc_id"): uid for uid, s in inventory.items() if s.get("_doc_id")}
+    out: list[dict[str, Any]] = []
+    for p in printers or []:
+        units = []
+        for unit_id, u in (p.get("units") or {}).items():
+            if not isinstance(u, dict) or u.get("present") is False:
+                continue
+            slots = []
+            for idx, s in enumerate(u.get("slots") or []):
+                if not isinstance(s, dict):
+                    continue
+                tuid = str(s.get("loadedTagUid") or "").upper()
+                uid = tuid if tuid in inventory else by_doc.get(str(s.get("loadedSpoolId") or ""))
+                slots.append({"index": idx, "label": str(s.get("label") or ""), "uid": uid})
+            units.append({
+                "id": unit_id,
+                "kind": str(u.get("kind") or ""),
+                "index": int(u.get("index") or 0),
+                "label": str(u.get("label") or ""),
+                "slots": slots,
+            })
+        units.sort(key=lambda u: (u["kind"] == "ext", u["index"], u["id"]))
+        out.append({
+            "id": f"{p['brand']}/{p['doc_id']}",
+            "brand": p["brand"],
+            "doc_id": p["doc_id"],
+            "name": str(p.get("printerName") or p["brand"]),
+            "units": units,
+        })
+    return sorted(out, key=lambda x: x["name"].lower())
+
+
 _NO_SLOT_LINK = {
     "loadedSpoolId": None,
     "loadedTagUid": None,

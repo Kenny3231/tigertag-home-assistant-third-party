@@ -55,6 +55,42 @@ set_bambu_ams_filament:
       selector:
         text:
 
+set_printer_slot:
+  name: "Charger une bobine dans une imprimante Tiger Studio"
+  description: "Assigne une bobine à un emplacement d'imprimante déclarée dans Tiger Studio (toutes marques)."
+  fields:
+    uid:
+      name: "UID de la bobine"
+      required: true
+      selector:
+        text:
+    brand:
+      name: "Marque (collection Studio)"
+      description: "ex: creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+      required: true
+      selector:
+        text:
+    printer_id:
+      name: "ID de l'imprimante Studio"
+      required: true
+      selector:
+        text:
+    unit_id:
+      name: "ID de l'unité"
+      description: "ex: ext, cfs_0, ace_0"
+      required: true
+      selector:
+        text:
+    slot_index:
+      name: "Index de l'emplacement (0-based)"
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 31
+          step: 1
+          mode: box
+
 set_spool_rack:
   name: "Définir le rack d'une bobine"
   description: "Associe une bobine à un rack de stockage Firestore, avec sa rangée et sa colonne. Retire automatiquement l'occupant du slot et propage au twin si présent."
