@@ -48,8 +48,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 type TigerTagConfigEntry = ConfigEntry[TigerTagDataUpdateCoordinator]
 
 _COMPONENT_DIR = Path(__file__).parent
-# « -4 » : b11 republiée sous le même numéro, les navigateurs gardent sinon les anciens fichiers
-_PANEL_3D_BASE = f"{PANEL_3D_STATIC_URL}/{INTEGRATION_VERSION}-4"
+# Change à chaque téléchargement : une version republiée sous le même numéro n'est pas masquée par le cache du navigateur
+_BUILD = f"{INTEGRATION_VERSION}-{int(max(p.stat().st_mtime for p in _COMPONENT_DIR.rglob('*') if p.suffix in ('.js', '.css', '.html')))}"
+_PANEL_3D_BASE = f"{PANEL_3D_STATIC_URL}/{_BUILD}"
 
 
 # ── Setup du domaine (une seule fois) ────────────────────────────────────────
@@ -94,10 +95,10 @@ async def _async_register_lovelace_resources(hass: HomeAssistant) -> None:
         if not getattr(resources, "loaded", True):
             await resources.async_load()
             resources.loaded = True
-        # ?v=<version> : sans lui le navigateur garde l'ancienne carte après une mise à jour
+        # ?v=<version>-<date des fichiers> : sans lui le navigateur garde l'ancienne carte après une mise à jour
         existing = {str(res.get("url")).split("?")[0]: res for res in resources.async_items()}
         for url in LOVELACE_RESOURCES:
-            wanted = f"{url}?v={INTEGRATION_VERSION}"
+            wanted = f"{url}?v={_BUILD}"
             res = existing.get(url)
             if res is None:
                 await resources.async_create_item({"res_type": "module", "url": wanted})
