@@ -467,7 +467,7 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
         else loaded_link(spool, (coord.data or {}).get("printer_links") or []).get("from_rack")
     )
 
-    coord.settling[tray] = time.monotonic() + 30
+    coord.async_settle(own_uids)
     matched = coord.match_tray(tray)
     await _commit_places(
         coord, own,

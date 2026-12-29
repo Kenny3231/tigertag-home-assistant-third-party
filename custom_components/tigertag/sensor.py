@@ -182,13 +182,17 @@ class TigerTagSpoolSensor(CoordinatorEntity[TigerTagDataUpdateCoordinator], Sens
 
         tray = None if d.get("rack_id") else self.coordinator.get_location(self.uid)
         tray_state = self.coordinator.hass.states.get(tray) if tray else None
-        # Juste après une assignation, l'imprimante n'a pas encore reçu la bobine : pas d'alerte
-        if tray_state and time.monotonic() < self.coordinator.settling.get(tray, 0):
-            tray_state = None
         mismatch = slot_mismatch(
             d, ref("material", "id_material"), tray_state.attributes,
             resolve_tray_type(self.coordinator, d, quiet=True),
         ) if tray_state else None
+        # Juste après une assignation, l'imprimante n'a pas encore reçu la bobine : pas d'alerte
+        # tant qu'elle ne l'a pas affichée une fois
+        if self.uid in self.coordinator.settling:
+            if mismatch:
+                mismatch = None
+            elif tray_state and tray_state.attributes.get("type") and not tray_state.attributes.get("empty"):
+                self.coordinator.settling.discard(self.uid)
         if mismatch:
             mismatch["suggestions"] = suggest_spools(self.coordinator, self.uid, mismatch)
 

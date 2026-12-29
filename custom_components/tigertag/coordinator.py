@@ -8,9 +8,10 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .account import summaries
@@ -74,7 +75,8 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.live = False                 # écoute directe de TigerTag établie
         self.write_lock = asyncio.Lock()  # une action HA en plusieurs écritures ne se mêle pas à l'écoute
         self.pending_ams: dict[str, CALLBACK_TYPE] = {}   # slot vide → annule l'envoi en attente
-        self.settling: dict[str, float] = {}   # slot → fin du délai laissé à l'imprimante après assignation
+        self.settling: set[str] = set()   # bobines tout juste assignées : l'imprimante ne les affiche pas encore
+        self.settle_timer: CALLBACK_TYPE | None = None
         self._account_at = 0.0
         self._twins_fixed: set[str] = set()   # twins déjà réalignés dans Firestore (rack)
         self._twins_weight_fixed: set[str] = set()   # twins déjà réalignés (poids)
@@ -428,6 +430,25 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
             # async_set_updated_data repousserait sans fin la lecture périodique
             self.async_update_listeners()
+
+    @callback
+    def async_settle(self, uids: set[str], delay: float = 30) -> None:
+        """Laisse à l'imprimante le temps d'afficher ces bobines, puis revérifie les emplacements."""
+        @callback
+        def _done(_now: Any) -> None:
+            self.settle_timer = None
+            self.settling.clear()
+            self.async_update_listeners()
+
+        self.async_cancel_settle()
+        self.settling |= uids
+        self.settle_timer = async_call_later(self.hass, delay, _done)
+
+    @callback
+    def async_cancel_settle(self) -> None:
+        if self.settle_timer:
+            self.settle_timer()
+            self.settle_timer = None
 
     def match_tray(
         self, tray_eid: str, printers: list[dict[str, Any]] | None = None,
