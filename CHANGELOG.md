@@ -7,6 +7,21 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b14] — 2026-12-29 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+Reprend les corrections de la version 3.9.6.
+
+### Modifications
+- Atelier 3D : une imprimante n'est plus reliée automatiquement à un autre modèle de la même marque (une K2 à une K2 Plus, par exemple). Une imprimante Tiger Studio dont le nom ne contient pas le modèle n'est reliée que si elle est la seule possible. Sinon, choisissez-la dans « Reliée à ».
+
+### Corrections
+- Atelier 3D : le choix « Reliée à » est conservé même si l'identifiant de l'imprimante contient un espace ou d'autres signes.
+- Atelier 3D : un message, affiché une seule fois, explique que Home Assistant réserve les scans NFC aux administrateurs.
+
+---
+
 ## [3.10.0b13] — 2026-12-29 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
@@ -43,6 +58,18 @@ Reprend les ajouts de la version 3.9.4.
 - Atelier 3D : un ⚠ orange signale au-dessus de l'AMS ou de la bobine externe l'emplacement incohérent.
 - Atelier 3D : l'alerte nomme l'imprimante et l'emplacement, montre la couleur vue par l'imprimante, et un clic dessus amène la caméra sur la bobine.
 - Atelier 3D : l'alerte et les bobines proposées figurent aussi dans la fiche de la bobine.
+
+---
+
+## [3.9.6] — 2026-12-29
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Corrections
+- `tigertag.set_printer_slot` sur une Bambu Lab : la bobine remplacée n'apparaît plus à la fois dans l'AMS et dans son rack.
+- Le capteur Statistiques se met à jour même si Tiger Studio envoie un numéro d'unité illisible.
+- Carte « Achats & Stock » : les photos et les couleurs des bobines se mettent à jour dès qu'elles changent.
+- Carte principale : plus d'erreur non gérée dans le navigateur quand Home Assistant refuse l'écoute des scans NFC à un compte non administrateur.
 
 ---
 
