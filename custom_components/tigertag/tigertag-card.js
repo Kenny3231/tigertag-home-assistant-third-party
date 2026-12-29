@@ -2315,7 +2315,7 @@ class TigerTagCard extends HTMLElement {
 
   /* ── Rendu (grille ou tableau selon le mode) ──────────────────────── */
   _mismatchText(s) {
-    return this._t("{slot} : TigerTag y place {name} ({material}), l'imprimante voit {seen}.", {
+    return this._t("{slot} : Tiger Studio y place {name} ({material}), l'imprimante voit {seen}.", {
       slot: this._slotInfo(s.ams_entity).label, name: s.name, material: s.material, seen: s.mismatch.material,
     });
   }
