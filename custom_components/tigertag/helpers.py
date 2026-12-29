@@ -397,12 +397,20 @@ def slot_locked(rack: dict, level: int, position: int, depth: int = 0) -> bool:
     return [level, position] in locked or [level, position, depth] in locked
 
 
+def unit_index(unit: dict, default: int = 0) -> int:
+    """Rang d'une unité dans l'imprimante ; `default` si Studio envoie une valeur illisible."""
+    try:
+        return int(unit.get("index") or 0)
+    except (TypeError, ValueError):
+        return default
+
+
 def printer_slot_names(printer: dict, unit: dict, slot: dict) -> dict[str, str]:
     """Noms affichés par Studio : imprimante, unité, emplacement et libellé complet."""
     kind = unit.get("kind")
     word = _UNIT_WORD.get(kind, "")
     if word and kind not in ("ext", "ams3h", "ams3p"):
-        word = f"{word} {int(unit.get('index') or 0) + 1}"
+        word = f"{word} {unit_index(unit) + 1}"
     names = {
         "printer": str(printer.get("printerName") or printer.get("brand") or ""),
         "unit":    str(unit.get("label") or word),
@@ -462,7 +470,7 @@ def studio_printers_summary(
             units.append({
                 "id": unit_id,
                 "kind": str(u.get("kind") or ""),
-                "index": int(u.get("index") or 0),
+                "index": unit_index(u),
                 "label": str(u.get("label") or ""),
                 "slots": slots,
             })
@@ -544,7 +552,7 @@ def find_firestore_printer_slot(
             slots = unit.get("slots") or []
             if slots:
                 return printer, unit_id, 0
-        elif kind == "ams" and u_kind in _AMS_UNIT_KINDS and int(unit.get("index") or 0) == unit_idx:
+        elif kind == "ams" and u_kind in _AMS_UNIT_KINDS and unit_index(unit, -1) == unit_idx:
             slots = unit.get("slots") or []
             if 0 <= slot_idx < len(slots):
                 return printer, unit_id, slot_idx

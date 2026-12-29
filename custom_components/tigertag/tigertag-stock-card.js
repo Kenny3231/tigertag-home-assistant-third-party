@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.5";
-import DICT from "/tigertag_static/i18n/small.js?v=3.9.5";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.6";
+import DICT from "/tigertag_static/i18n/small.js?v=3.9.6";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 // Widget Achats & Stock TigerTag (lecture seule) : KPIs valeur/stock, onglets À racheter, Panier, Listes et Balances TigerScale + éditeur visuel.
 const DEFAULT_TITLE = "Achats & Stock";
@@ -70,11 +70,12 @@ class TigerTagStockCard extends HTMLElement {
       "sensor.tigertag_balances",
     ];
     const states = Object.fromEntries(keys.map(k => [k, this._hass?.states[k]]));
-    const hash = JSON.stringify([c, ttLang(this._hass), this._tab, keys.map(k => [states[k]?.state, states[k]?.attributes?.products, states[k]?.attributes?.lists, states[k]?.attributes?.scales, states[k]?.attributes?.materials_priced, states[k]?.attributes?.materials_unpriced, states[k]?.attributes?.count_unique, states[k]?.attributes?.total_weight_kg])]);
+    const lookups = this._spoolLookups();
+    const hash = JSON.stringify([c, ttLang(this._hass), this._tab, [...lookups], keys.map(k => [states[k]?.state, states[k]?.attributes?.products, states[k]?.attributes?.lists, states[k]?.attributes?.scales, states[k]?.attributes?.materials_priced, states[k]?.attributes?.materials_unpriced, states[k]?.attributes?.count_unique, states[k]?.attributes?.total_weight_kg])]);
     if (this.shadowRoot && hash === this._hash) return;
     this._hash = hash;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = this._render(c, states);
+    this.shadowRoot.innerHTML = this._render(c, states, lookups);
     this.shadowRoot.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
         this._tab = btn.dataset.tab;
@@ -84,7 +85,7 @@ class TigerTagStockCard extends HTMLElement {
     });
   }
 
-  _render(c, s) {
+  _render(c, s, lookups) {
     const T = (txt, v) => tr(this._hass, txt, v);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     const ok = e => e && !["unavailable", "unknown"].includes(e.state);
@@ -171,7 +172,6 @@ class TigerTagStockCard extends HTMLElement {
       return `${css}<ha-card><div class="empty">${T("Capteurs TigerTag indisponibles.")}</div></ha-card>`;
     }
 
-    const lookups = this._spoolLookups();
     const swatch = (name, fallback) => {
       const hit = lookups.get(String(name || "").toLowerCase());
       if (hit?.img) return `<span class="sw" style="border-color:${esc(hit.color)}"><img src="${esc(hit.img)}" alt="" loading="lazy" onerror="this.remove()"></span>`;

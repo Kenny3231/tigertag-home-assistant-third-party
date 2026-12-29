@@ -9,8 +9,8 @@
  * - Envoi via bambu_lab.set_filament (plus de MQTT manuel)
  * - Zéro scintillement (DOM persistant)
  */
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.5";
-import DICT from "/tigertag_static/i18n/card.js?v=3.9.5";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.9.6";
+import DICT from "/tigertag_static/i18n/card.js?v=3.9.6";
 
 const STUDIO_PROFILES_DIR = "%APPDATA%\\BambuStudio\\user";
 const VERSION = "5.0.0";
@@ -1331,7 +1331,7 @@ class TigerTagCard extends HTMLElement {
     this._nfcUnsubscribe = this._hass.connection.subscribeEvents(
       (event) => this._onNfcScan(event),
       "tigertag_nfc_scan"
-    );
+    ).catch(e => console.warn("[TigerTag] scan NFC :", e)); // refusé aux comptes non administrateurs
   }
 
   _unsubscribeNfc() {

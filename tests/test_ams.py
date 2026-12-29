@@ -12,7 +12,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.tigertag.api import TigerTagApiClient, TigerTagApiClientCommunicationError
 from custom_components.tigertag.const import DOMAIN
-from custom_components.tigertag.helpers import find_firestore_printer_slot, parse_ha_bambu_tray
+from custom_components.tigertag.helpers import (
+    find_firestore_printer_slot,
+    parse_ha_bambu_tray,
+    printer_links,
+    studio_printers_summary,
+)
 
 from .conftest import RACK_ID
 
@@ -300,3 +305,30 @@ async def test_studio_printers_and_set_printer_slot(hass: HomeAssistant, mock_ap
     assert sent_printers[0][3][0]["loadedTagUid"] == RED
     assert hass.states.get("sensor.tigertag_statistiques").attributes["studio_printers"][0]["units"][0]["slots"][0]["uid"] == RED
 
+
+async def test_set_printer_slot_frees_replaced_bambu_spool(hass: HomeAssistant, mock_api, config_entry) -> None:
+    """La bobine remplacée retourne au rack : elle ne doit plus être dans l'AMS côté HA (exclusion rack / AMS)."""
+    mock_api["printers"].return_value = [{
+        "brand": "bambulab", "doc_id": "p2s", "printerName": "P2S",
+        "units": {"ams_0": {"kind": "ams", "index": 0, "label": "AMS 1", "slots": [
+            {"label": "A1", "loadedSpoolId": WHITE, "loadedTagUid": WHITE,
+             "loadedFromRack": {"rackId": RACK_ID, "level": 1, "position": 2, "depth": 0}}]}},
+    }]
+    hass.states.async_set(SLOT_1, "PLA", TRAY)
+    await _setup(hass, config_entry)
+    coord = config_entry.runtime_data
+    assert coord.get_location(WHITE) == SLOT_1
+    await hass.services.async_call(
+        DOMAIN, "set_printer_slot",
+        {"uid": RED, "brand": "bambulab", "printer_id": "p2s", "unit_id": "ams_0", "slot_index": 0}, blocking=True)
+    assert coord.data["inventory"][WHITE]["rack_id"] == RACK_ID
+    assert coord.get_location(WHITE) is None
+
+
+def test_unreadable_unit_index() -> None:
+    """Un index d'unité illisible ne bloque pas le capteur et ne désigne aucun AMS."""
+    printers = [{"brand": "bambulab", "doc_id": "p2s", "printerName": "P2S", "units": {
+        "x": {"kind": "ams", "index": "abc", "slots": [{"loadedTagUid": WHITE}]}}}]
+    assert studio_printers_summary(printers, {})[0]["units"][0]["index"] == 0
+    assert printer_links("bambulab", printers[0])[0]["tag_uid"] == WHITE
+    assert find_firestore_printer_slot(printers, SLOT_1) is None
