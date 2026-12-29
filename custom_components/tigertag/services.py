@@ -145,6 +145,29 @@ def _exclusive(action):
     return run
 
 
+def _free_home(coord: TigerTagDataUpdateCoordinator, spool: dict[str, Any], leaving: set[str]) -> tuple | None:
+    """
+    Place de rack que la bobine a quittée pour l'imprimante, si elle peut y retourner :
+    (rack_id, level, position, depth). None si inconnue, prise ou bloquée. `leaving` : bobines qui sortent des racks.
+    """
+    data = coord.data or {}
+    home = loaded_link(spool, data.get("printer_links") or []).get("from_rack") or {}
+    rack = (data.get("racks") or {}).get(home.get("rackId"))
+    level, position, depth = home.get("level"), home.get("position"), home.get("depth") or 0
+    if not rack or not isinstance(level, int) or not isinstance(position, int):
+        return None
+    if level >= (rack["level_count"] or level + 1) or position >= (rack["position_count"] or position + 1):
+        return None   # rack rétréci depuis
+    if depth >= rack.get("depth_count", 1) or slot_locked(rack, level, position, depth):
+        return None
+    place = (home["rackId"], level, position, depth)
+    taken = any(
+        (s.get("rack_id"), s.get("spool_level"), s.get("spool_position"), s.get("spool_depth") or 0) == place
+        for s in data.get("inventory", {}).values() if s["uid"] not in leaving
+    )
+    return None if taken else place
+
+
 def _push(coord: TigerTagDataUpdateCoordinator) -> None:
     """Rafraîchit immédiatement les entités après une modification locale."""
     coord.async_set_updated_data({**(coord.data or {}), "locations": dict(coord.storage.locations)})
@@ -436,7 +459,7 @@ def _send_when_loaded(
 async def _handle_bambu_ams(call: ServiceCall) -> None:
     """
     1. enregistre dans TigerTag la sortie du rack et le slot d'imprimante (tout ou rien) ;
-    2. persiste l'emplacement AMS (bobine + twin) et le profil, libère l'ancien occupant ;
+    2. persiste l'emplacement AMS (bobine + twin) et le profil ; l'ancien occupant retourne à sa place de rack ;
     3. envoie la config filament à l'imprimante (best effort, après persistance).
     """
     hass  = call.hass
@@ -469,9 +492,16 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
 
     coord.async_settle(own_uids)
     matched = coord.match_tray(tray)
+    other = next((
+        s for s in (coord.data or {}).get("inventory", {}).values()
+        if s["uid"] not in own_uids and coord.get_location(s["uid"]) == tray
+    ), None)
+    evicted = [s for s in _with_twin(coord, other) if s["uid"] not in own_uids] if other else []
+    home = _free_home(coord, other, own_uids) if other and not other.get("rack_id") else None
     await _commit_places(
         coord, own,
-        [(s["_doc_id"], None, None, None, None) for s in own if s.get("rack_id")],
+        [(s["_doc_id"], None, None, None, None) for s in own if s.get("rack_id")]
+        + ([(s["_doc_id"], *home) for s in evicted] if home else []),
         target=matched,
         link={
             "loadedSpoolId":  spool["_doc_id"],
@@ -481,11 +511,8 @@ async def _handle_bambu_ams(call: ServiceCall) -> None:
         } if matched else None,
     )
 
-    for other in (coord.data or {}).get("inventory", {}).values():
-        if other["uid"] not in own_uids and coord.get_location(other["uid"]) == tray:
-            for ev in _with_twin(coord, other):
-                await coord.async_set_location(ev["uid"], None)
-            break
+    for s in evicted:
+        await coord.async_set_location(s["uid"], None)
     for s in own:
         await coord.async_set_location(s["uid"], tray)
 
