@@ -40,6 +40,7 @@ Reprend les ajouts de la version 3.9.4.
 ### Corrections
 - Alerte « bobine incohérente » : elle s'affiche aussi quand l'imprimante change de filament, ou refuse la bobine, dans les 30 secondes qui suivent l'assignation.
 - Le navigateur ne garde plus d'anciens fichiers après un nouveau téléchargement de la même version.
+- Une bobine remplacée dans l'imprimante retourne à sa place de rack, si elle est libre et non bloquée, au lieu de finir « non rangée ».
 - Le premier chargement n'échoue plus quand les imprimantes ne peuvent pas être lues.
 - Racks profonds : le fond est décalé vers la droite, comme dans Tiger Studio, et les cases vides ne se mélangent plus.
 - Un nom de rangée long ne déborde plus sur la première case.

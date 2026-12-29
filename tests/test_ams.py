@@ -14,6 +14,8 @@ from custom_components.tigertag.api import TigerTagApiClient, TigerTagApiClientC
 from custom_components.tigertag.const import DOMAIN
 from custom_components.tigertag.helpers import find_firestore_printer_slot, parse_ha_bambu_tray
 
+from .conftest import RACK_ID
+
 REAL_ASSIGNMENTS = TigerTagApiClient.set_rack_assignments   # remplacé par mock_api dans les tests
 WHITE = "04AABBCCDDEE11"   # chargée dans l'AMS 1 côté Studio (voir conftest)
 RED = "1D01FDF60D1080"     # rangée dans un rack
@@ -225,3 +227,42 @@ async def test_rack_and_printer_share_one_commit(hass: HomeAssistant, mock_api, 
     assert [w["update"]["name"].split("/documents/users/u/")[1] for w in writes] == [
         "inventory/doc", "printers/bambulab/devices/p1s"]
     assert writes[1]["updateMask"] == {"fieldPaths": ["units.0.slots"]} and commit.call_count == 1
+
+
+@pytest.mark.parametrize(("home", "back"), [
+    ({"rackId": RACK_ID, "level": 1, "position": 2, "depth": 0}, (RACK_ID, 1, 2, 0)),
+    ({"rackId": RACK_ID, "level": 0, "position": 0, "depth": 0}, (RACK_ID, 0, 0, 0)),   # libérée par la remplaçante
+    ({"rackId": RACK_ID, "level": 2, "position": 3, "depth": 0}, None),                 # bloquée
+    ({"rackId": RACK_ID, "level": 1, "position": 9, "depth": 0}, None),                 # hors du rack
+    ({"rackId": "parti", "level": 0, "position": 1, "depth": 0}, None),
+    (None, None),
+])
+async def test_replaced_spool_goes_back_home(hass: HomeAssistant, mock_api, config_entry, home, back) -> None:
+    mock_api["printers"].return_value = [{"brand": "bambulab", "doc_id": "p2s", "printerName": "P2S", "units": {"0": {
+        "kind": "ams", "index": 0, "slots": [{"loadedSpoolId": WHITE, "loadedTagUid": WHITE, "loadedFromRack": home}]}}}]
+    hass.states.async_set(SLOT_1, "PLA", TRAY)
+    await _setup(hass, config_entry)
+    async_mock_service(hass, "bambu_lab", "set_filament")
+    coord = config_entry.runtime_data
+    assert coord.get_location(WHITE) == SLOT_1
+    await _assign(hass, RED, SLOT_1)
+
+    sent = {a[0]: a[1:] for a in mock_api["set_rack_assignments"].call_args.args[0]}
+    assert sent.get(WHITE) == back and sent[RED] == (None,) * 4
+    white = coord.data["inventory"][WHITE]
+    assert coord.get_location(WHITE) is None and white.get("rack_id") == (back and RACK_ID)
+    assert coord.get_location(RED) == SLOT_1
+
+
+async def test_replaced_spool_stays_out_when_home_is_taken(hass: HomeAssistant, mock_api, config_entry) -> None:
+    mock_api["printers"].return_value = [{"brand": "bambulab", "doc_id": "p2s", "printerName": "P2S", "units": {"0": {
+        "kind": "ams", "index": 0, "slots": [{"loadedSpoolId": WHITE, "loadedTagUid": WHITE, "loadedFromRack": {
+            "rackId": RACK_ID, "level": 1, "position": 1, "depth": 0}}]}}}]
+    hass.states.async_set(SLOT_1, "PLA", TRAY)
+    await _setup(hass, config_entry)
+    async_mock_service(hass, "bambu_lab", "set_filament")
+    inventory = config_entry.runtime_data.data["inventory"]
+    inventory["AUTRE"] = {**inventory[WHITE], "uid": "AUTRE", "_doc_id": "AUTRE", "rack_id": RACK_ID,
+                          "spool_level": 1, "spool_position": 1, "spool_depth": None}
+    await _assign(hass, RED, SLOT_1)
+    assert WHITE not in {a[0] for a in mock_api["set_rack_assignments"].call_args.args[0]}
