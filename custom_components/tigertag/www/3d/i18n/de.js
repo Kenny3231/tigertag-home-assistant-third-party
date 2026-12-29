@@ -139,6 +139,7 @@ export default {
   "Déplacement refusé : {0}": "Verschieben abgelehnt: {0}",
   "erreur de Home Assistant": "Home-Assistant-Fehler",
   "L’imprimante y déclare {0} : ce réglage sera remplacé.": "Der Drucker meldet dort {0}: Diese Einstellung wird ersetzt.",
+  "{0} en sortira et retournera à sa place : {1}.": "{0} wird entnommen und kommt zurück an seinen Platz: {1}.",
   "{0} en sortira et sera posée sur une table.": "{0} wird entnommen und auf einen Tisch gelegt.",
   "Sa place {0} restera marquée par un fantôme.": "Sein Platz {0} bleibt durch einen Geist markiert.",
   "Matière, couleur et températures seront envoyées à {0}, avec ce profil.": "Material, Farbe und Temperaturen werden mit diesem Profil an {0} gesendet.",

@@ -139,6 +139,7 @@ export default {
   "Déplacement refusé : {0}": "Verplaatsing geweigerd: {0}",
   "erreur de Home Assistant": "Home Assistant-fout",
   "L’imprimante y déclare {0} : ce réglage sera remplacé.": "De printer meldt daar {0}: deze instelling wordt vervangen.",
+  "{0} en sortira et retournera à sa place : {1}.": "{0} wordt eruit gehaald en gaat terug naar zijn plek: {1}.",
   "{0} en sortira et sera posée sur une table.": "{0} wordt eruit gehaald en op een tafel gelegd.",
   "Sa place {0} restera marquée par un fantôme.": "Zijn plek {0} blijft gemarkeerd met een spookbeeld.",
   "Matière, couleur et températures seront envoyées à {0}, avec ce profil.": "Materiaal, kleur en temperaturen worden met dit profiel naar {0} gestuurd.",

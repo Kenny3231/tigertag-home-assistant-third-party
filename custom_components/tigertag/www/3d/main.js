@@ -187,19 +187,20 @@ function why(s, sl) { // raison d'un refus, ou rien
   if (sl.ams && !entityOf[sl.id]) return tl('Cette imprimante n’est pas reliée à Home Assistant');
   return '';
 }
+const homeOf = (occ, s) => { const h = slotById.get(occ.data.from), o = h && at(h.id); return h && !h.locked && (!o || o === s) ? h : null; }; // place de rack où retourne une bobine remplacée dans l'imprimante, comme dans l'intégration
 function move(s, id, sure, profile) {
   const sl = slotById.get(id), prev = slotById.get(s.data.slot); if (!sl || s.data.slot === id) return false;
   const no = why(s, sl); if (no) { toast(no); return false; }
   const occ = at(id); if (sl.ams && !sure) { ask(s, sl, occ); return false; }
-  const swap = occ && inRack(sl) && inRack(prev);
+  const swap = occ && inRack(sl) && inRack(prev), back = occ && sl.ams && homeOf(occ, s);
   if (occ) {
-    const free = swap ? prev : slots.find(x => x.pile && !at(x.id));
+    const free = swap ? prev : back || slots.find(x => x.pile && !at(x.id));
     if (real && noTag(occ)) remove(occ); // filament déclaré par l'imprimante : la bobine TigerTag le remplace
     else { if (!free) { toast(tl('Plus de place sur les tables')); return false; } occ.data.slot = free.id; occ.data.from = undefined; }
   }
   s.data.slot = id; s.data.from = sl.ams ? (inRack(prev) ? prev.id : s.data.from) : undefined; s.data.where = undefined;
   if (occ && spools.includes(occ)) { occ.build(); home(occ); } if (prev.ams || sl.ams) s.build();
-  toast(!occ || !spools.includes(occ) ? `${s.data.name} → ${sl.label}` : swap ? tl`Échange : ${s.data.name} ↔ ${occ.data.name}` : tl`${s.data.name} → ${sl.label}. ${occ.data.name} posée sur une table`);
+  toast(!occ || !spools.includes(occ) ? `${s.data.name} → ${sl.label}` : swap ? tl`Échange : ${s.data.name} ↔ ${occ.data.name}` : back ? `${s.data.name} → ${sl.label}. ${occ.data.name} → ${back.label}` : tl`${s.data.name} → ${sl.label}. ${occ.data.name} posée sur une table`);
   refresh(); if (real) send(s, sl, prev, swap && occ, profile); return true;
 }
 async function send(s, sl, prev, swapped, profile) {
@@ -216,7 +217,7 @@ async function send(s, sl, prev, swapped, profile) {
 function ask(s, sl, occ) {
   const d = s.data, m = machines.find(m => sl.id.startsWith(`ams:${m.id}:`)), prev = slotById.get(d.slot), lines = [];
   $('#a-title').textContent = sl.label; $('#a-swatch').style.background = css(d); $('#a-name').textContent = `${d.name} · ${d.material}`; $('#a-sub').textContent = `${d.brand} · ${d.weight} g`;
-  if (occ) lines.push(noTag(occ) ? tl`L’imprimante y déclare ${occ.data.name} : ce réglage sera remplacé.` : tl`${occ.data.name} en sortira et sera posée sur une table.`);
+  if (occ) lines.push(noTag(occ) ? tl`L’imprimante y déclare ${occ.data.name} : ce réglage sera remplacé.` : homeOf(occ, s) ? tl`${occ.data.name} en sortira et retournera à sa place : ${homeOf(occ, s).label}.` : tl`${occ.data.name} en sortira et sera posée sur une table.`);
   if (inRack(prev)) lines.push(tl`Sa place ${prev.label} restera marquée par un fantôme.`);
   if (real) lines.push(tl`Matière, couleur et températures seront envoyées à ${m.name}, avec ce profil.`);
   const busy = working(m.live) && m.real === `${m.slots.find(x => sl.id === `ams:${m.id}:${x.unit}:${x.tray}`)?.unit}:${sl.id.split(':').at(-1)}`;

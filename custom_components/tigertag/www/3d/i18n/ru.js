@@ -139,6 +139,7 @@ export default {
   "Déplacement refusé : {0}": "Перемещение отклонено: {0}",
   "erreur de Home Assistant": "ошибка Home Assistant",
   "L’imprimante y déclare {0} : ce réglage sera remplacé.": "Принтер указывает там {0}: эта настройка будет заменена.",
+  "{0} en sortira et retournera à sa place : {1}.": "{0} будет извлечена и вернётся на своё место: {1}.",
   "{0} en sortira et sera posée sur une table.": "{0} будет извлечена и положена на стол.",
   "Sa place {0} restera marquée par un fantôme.": "Её место {0} останется отмечено призраком.",
   "Matière, couleur et températures seront envoyées à {0}, avec ce profil.": "Материал, цвет и температуры будут отправлены на {0} с этим профилем.",

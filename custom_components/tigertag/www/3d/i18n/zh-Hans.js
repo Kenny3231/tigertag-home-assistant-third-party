@@ -139,6 +139,7 @@ export default {
   "Déplacement refusé : {0}": "移动被拒绝：{0}",
   "erreur de Home Assistant": "Home Assistant 错误",
   "L’imprimante y déclare {0} : ce réglage sera remplacé.": "打印机在此处登记的是 {0}：该设置将被替换。",
+  "{0} en sortira et retournera à sa place : {1}.": "{0} 将被取出并放回原位：{1}。",
   "{0} en sortira et sera posée sur une table.": "{0} 将被取出并放到桌上。",
   "Sa place {0} restera marquée par un fantôme.": "其位置 {0} 会以虚影标记。",
   "Matière, couleur et températures seront envoyées à {0}, avec ce profil.": "材料、颜色和温度将以此配置发送到 {0}。",

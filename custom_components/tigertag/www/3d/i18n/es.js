@@ -139,6 +139,7 @@ export default {
   "Déplacement refusé : {0}": "Movimiento rechazado: {0}",
   "erreur de Home Assistant": "error de Home Assistant",
   "L’imprimante y déclare {0} : ce réglage sera remplacé.": "La impresora declara {0} ahí: este ajuste se sustituirá.",
+  "{0} en sortira et retournera à sa place : {1}.": "{0} saldrá y volverá a su sitio: {1}.",
   "{0} en sortira et sera posée sur une table.": "{0} saldrá y se pondrá en una mesa.",
   "Sa place {0} restera marquée par un fantôme.": "Su sitio {0} quedará marcado con un fantasma.",
   "Matière, couleur et températures seront envoyées à {0}, avec ce profil.": "El material, el color y las temperaturas se enviarán a {0}, con este perfil.",

@@ -139,6 +139,7 @@ export default {
   "Déplacement refusé : {0}": "Taşıma reddedildi: {0}",
   "erreur de Home Assistant": "Home Assistant hatası",
   "L’imprimante y déclare {0} : ce réglage sera remplacé.": "Yazıcı orada {0} bildiriyor: bu ayar değiştirilecek.",
+  "{0} en sortira et retournera à sa place : {1}.": "{0} çıkarılıp yerine geri konacak: {1}.",
   "{0} en sortira et sera posée sur une table.": "{0} çıkarılıp bir masaya bırakılacak.",
   "Sa place {0} restera marquée par un fantôme.": "Yeri {0} bir hayaletle işaretli kalacak.",
   "Matière, couleur et températures seront envoyées à {0}, avec ce profil.": "Malzeme, renk ve sıcaklıklar bu profille {0} cihazına gönderilecek.",
