@@ -59,6 +59,7 @@ EVENT_FRIEND_REQUEST = "tigertag_friend_request"
 # Services HA
 SERVICE_UPDATE_WEIGHT  = "update_spool_weight"
 SERVICE_BAMBU_AMS      = "set_bambu_ams_filament"
+SERVICE_SET_PRINTER_SLOT = "set_printer_slot"
 SERVICE_SET_RACK       = "set_spool_rack"
 SERVICE_TOGGLE_LOCK    = "toggle_rack_slot_lock"
 SERVICE_SET_TARE       = "set_spool_tare"
@@ -82,6 +83,7 @@ FRONTEND_FILES: tuple[tuple[str, str], ...] = (
     ("/local/tigertag-trophies-card.js", "tigertag-trophies-card.js"),
     ("/local/tigertag-social-card.js", "tigertag-social-card.js"),
     ("/local/tigertag-squad-card.js", "tigertag-squad-card.js"),
+    ("/local/tigertag-stock-card.js", "tigertag-stock-card.js"),
 )
 LOVELACE_RESOURCES: tuple[str, ...] = (
     "/local/tigertag-card.js",
@@ -90,6 +92,7 @@ LOVELACE_RESOURCES: tuple[str, ...] = (
     "/local/tigertag-trophies-card.js",
     "/local/tigertag-social-card.js",
     "/local/tigertag-squad-card.js",
+    "/local/tigertag-stock-card.js",
 )
 STATIC_URL = "/tigertag_static"   # dossier www/ de l'intégration (lib QR et badges TigerSquad)
 SQUAD_BADGES_URL = f"{STATIC_URL}/tigersquad"

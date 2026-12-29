@@ -33,6 +33,7 @@ from .const import (
     SERVICE_REFRESH,
     SERVICE_SAVE_UI_SETTINGS,
     SERVICE_SET_CONTAINER,
+    SERVICE_SET_PRINTER_SLOT,
     SERVICE_SET_RACK,
     SERVICE_SET_TARE,
     SERVICE_TOGGLE_LOCK,
@@ -90,6 +91,13 @@ BAMBU_AMS_SCHEMA = vol.Schema({
     vol.Required("tray_entity_id"): cv.entity_id,
     vol.Optional("tray_info_idx"):  cv.string,
     vol.Optional("profile_name"):   vol.All(cv.string, vol.Length(max=120)),
+})
+SET_PRINTER_SLOT_SCHEMA = vol.Schema({
+    vol.Required("uid"):        _UID,
+    vol.Required("brand"):      vol.All(cv.string, vol.Length(min=1, max=32)),
+    vol.Required("printer_id"): vol.All(cv.string, vol.Length(min=1, max=128)),
+    vol.Required("unit_id"):    vol.All(cv.string, vol.Length(min=1, max=64)),
+    vol.Required("slot_index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=31)),
 })
 FETCH_PROFILES_SCHEMA = vol.Schema({
     vol.Required("device_id"): vol.All(cv.string, vol.Length(min=1, max=64)),
@@ -685,6 +693,71 @@ async def _handle_save_ui_settings(call: ServiceCall) -> None:
     coord.async_update_listeners()
 
 
+@_exclusive
+async def _handle_set_printer_slot(call: ServiceCall) -> None:
+    """Charge une bobine dans un emplacement d'imprimante Tiger Studio (toutes marques)."""
+    coord = get_coordinator(call.hass)
+    uid = _uid(call.data["uid"])
+    spool = _spool(coord, uid)
+    brand = call.data["brand"].strip().lower()
+    printer_id = call.data["printer_id"].strip()
+    unit_id = call.data["unit_id"].strip()
+    slot_idx = int(call.data["slot_index"])
+
+    data = coord.data or {}
+    printer = next(
+        (p for p in data.get("printers") or [] if p.get("brand") == brand and p.get("doc_id") == printer_id),
+        None,
+    )
+    if printer is None:
+        raise ServiceValidationError(f"Imprimante Studio introuvable : {brand}/{printer_id}")
+    unit = (printer.get("units") or {}).get(unit_id)
+    slots = unit.get("slots") if isinstance(unit, dict) and unit.get("present") is not False else None
+    if not isinstance(slots, list) or not (0 <= slot_idx < len(slots)):
+        raise ServiceValidationError(f"Emplacement invalide : {unit_id}[{slot_idx}]")
+
+    own = _with_twin(coord, spool)
+    own_uids = {s["uid"] for s in own}
+    prev_rack = (
+        {
+            "rackId":   spool["rack_id"],
+            "level":    spool.get("spool_level"),
+            "position": spool.get("spool_position"),
+            "depth":    spool.get("spool_depth") or 0,
+        }
+        if spool.get("rack_id")
+        else loaded_link(spool, data.get("printer_links") or []).get("from_rack")
+    )
+    cur = slots[slot_idx] if isinstance(slots[slot_idx], dict) else {}
+    occ_uid = str(cur.get("loadedTagUid") or "").upper()
+    occ_id = str(cur.get("loadedSpoolId") or "")
+    inventory = data.get("inventory") or {}
+    other = next(
+        (s for s in inventory.values()
+         if s["uid"] not in own_uids and (s["uid"] == occ_uid or (occ_id and s.get("_doc_id") == occ_id))),
+        None,
+    )
+    evicted = [s for s in _with_twin(coord, other) if s["uid"] not in own_uids] if other else []
+    home = _free_home(coord, other, own_uids) if other and not other.get("rack_id") else None
+
+    await _commit_places(
+        coord, own,
+        [(s["_doc_id"], None, None, None, None) for s in own if s.get("rack_id")]
+        + ([(s["_doc_id"], *home) for s in evicted] if home else []),
+        target=(printer, unit_id, slot_idx),
+        link={
+            "loadedSpoolId":  spool["_doc_id"],
+            "loadedTagUid":   spool["uid"].upper(),
+            "loadedAt":       int(time.time() * 1000),
+            "loadedFromRack": prev_rack,
+        },
+    )
+    for s in own:
+        if coord.get_location(s["uid"]):
+            await coord.async_set_location(s["uid"], None)
+    _push(coord)
+
+
 def async_register_services(hass: HomeAssistant) -> None:
     """Enregistre les services TigerTag (une seule fois, au niveau du domaine)."""
     for name, handler, schema in (
@@ -693,6 +766,7 @@ def async_register_services(hass: HomeAssistant) -> None:
         (SERVICE_TOGGLE_LOCK,      _handle_toggle_lock,      TOGGLE_LOCK_SCHEMA),
         (SERVICE_SET_TARE,         _handle_set_tare,         SET_TARE_SCHEMA),
         (SERVICE_BAMBU_AMS,        _handle_bambu_ams,        BAMBU_AMS_SCHEMA),
+        (SERVICE_SET_PRINTER_SLOT, _handle_set_printer_slot, SET_PRINTER_SLOT_SCHEMA),
         (SERVICE_FETCH_PROFILES,   _handle_fetch_profiles,   FETCH_PROFILES_SCHEMA),
         (SERVICE_IMPORT_PROFILES,  _handle_import_profiles,  IMPORT_PROFILES_SCHEMA),
         (SERVICE_REFRESH,          _handle_refresh,          None),

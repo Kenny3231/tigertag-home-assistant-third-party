@@ -115,6 +115,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 No **modo UI**, o recurso é registrado automaticamente.
@@ -129,6 +131,7 @@ No **modo UI**, o recurso é registrado automaticamente.
 | `custom:tigertag-trophies-card` | Álbum de troféus (opção social) |
 | `custom:tigertag-social-card` | Perfil, amigos, solicitações, notificações (opção social) |
 | `custom:tigertag-squad-card` | Selo TigerSquad (opção social) |
+| `custom:tigertag-stock-card` | Compras e estoque: valor do estoque, carretéis a repor, carrinho, listas, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -285,6 +288,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Carrega um carretel em um slot de qualquer impressora cadastrada no Tiger Studio (todas as marcas). Retira automaticamente o carretel da sua estante; o carretel substituído volta ao seu lugar se ele estiver livre. Os identificadores estão no atributo `studio_printers` de `sensor.tigertag_statistiques`.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

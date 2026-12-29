@@ -115,6 +115,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 En **modo UI**, el recurso se registra automáticamente.
@@ -129,6 +131,7 @@ En **modo UI**, el recurso se registra automáticamente.
 | `custom:tigertag-trophies-card` | Álbum de trofeos (opción social) |
 | `custom:tigertag-social-card` | Perfil, amigos, solicitudes, notificaciones (opción social) |
 | `custom:tigertag-squad-card` | Insignia TigerSquad (opción social) |
+| `custom:tigertag-stock-card` | Compras y stock: valor del stock, bobinas por reponer, carrito, listas, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -285,6 +288,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Carga una bobina en una ranura de cualquier impresora declarada en Tiger Studio (todas las marcas). Retira automáticamente la bobina de su estantería; la bobina sustituida vuelve a su hueco si está libre. Los identificadores están en el atributo `studio_printers` de `sensor.tigertag_statistiques`.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

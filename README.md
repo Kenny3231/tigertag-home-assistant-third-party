@@ -115,6 +115,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 In **UI mode**, the resource is registered automatically.
@@ -129,6 +131,7 @@ In **UI mode**, the resource is registered automatically.
 | `custom:tigertag-trophies-card` | Trophy album (social option) |
 | `custom:tigertag-social-card` | Profile, friends, requests, notifications (social option) |
 | `custom:tigertag-squad-card` | TigerSquad badge (social option) |
+| `custom:tigertag-stock-card` | Shopping & stock: stock value, reorder list, cart, lists, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -285,6 +288,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Loads a spool into a slot of any printer declared in Tiger Studio (all brands). Automatically removes the spool from its rack; the replaced spool goes back to its rack slot if that slot is free. The identifiers are in the `studio_printers` attribute of `sensor.tigertag_statistiques`.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

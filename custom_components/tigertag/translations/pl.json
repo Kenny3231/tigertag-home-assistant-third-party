@@ -113,6 +113,29 @@
         }
       }
     },
+    "set_printer_slot": {
+      "name": "Załaduj szpulę do drukarki z Tiger Studio",
+      "description": "Przypisuje szpulę do slotu drukarki dodanej w Tiger Studio (wszystkie marki).",
+      "fields": {
+        "uid": {
+          "name": "UID szpuli"
+        },
+        "brand": {
+          "name": "Marka (kolekcja Studio)",
+          "description": "np. creality, prusa, anycubic, elegoo, flashforge, snapmaker, klipper, octoprint"
+        },
+        "printer_id": {
+          "name": "ID drukarki w Studio"
+        },
+        "unit_id": {
+          "name": "ID jednostki",
+          "description": "np. ext, cfs_0, ace_0"
+        },
+        "slot_index": {
+          "name": "Indeks slotu (od 0)"
+        }
+      }
+    },
     "set_spool_rack": {
       "name": "Ustaw regał szpuli",
       "description": "Przypisuje szpulę do regału magazynowego w Firestore wraz z rzędem i kolumną. Automatycznie usuwa szpulę zajmującą to miejsce i przenosi zmianę na tag bliźniaczy, jeśli istnieje.",

@@ -115,6 +115,8 @@ lovelace:
       type: module
     - url: /local/tigertag-squad-card.js
       type: module
+    - url: /local/tigertag-stock-card.js
+      type: module
 ```
 
 Im **UI-Modus** wird die Ressource automatisch registriert.
@@ -129,6 +131,7 @@ Im **UI-Modus** wird die Ressource automatisch registriert.
 | `custom:tigertag-trophies-card` | Trophäenalbum (Social-Option) |
 | `custom:tigertag-social-card` | Profil, Freunde, Anfragen, Benachrichtigungen (Social-Option) |
 | `custom:tigertag-squad-card` | TigerSquad-Abzeichen (Social-Option) |
+| `custom:tigertag-stock-card` | Einkauf & Bestand: Bestandswert, Nachbestellung, Warenkorb, Listen, TigerScale |
 
 ```yaml
 type: custom:tigertag-card
@@ -285,6 +288,19 @@ service: tigertag.set_bambu_ams_filament
 data:
   uid: "1D01FDF60D1080"
   tray_entity_id: "sensor.p2s_ams_1_emplacement_1"
+```
+
+### `tigertag.set_printer_slot`
+Lädt eine Spule in einen Slot eines beliebigen in Tiger Studio angelegten Druckers (alle Marken). Entfernt die Spule automatisch aus ihrem Regal; die ersetzte Spule kehrt an ihren Regalplatz zurück, wenn dieser frei ist. Die Kennungen stehen im Attribut `studio_printers` von `sensor.tigertag_statistiques`.
+
+```yaml
+service: tigertag.set_printer_slot
+data:
+  uid: "1D01FDF60D1080"
+  brand: "creality"
+  printer_id: "YOUR_PRINTER_ID"
+  unit_id: "cfs_0"
+  slot_index: 0   # 0-based
 ```
 
 ### `tigertag.set_spool_tare`

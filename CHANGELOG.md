@@ -7,6 +7,17 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.9.5] — 2026-12-29
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
+
+### Ajouts
+- Nouvelle carte `custom:tigertag-stock-card` « Achats & Stock » : valeur du stock, bobines à racheter, panier, listes et balances TigerScale (batterie, version du firmware). Trois affichages dans l'éditeur visuel (« Vue par onglets », « Tout afficher », « Compact (KPIs uniquement) ») et fond coloré en option.
+- Nouveau service `tigertag.set_printer_slot` : charge une bobine dans n'importe quelle imprimante déclarée dans Tiger Studio, toutes marques. La bobine quitte son rack, et la bobine remplacée retourne à sa place si elle est libre.
+- Nouvel attribut `studio_printers` sur `sensor.tigertag_statistiques` : imprimantes Tiger Studio, unités et bobines chargées. Il n'est pas enregistré dans l'historique.
+
+---
+
 ## [3.9.4] — 2026-12-29
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5) pour charger les nouvelles cartes.
