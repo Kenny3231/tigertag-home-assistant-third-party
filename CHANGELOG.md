@@ -7,6 +7,15 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b17] — 2026-12-31 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant.
+
+### Atelier 3D
+- Adresse fixe pour les dashboards : `/tigertag_3d/index.html`, à mettre dans une carte « Page web » (`iframe`). Elle mène toujours à la version installée ; il n'y a plus d'adresse à corriger après chaque mise à jour.
+
+---
+
 ## [3.10.0b16] — 2026-12-30 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

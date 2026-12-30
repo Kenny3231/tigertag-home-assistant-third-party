@@ -96,7 +96,7 @@ Cole o refresh token do Firebase obtido com o aplicativo [TigerTag-Token 1.1.0.e
 | Intervalo de atualização | 5 min | Usado somente quando a conexão ao vivo cai: caso contrário, nada é lido novamente. Mínimo de 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
 | Limite de estoque baixo | 250 g | Usado pelo sensor de estatísticas e pelos cartões |
 | Ativar recursos sociais e de gamificação | desativada | Missões, TigerSquad, XP, chips, apoio, troféus, amigos, notificações (dispositivo “TigerTag Social”) |
-| Mostrar a oficina 3D na barra lateral (beta) | ativada | Adiciona à barra lateral uma visão 3D das suas estantes, carretéis e impressoras. Recurso beta: você pode desativá-lo aqui a qualquer momento. |
+| Mostrar a oficina 3D na barra lateral (beta) | ativada | Adiciona à barra lateral uma visão 3D das suas estantes, carretéis e impressoras. Recurso beta: você pode desativá-lo aqui a qualquer momento. Para exibi-la em um painel, use um cartão de página web (`iframe`) com a URL `/tigertag_3d/index.html`. |
 
 ### 3. Adicionar os recursos Lovelace (somente modo YAML)
 

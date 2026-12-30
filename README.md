@@ -96,7 +96,7 @@ Paste the Firebase refresh token obtained with the [TigerTag-Token 1.1.0.exe](ht
 | Refresh interval | 5 min | Used only while the live connection is down: nothing is read again otherwise. Minimum 5 min (TigerTag recommendation to limit the Firestore load) |
 | Low stock threshold | 250 g | Used by the statistics sensor and the cards |
 | Enable social & gamification features | disabled | Quests, TigerSquad, XP, chips, support, trophies, friends, notifications (“TigerTag Social” device) |
-| Show the 3D workshop in the sidebar (beta) | enabled | Adds a 3D view of your racks, spools and printers to the sidebar. Beta feature: it can be turned off here at any time. |
+| Show the 3D workshop in the sidebar (beta) | enabled | Adds a 3D view of your racks, spools and printers to the sidebar. Beta feature: it can be turned off here at any time. To show it in a dashboard, use a Webpage (`iframe`) card with the URL `/tigertag_3d/index.html`. |
 
 ### 3. Add the Lovelace resources (YAML mode only)
 

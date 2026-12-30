@@ -96,7 +96,7 @@ GitHub'da bulunan [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigert
 | Yenileme aralığı | 5 dk | Yalnızca canlı bağlantı kesildiğinde kullanılır: aksi halde hiçbir şey yeniden okunmaz. En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi) |
 | Düşük stok eşiği | 250 g | İstatistik sensörü ve kartlar tarafından kullanılır |
 | Sosyal ve oyunlaştırma özelliklerini etkinleştir | devre dışı | Görevler, TigerSquad, XP, çipler, destek, kupalar, arkadaşlar, bildirimler (“TigerTag Social” cihazı) |
-| 3D atölyeyi kenar çubuğunda göster (beta) | etkin | Kenar çubuğuna raflarınızın, makaralarınızın ve yazıcılarınızın 3B görünümünü ekler. Beta özelliği: buradan istediğiniz zaman kapatabilirsiniz. |
+| 3D atölyeyi kenar çubuğunda göster (beta) | etkin | Kenar çubuğuna raflarınızın, makaralarınızın ve yazıcılarınızın 3B görünümünü ekler. Beta özelliği: buradan istediğiniz zaman kapatabilirsiniz. Bir panoda göstermek için `/tigertag_3d/index.html` URL'siyle bir web sayfası (`iframe`) kartı kullanın. |
 
 ### 3. Lovelace kaynaklarını ekleyin (yalnızca YAML modu)
 

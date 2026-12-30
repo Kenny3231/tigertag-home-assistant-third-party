@@ -155,6 +155,21 @@ async def test_3d_panel_follows_option(hass: HomeAssistant, mock_api, config_ent
     assert "tigertag-3d" not in panels()
 
 
+async def test_3d_fixed_url_redirects_to_current_build(
+    hass: HomeAssistant, mock_api, config_entry, hass_client_no_auth,
+) -> None:
+    """Adresse fixe des dashboards : mène à la version en cours, sans être mise en cache."""
+    await _setup(hass, config_entry)
+    client = await hass_client_no_auth()
+    resp = await client.get("/tigertag_3d/index.html?lang=fr", allow_redirects=False)
+    assert resp.status == 302
+    assert resp.headers["Cache-Control"] == "no-store"
+    panel = hass.data["frontend_panels"]["tigertag-3d"].config["url"]
+    assert resp.headers["Location"] == f"{panel}?lang=fr"
+    page = await client.get("/tigertag_3d/index.html")
+    assert page.status == 200 and page.url.path == panel
+
+
 # ── Services ─────────────────────────────────────────────────────────────────
 
 async def test_weight_service_updates_twin_atomically(hass: HomeAssistant, mock_api, config_entry) -> None:

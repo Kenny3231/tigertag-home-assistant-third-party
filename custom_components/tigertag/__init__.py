@@ -4,8 +4,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from aiohttp import web
 from homeassistant.components.frontend import async_register_built_in_panel, async_remove_panel
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_STATE_CHANGED, Platform
 from homeassistant.core import HomeAssistant, callback
@@ -15,6 +16,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
+from yarl import URL
 
 from .account import SOCIAL_ACCOUNT_SENSORS
 from .api import TigerTagApiClient
@@ -53,12 +55,25 @@ _BUILD = f"{INTEGRATION_VERSION}-{int(max(p.stat().st_mtime for p in _COMPONENT_
 _PANEL_3D_BASE = f"{PANEL_3D_STATIC_URL}/{_BUILD}"
 
 
+class _Panel3DView(HomeAssistantView):
+    """Adresse fixe de l'Atelier 3D pour les dashboards : une redirection, car un alias garderait les anciens fichiers en cache."""
+
+    url = f"{PANEL_3D_STATIC_URL}/index.html"
+    name = "tigertag:3d"
+    requires_auth = False  # une iframe n'envoie pas de jeton ; la page visée est déjà un fichier statique public
+
+    async def get(self, request: web.Request) -> web.Response:
+        target = URL(f"{_PANEL_3D_BASE}/index.html").with_query(request.query)
+        return web.Response(status=302, headers={"Location": str(target), "Cache-Control": "no-store"})
+
+
 # ── Setup du domaine (une seule fois) ────────────────────────────────────────
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Services, fichiers front et API mobile — indépendants des config entries."""
     async_register_services(hass)
     await _async_register_frontend(hass)
+    hass.http.register_view(_Panel3DView)
     await async_setup_mobile_api(hass)
     return True
 

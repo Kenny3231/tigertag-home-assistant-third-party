@@ -96,7 +96,7 @@ Plak het Firebase-refreshtoken dat u verkrijgt met de toepassing [TigerTag-Token
 | Verversingsinterval | 5 min | Alleen gebruikt als de liveverbinding is weggevallen: anders wordt niets opnieuw gelezen. Minimaal 5 min (aanbeveling van TigerTag om de Firestore-belasting te beperken) |
 | Drempel lage voorraad | 250 g | Gebruikt door de statistiekensensor en de kaarten |
 | Sociale functies & gamification inschakelen | uitgeschakeld | Quests, TigerSquad, XP, chips, steun, trofeeën, vrienden, meldingen (apparaat ‘TigerTag Social’) |
-| 3D-werkplaats in de zijbalk tonen (bèta) | ingeschakeld | Voegt een 3D-weergave van je rekken, spoelen en printers toe aan de zijbalk. Bètafunctie: je kunt die hier altijd uitschakelen. |
+| 3D-werkplaats in de zijbalk tonen (bèta) | ingeschakeld | Voegt een 3D-weergave van je rekken, spoelen en printers toe aan de zijbalk. Bètafunctie: je kunt die hier altijd uitschakelen. Gebruik voor een dashboard een webpagina-kaart (`iframe`) met de URL `/tigertag_3d/index.html`. |
 
 ### 3. De Lovelace-resources toevoegen (alleen YAML-modus)
 
