@@ -7,6 +7,21 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b15] — 2026-12-30 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+### Ajouts
+- Atelier 3D : le mur de gauche s'utilise comme le mur du fond, sur toute sa longueur : tables, armoires, racks muraux, cadres, télé, affiche et panneau d'outils. Glissez l'objet d'un mur à l'autre, ou choisissez « Mur » dans sa fiche. L'établi principal reste au fond.
+- Atelier 3D : fenêtre simple (80 × 105 cm) et fenêtre double (120 × 125 cm), à la hauteur courante en France, en plus de la grande baie vitrée. Elles se déplacent le long du mur de gauche, changent de couleur et se retirent pour un mur plein.
+- Atelier 3D : table basse de 55 × 55 × 45 cm, couleur au choix, qui porte imprimante, boîte, cartons et bobines.
+
+### Modifications
+- Atelier 3D : les tapis et les objets au sol peuvent aller jusqu'au bout de la pièce.
+- Atelier 3D : la vue d'ensemble passe de trois quarts quand le mur de gauche est utilisé.
+
+---
+
 ## [3.10.0b14] — 2026-12-29 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

@@ -12,7 +12,7 @@ import { SQUAD } from './data.js';
 import { WORLDS } from './worlds.js';
 import { TIERS } from './squad.js';
 import { TEXTS, FONTS, fontOf, loadFonts, whenLate, cleanText, missing } from './textes.js';
-import { scene, racks, slots, pivots, machines, gear, things, preview, sketch, glide, slide, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace, desks, decor } from './room.js';
+import { scene, racks, slots, pivots, machines, gear, things, preview, sketch, glide, slide, twist, sun, ceiling, setWorld, setLayout, setLook, TOPS, drawSign, signHit, signFace, desks, decor } from './room.js';
 import { FX, newLed, shine } from './lumieres.js';
 import { GEAR, PADS, bandAt, onReset, INCH, TV, tvSize, LED } from './gear.js';
 import { PRINTERS, BRANDS } from './printers.js';
@@ -42,7 +42,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 scene.environment = roomEnvironment(); scene.background = new THREE.Color(0xdce8f0);
 const camera = new THREE.PerspectiveCamera(27, 1, 0.5, 200);
 const controls = new OrbitControls(camera, canvas);
-Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.6, maxDistance: 110, maxPolarAngle: 1.6, minAzimuthAngle: -1.15, maxAzimuthAngle: 1.25 });
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, minDistance: 2.6, maxDistance: 110, maxPolarAngle: 1.6, minAzimuthAngle: -1.15, maxAzimuthAngle: 1.6 });
 
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
@@ -77,7 +77,7 @@ function setQuality() { const q = roomPrefs.quality, n = q === 'legere' ? 2048 :
 
 let night = false, photo = false;
 // en lancer de rayons les murs cachent réellement le ciel : l'ambiance doit être plus forte
-const setAmbient = () => { scene.environmentIntensity = ({ jour: 0.42, dore: 0.3, soir: 0.2 })[roomPrefs.light] * (photo ? 3.6 : 1); };
+const hasWindow = () => layout.gear.some(o => GEAR[o.type].window), setAmbient = () => { scene.environmentIntensity = ({ jour: 0.42, dore: 0.3, soir: 0.2 })[roomPrefs.light] * (photo ? hasWindow() ? 3.6 : 1.5 : 1); }; // mur plein : le jour entre déjà en direct
 function setLight() {
   const l = roomPrefs.light; night = l === 'soir'; sun.visible = !night; ceiling.visible = night; ceiling.intensity = dark('plafond') ? 0 : (ceiling.userData.k ?? ceiling.intensity) * power('plafond'); sun.intensity = l === 'dore' ? 4.6 : 5.2; sun.color.set(l === 'dore' ? 0xff9a4d : 0xffdcb0); scene.background.set({ jour: 0xdce8f0, dore: 0xf3c9a0, soir: 0x0a1220 }[l]);
   setAmbient(); wire(); scene.traverse(o => { if (o.isPointLight && !o.userData.led) { o.userData.k ??= o.intensity; o.intensity = o.userData.off ? 0 : o.userData.k * (night ? 2 : 1) * (o.userData.p ?? 1); } });
@@ -115,7 +115,7 @@ function resize() {
 const fontsIn = l => l.gear.filter(o => GEAR[o.type].text).map(fontOf), inHa = !!hass(); let real = !!(inHa && stock(hass())), layout = load(inHa, inHa && owned(hass())), placed = null; // l'univers est posé avant l'aménagement, qui en reprend le style
 if (inHa) Object.assign(SQUAD, { name: 'TigerTag', xp: null, tier: 'bronze' }); // jamais le profil de démo dans Home Assistant
 const savedWorld = localStorage.getItem('univers'), firstWorld = WORLDS[savedWorld] ? savedWorld : 'classique'; setWorld(firstWorld, SQUAD.tier); await loadFonts(fontsIn(layout)); placed = setLayout(layout, plan(layout));
-const slotById = new Map(slots.map(s => [s.id, s]));
+const UP = new THREE.Vector3(0, 1, 0), FRONT = new THREE.Vector3(0, 0, 1), slotById = new Map(slots.map(s => [s.id, s]));
 const spools = [], taken = new Set(inHa ? [] : SPOOLS.map(d => d.slot)); // dans Home Assistant : les bobines de l'utilisateur ou rien, jamais celles de la démo
 const spare = () => real ? slots.find(x => x.pile && !taken.has(x.id)) || null : slots.find(x => x.pile && !taken.has(x.id)) || slots.find(x => !x.ams && !x.locked && !taken.has(x.id)); // une bobine dont l'AMS a disparu n'est jamais perdue
 if (!inHa) spools.push(...SPOOLS.map(d => { const slot = slotById.has(d.slot) ? d.slot : spare().id; taken.add(slot); const s = new Spool({ ...d, slot }); scene.add(s.group); return s; }));
@@ -128,13 +128,13 @@ const thick = s => 2 * (HALF + (s.flanged ? 0.049 : 0.024));
 const reachable = sl => !sl.level || slots.every(o => o.pile !== sl.pile || o.level >= sl.level || (at(o.id) && at(o.id) !== dragging)); // jamais de bobine en l'air
 function restPose(s, sl = slotById.get(s.data.slot)) {
   const p = sl.base.clone(), q = new THREE.Quaternion();
-  if (sl.pile) {
+  if (sl.pile) { // calculée comme au mur du fond, puis tournée avec son meuble
     const under = beneath(s, sl), t = thick(s), j = under.length; let a = 0;
     if (sl.lean && sl.level) { // seconde d'un duo : un bord sur la table, l'autre sur la première ; à plat si la première est sortie
       if (j) { const o = under[0], h = thick(o), d = Math.min(1.45, s.radius * 1.6); a = Math.asin(h / d); p.x += sl.lean * (o.radius + (d - s.radius) * Math.cos(a) + Math.sin(a) * t / 2); p.y += Math.sin(a) * s.radius + Math.cos(a) * t / 2; }
       else { p.x += sl.lean * 1.3; p.y += t / 2; }
     } else { p.x += [0, 0.05, -0.04][j]; p.z += [0, -0.04, 0.05][j]; p.y += under.reduce((y, o) => y + thick(o), t / 2); }
-    q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2 - sl.lean * a));
+    q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2 - sl.lean * a)); if (sl.side) { p.sub(sl.base).applyAxisAngle(UP, sl.side).add(sl.base); q.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, sl.side)); }
   } else if (sl.stand) { p.y += s.radius; q.setFromEuler(new THREE.Euler(0, sl.yaw, 0)); } // debout dans un appareil
   else if (sl.flat) { p.y += HALF + (s.flanged ? 0.049 : 0.024); q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)); }
   else { p.y += sl.ams ? axisHeight(sl, s.radius) : liftOn(s.radius, sl.half, ROD); if (sl.yaw) q.setFromEuler(new THREE.Euler(0, sl.yaw, 0)); }
@@ -142,7 +142,7 @@ function restPose(s, sl = slotById.get(s.data.slot)) {
 }
 function outPose(s, sl = slotById.get(s.data.slot)) { // bobine présentée devant son emplacement
   const p = restPose(s, sl).p.add(sl.out);
-  return { p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.75, 0)) };
+  return { p, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (sl.side || 0) - 0.75, 0)) };
 }
 spools.forEach(s => { const { p, q } = restPose(s); s.group.position.copy(p); s.group.quaternion.copy(q); s.path = null; });
 
@@ -172,7 +172,7 @@ function select(s, fly = true) {
   if (!s) return;
   if (!slotById.get(s.data.slot).ams) s.body.rotation.x = 0; // logo de la puce à l'endroit
   const o = outPose(s); travel(s, [o.p], o.q, 800); fillCard();
-  if (fly) flyTo(o.p.clone().add(new THREE.Vector3(1.6, 1.0, 13)), o.p);
+  if (fly) flyTo(o.p.clone().add(slotById.get(s.data.slot).side ? new THREE.Vector3(13, 1.0, 1.6) : new THREE.Vector3(1.6, 1.0, 13)), o.p);
 }
 
 // Règles TigerTag : slot bloqué refusé ; une bobine n'a qu'un seul emplacement ; deux bobines de rack s'échangent.
@@ -420,17 +420,20 @@ function flyTo(pos, tgt) {
   cam = { p0: camera.position.clone(), t0: controls.target.clone(), p, t: tgt.clone(), k: 0, ms: calm ? 1 : 1300 };
 }
 // De face, un peu au-dessus. Un objet pivoté de plus de 60° se regarde depuis la pièce : sinon un mur ou son voisin serait devant
-const faceOf = (id, x, y, z, d) => { const a = things.get(id).group.rotation.y, k = Math.cos(a) < 0.5 ? 0 : a; return [[x + Math.sin(k) * d, y + d * 0.1, z + Math.cos(k) * d], [x, y, z]]; };
+const faceOf = (o, x, y, z, d) => { const a = (o.turn || 0) * Math.PI / 180, k = Math.cos(a) < 0.5 ? 0 : a; return [[x + Math.sin(k) * d, y + d * 0.1, z + Math.cos(k) * d], [x, y, z]]; };
+const swing = ([p, t]) => [[p[0] > t[0] ? 2 * t[0] - p[0] : p[0], p[1], p[2]], t].map(([x, y, z]) => [z - 10, y, -x]); // vue calculée dans le repère du mur gauche ; la caméra reste du côté de la pièce
+const seen = (q, fn) => q.loc ? swing(fn({ ...q, ...q.loc })) : fn(q);
 function viewOf(z) {
-  if (z === 'all') { const e = placed.shift, k = 1 + e / 34; return [[11 + e * 0.52, 10.2 + 5 * k, 45 * k - 1], [3 + e / 2, 10.2, -1]]; }
-  const a = z.startsWith('gear:') && placed.gear.find(o => o.id === z.slice(5)); if (a) { if (a.on === 'mur') { const [w, h] = GEAR[a.type].size(a), d = Math.max(w, h * 1.6) * 1.5 + 2; return [[a.x + d * 0.15, a.y - d * 0.1, d - 4], [a.x, a.y, -4]]; } const y = a.y ?? DESK, r = a.rect, H = GEAR[a.type].h * (a.k || 1), big = GEAR[a.type].decor ? Math.max(H, (r[1] - r[0]) / 2, (r[3] - r[2]) / 2) / 2.5 : 0, k = Math.max(1, a.k || 1, big), m = big > 1 ? H / 2 : 0.85 * k; // un grand décor se regarde de plus loin
-    return [[a.x + 2.2 * k, y + 0.85 + 2.6 * k, a.z + 8.2 * k], [a.x, y + m, a.z]]; }
-  const f = z.startsWith('desk:') && placed.furniture.find(f => f.id === z.slice(5)); if (f) return [[f.x + 5, 17, f.w * 1.1 + 13], [f.x, 8.6, 0]];
-  const r = placed.racks.find(r => r.id === z); if (r) { const [w, h] = r.size, y = r.y + h / 2, d = Math.max(h * 1.9, w * 1.2) + 5; return faceOf(r.id, r.x, y, r.z, d); }
-  if (z === 'board') return [[placed.boardX + 4, placed.boardY + 3, 24], [placed.boardX, placed.boardY, -4]];
-  if (z === 'squad') { const [p, t] = VIEWS.squad, e = placed.signY - 15.1, u = placed.signX - 14.4; return [[p[0] + u, p[1] + e, p[2]], [t[0] + u, t[1] + e, t[2]]]; }
+  if (z === 'all') { const e = placed.shift, k = 1 + e / 34; if ([...placed.furniture, ...placed.racks, ...placed.gear].some(q => q.loc) || placed.signSide || placed.boardSide) { const u = Math.max(0, ...[...placed.furniture, ...placed.racks, ...placed.gear].filter(q => q.loc || (q.x < -4 && GEAR[q.type]?.floor)).map(q => q.z - 22)); return [[34 + e * 0.7 + u * 0.7, 24 + u * 0.25, 46 * k + 4 + u * 0.5], [2 + e / 2 - u * 0.15, 9, 5 + u * 0.4]]; } // le mur gauche sert : vue de trois quarts, plus large s'il sert loin
+    return [[11 + e * 0.52, 10.2 + 5 * k, 45 * k - 1], [3 + e / 2, 10.2, -1]]; }
+  const g0 = z.startsWith('gear:') && placed.gear.find(o => o.id === z.slice(5)); if (g0) return seen(g0, a => { if (a.on === 'mur') { const [w, h] = GEAR[a.type].size(a), d = Math.max(w, h * 1.6) * 1.5 + 2; return [[a.x + d * 0.15, a.y - d * 0.1, d - 4], [a.x, a.y, -4]]; } const y = a.y ?? DESK, r = a.rect, H = GEAR[a.type].h * (a.k || 1), big = GEAR[a.type].decor ? Math.max(H, (r[1] - r[0]) / 2, (r[3] - r[2]) / 2) / 2.5 : 0, k = Math.max(1, a.k || 1, big), m = big > 1 ? H / 2 : 0.85 * k; // un grand décor se regarde de plus loin
+    return [[a.x + 2.2 * k, y + 0.85 + 2.6 * k, a.z + 8.2 * k], [a.x, y + m, a.z]]; });
+  const f = z.startsWith('desk:') && placed.furniture.find(f => f.id === z.slice(5)); if (f) return seen(f, f => [[f.x + 5, f.h + 9.5, f.w * 1.1 + 13], [f.x, f.h + 1.1, 0]]);
+  const r = placed.racks.find(r => r.id === z); if (r) return seen(r, r => { const [w, h] = r.size, y = r.y + h / 2, d = Math.max(h * 1.9, w * 1.2) + 5; return faceOf(r, r.x, y, r.z, d); });
+  if (z === 'board') { const v = [[placed.boardX + 4, placed.boardY + 3, 24], [placed.boardX, placed.boardY, -4]]; return placed.boardSide ? swing(v) : v; }
+  if (z === 'squad') { const [p, t] = VIEWS.squad, e = placed.signY - 15.1, u = placed.signX - 14.4, v = [[p[0] + u, p[1] + e, p[2]], [t[0] + u, t[1] + e, t[2]]]; return placed.signSide ? swing(v) : v; }
   const m = z.startsWith('ams') && machines.find(m => m.id === z.split(':')[1]); if (!m) return VIEWS[z];
-  const { x0, x1, h } = m.foot, g = m.group.position, x = g.x + (x0 + x1) / 2, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return faceOf(m.id, x, g.y + h * 0.5, g.z, d);
+  const { x0, x1, h } = m.foot, d = Math.max(h * 1.9, (x1 - x0) * 1.7) + 4; return seen(placed.printers.find(p => p.id === m.id), g => faceOf(g, g.x + (x0 + x1) / 2, g.y + h * 0.5, g.z, d));
 }
 let wide = null; // { p, t, z } : vue d'avant le zoom, où ramène Échap ; gardée en passant d'un objet à l'autre, sauf si on s'est éloigné entre-temps ; back : déjà revenu
 const pressView = z => document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === z || z.startsWith(b.dataset.view + ':')));
@@ -481,7 +484,7 @@ $('#photo').onclick = () => setPhoto(!photo);
 const past = [], future = []; // aménagements précédents, pour annuler et rétablir
 let gliding = false, pick3d = null; // objets en mouvement ; objet choisi dans « Aménager »
 const away = o => !present(layout, o); // objet d'un autre univers
-const itemOf = (l, id) => { if (id === 'board') { if (placed.boardX === undefined) return null; const o = l.board && !l.board.out ? l.board : { x: placed.boardX, y: placed.boardY }; if (l !== layout) l.board = o; return { kind: 'board', o }; } for (const [kind, list] of [['furniture', l.furniture], ['printer', l.printers], ['rack', l.racks], ['gear', l.gear]]) { const o = list.find(o => o.id === id); if (o) return { kind, o }; } const sign = l.sign || { x: placed.signX, y: placed.signY }; if (id === 'sign' && l !== layout) l.sign = sign; return id === 'sign' ? { kind: 'sign', o: sign } : null; };
+const itemOf = (l, id) => { if (id === 'board') { if (placed.boardX === undefined) return null; const o = l.board && !l.board.out ? l.board : { x: placed.boardX, y: placed.boardY, ...(placed.boardSide && { side: true }) }; if (l !== layout) l.board = o; return { kind: 'board', o }; } for (const [kind, list] of [['furniture', l.furniture], ['printer', l.printers], ['rack', l.racks], ['gear', l.gear]]) { const o = list.find(o => o.id === id); if (o) return { kind, o }; } const sign = l.sign || { x: placed.signX, y: placed.signY }; if (id === 'sign' && l !== layout) l.sign = sign; return id === 'sign' ? { kind: 'sign', o: sign } : null; };
 const draft = () => bake(structuredClone(layout), placed); // copie de travail : chaque objet y a sa place actuelle
 // Applique un aménagement s'il tient ; sinon l'ancien reste en place. first : l'objet qui garde sa place, les autres s'écartent.
 // mode : 'sync' (relu depuis HA, la fiche ouverte reste), 'soft' (changement d'univers, rien n'est enregistré)
@@ -498,7 +501,7 @@ function arrange(next, focus, first, mode) {
   const lost = spools.filter(s => !slotById.has(s.data.slot)), kept = spools.filter(s => slotById.has(s.data.slot)); taken.clear(); kept.forEach(s => taken.add(s.data.slot));
   if (real) { lost.forEach(remove); lost.length = 0; told = ''; } // la relecture de HA les remet à leur vraie place
   lost.forEach(s => { s.data.slot = spare().id; taken.add(s.data.slot); s.build(); });
-  spools.forEach(s => { if (s === selected) return; const sl = slotById.get(s.data.slot), { p, q } = restPose(s), at = p.clone().add(slide(sl)); if (lost.includes(s) || (sl.pile && show.get(s).distanceTo(at) > 0.05)) travel(s, [p], q, 700); else { s.path = null; s.group.position.copy(at); s.group.quaternion.copy(q); } }); // les autres suivent l'objet qui les porte
+  spools.forEach(s => { if (s === selected) return; const sl = slotById.get(s.data.slot), { p, q } = restPose(s), at = slide(sl, p.clone()); if (lost.includes(s) || (sl.pile && show.get(s).distanceTo(at) > 0.05)) travel(s, [p], q, 700); else { s.path = null; s.group.position.copy(at); s.group.quaternion.copy(q).premultiply(twist(sl)); } }); // les autres suivent l'objet qui les porte
   gliding = true; makeGhosts(); setLight(); drawNav(); drawPlan(); saveTables(); refresh(); readHa(); if (focus) flyZone(focus);
   if (lost.length) toast(lost.length > 1 ? tl`${lost.length} bobines sorties de l’imprimante et posées ailleurs` : tl`${lost.length} bobine sortie de l’imprimante et posée ailleurs`);
   return true;
@@ -513,8 +516,8 @@ const RANGEE = n => n > 1 ? tl`${n} rangées` : tl`${n} rangée`, COLONNE = n =>
 const rackHint = o => o.depths > 1 ? tl`${RANGEE(o.levels)} × ${COLONNE(o.positions)} × ${o.depths} en profondeur, réglé dans TigerTag` : tl`${RANGEE(o.levels)} × ${COLONNE(o.positions)}, réglé dans TigerTag`, picture = k => el('img', { src: `assets/vignettes/${k}.webp`, alt: '', loading: 'lazy', draggable: false, onerror: e => { e.target.style.visibility = 'hidden'; } });
 
 // Catalogue : tout ce qui peut entrer dans l'atelier
-const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], LIGHT = ['led', 'lampe'], isText = k => !!GEAR[k]?.text, isDecor = k => !!GEAR[k]?.decor, isScreen = k => k === 'tv' || Object.hasOwn(PORTABLES, k), ofGear = keep => Object.entries(GEAR).filter(([k]) => !isDecor(k) && !isScreen(k) && !LIGHT.includes(k) && TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
-const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Ordinateurs et télés'), Object.keys(GEAR).filter(isScreen).map(k => ['gear', k, GEAR[k].name])], [tl('Lumières'), LIGHT.map(k => ['gear', k, GEAR[k].name])], [tl('Objets'), ofGear(false)], [tl('Textes'), Object.entries(TEXTS).map(([k, t]) => ['gear', k, t.name])], [tl('Décor'), [...Object.keys(GEAR).filter(k => isDecor(k) && !isText(k)).map(k => ['gear', k, GEAR[k].name]), ['board', 'board', tl('Panneau d’outils')]]]];
+const TIGER = ['mascotte', 'scale', 'pod', 'podmini', 'spool', 'touch', 'nuancier'], LIGHT = ['led', 'lampe'], isText = k => !!GEAR[k]?.text, isDecor = k => !!GEAR[k]?.decor, isWindow = k => !!GEAR[k]?.window, isScreen = k => k === 'tv' || Object.hasOwn(PORTABLES, k), ofGear = keep => Object.entries(GEAR).filter(([k]) => !isDecor(k) && !isScreen(k) && !LIGHT.includes(k) && TIGER.includes(k) === keep).map(([k, t]) => ['gear', k, t.name]);
+const CATALOG = [...Object.entries(BRANDS).map(([b, list]) => [`${tl('Imprimantes')} · ${b}`, Object.entries(list).map(([k, t]) => ['printer', k, t.name])]), [tl('Rangements'), Object.entries(TYPES).map(([k, t]) => ['rack', k, t.name])], [tl('Appareils TigerTag'), ofGear(true)], [tl('Meubles'), Object.entries(FURNITURE).map(([k, t]) => ['furniture', k, t.name])], [tl('Ordinateurs et télés'), Object.keys(GEAR).filter(isScreen).map(k => ['gear', k, GEAR[k].name])], [tl('Lumières'), LIGHT.map(k => ['gear', k, GEAR[k].name])], [tl('Objets'), ofGear(false)], [tl('Textes'), Object.entries(TEXTS).map(([k, t]) => ['gear', k, t.name])], [tl('Fenêtres'), Object.keys(GEAR).filter(isWindow).map(k => ['gear', k, GEAR[k].name])], [tl('Décor'), [...Object.keys(GEAR).filter(k => isDecor(k) && !isText(k) && !isWindow(k)).map(k => ['gear', k, GEAR[k].name]), ['board', 'board', tl('Panneau d’outils')]]]];
 const LISTS = { furniture: 'furniture', printer: 'printers', rack: 'racks', gear: 'gear' }, LIMIT = { furniture: n => tl`Maximum atteint : ${n} meubles`, printer: n => tl`Maximum atteint : ${n} imprimantes`, rack: n => tl`Maximum atteint : ${n} rangements ajoutés`, gear: n => tl`Maximum atteint : ${n} appareils et objets` };
 function add(kind, key) { // pose l'objet à la première place libre, sans rien pousser ; ajoute une table s'il n'y en a plus
   if (kind === 'board') { if (!hasBoard(site.world)) { toast(tl('Ce décor n’a pas de panneau d’outils : choisis « Bureau maker » ou « Garage avec établi ».')); return null; } if (placed.boardX === undefined && !change(n => { n.board = { x: 0, y: BOARD_Y }; })) return null; return 'board'; }
@@ -523,7 +526,7 @@ function add(kind, key) { // pose l'objet à la première place libre, sans rien
   if (kind === 'furniture') o = { id, type: key };
   if (kind === 'printer') { o = { id, printer: key, ams: PRINTERS[key].solo ? [] : PRINTERS[key].ams.slice(0, 1), ext: !!PRINTERS[key].solo, mount: 'cote' }; ons = desk; }
   if (kind === 'rack') { const [levels, positions, depths] = t.def; let k = 1; while (n0.racks.some(r => r.name === tl`Rangement ${k}`)) k++; o = { id, name: tl`Rangement ${k}`, type: key, levels, positions, depths, mine: true }; ons = t.wall ? ['mur'] : t.table ? [...desk, 'sol'] : ['sol']; }
-  if (kind === 'gear') { o = t.wall ? { id, type: key, x: 0, y: 21, w: key === 'tv' ? 55 * INCH : key === 'led' ? 10 : 6, ...(key === 'led' ? { led: newLed() } : {}) } : { id, type: key, x: 0, z: 1.2, turn: t.turn }; if (t.wall && deco) delete o.w; if (t.text) o.txt = cleanText(); ons = t.wall ? ['mur'] : t.floor ? ['sol'] : t.free && deco ? ['sol', ...desk] : t.free ? [...desk, 'sol'] : desk; }
+  if (kind === 'gear') { o = t.wall ? { id, type: key, x: 0, y: 21, w: key === 'tv' ? 55 * INCH : key === 'led' ? 10 : 6, ...(key === 'led' ? { led: newLed() } : {}) } : { id, type: key, x: 0, z: 1.2, turn: t.turn }; if (t.wall && deco) delete o.w; if (t.window) Object.assign(o, { x: -10, y: t.y, side: true }); if (t.text) o.txt = cleanText(); ons = t.wall ? ['mur'] : t.floor ? ['sol'] : t.free && deco ? ['sol', ...desk] : t.free ? [...desk, 'sol'] : desk; }
   const put = (n, on) => { n[list].push(on ? { ...o, on, ...(kind === 'gear' && on === 'sol' ? { z: 6 } : {}) } : { ...o }); const p = plan(n); return !p.error && (kind !== 'gear' || p.gear.some(g => g.id === id)) && arrange(n); };
   for (const on of ons) if (put(structuredClone(n0), on)) return id;
   if (['printer', 'gear'].includes(kind) && !t?.wall && !t?.free && n0.furniture.length < MAX.furniture) { const f = newId(n0.furniture, 'f'), n = structuredClone(n0); n.furniture.push({ id: f, type: 'table' }); if (put(n, f)) { toast(tl('Plus de place : une table a été ajoutée')); return id; } }
@@ -645,11 +648,15 @@ function drawItem() {
     form.push(el('div', { className: 'hues' }, ...t.names.map((n, i) => { const k = i ? 'color2' : 'color'; return field(n, 'color', o[k] || t.c[i], e => Object.assign(e, { onchange: () => set(q => { q[k] = e.value; }) })); }), ...(o.color || o.color2 ? [el('button', { textContent: tl('D’origine'), onclick: () => set(q => { delete q.color; delete q.color2; }) })] : [])));
   }
   if (kind === 'furniture' && id !== 'principal') form.push(choice(tl('Modèle'), Object.entries(FURNITURE).map(([k, t]) => [k, t.name]), o.type, v => set(o => { o.type = v; })));
-  if (kind === 'furniture') form.push(...ledForm(id, set)); else if (o.type !== 'led' && hasLamp(id)) form.push(choice(tl('Lumière'), [['1', tl('Allumée')], ['', tl('Éteinte')]], dark(id) ? '' : '1', v => turn([id], !!v)), ...(dark(id) ? [] : [el('label', {}, tl('Luminosité'), powerRange(id, nameOf(id)))]));
+  if (kind === 'furniture' && o.type === 'basse') form.push(el('div', { className: 'hues' }, field(tl('Couleur'), 'color', o.color || FURNITURE.basse.c, e => Object.assign(e, { onchange: () => set(q => { q.color = e.value; }) }))));
+  else if (kind === 'furniture') form.push(...ledForm(id, set)); else if (o.type !== 'led' && hasLamp(id)) form.push(choice(tl('Lumière'), [['1', tl('Allumée')], ['', tl('Éteinte')]], dark(id) ? '' : '1', v => turn([id], !!v)), ...(dark(id) ? [] : [el('label', {}, tl('Luminosité'), powerRange(id, nameOf(id)))]));
   if (kind === 'sign') form.push(el('button', { textContent: tl('Style, photo et niveau'), onclick: () => showSquad(true) }));
+  if (id !== 'principal' && !isWindow(o.type) && (kind === 'furniture' || kind === 'sign' || kind === 'board' || o.on === 'mur' || (kind === 'rack' && o.on === 'sol' && o.type !== 'mural'))) form.push(choice(tl('Mur'), [['', tl('Mur du fond')], ['1', tl('Mur de gauche')]], o.side ? '1' : '', v => set(o => {
+    if (v) o.side = true; else delete o.side; if (o.y === undefined) delete o.x; else o.x = v ? hasWindow() ? -0.5 : -14 : 0; // au sol : première place libre ; accroché : près du coin, ou au milieu du mur plein
+  })));
   // déplacement précis, au clavier ou au doigt
-  const fixed = id === 'principal' || (kind === 'gear' && !placed.gear.some(g => g.id === id)), flat = kind === 'sign' || kind === 'board' || o.on === 'mur' || (kind === 'rack' && o.type === 'mural'), along = kind === 'furniture' || (kind === 'rack' && o.on === 'sol' && !flat), piled = kind === 'rack' && !!below(layout, o);
-  const push = (dx, dy) => change(n => { const o = itemOf(n, id).o, q = placed.racks.find(r => r.id === id); if (kind === 'rack' && flat && o.on !== 'mur') Object.assign(rehome(o, 'mur'), { x: q.x, y: q.y }); o.x += dx; if (dy) { if (flat) o.y -= dy; else o.z += dy; } }, null, id), arrow = (t, n, x, y) => el('button', { className: 'icon', textContent: t, ariaLabel: tl`${n} de 5 cm`, onclick: () => push(x, y) });
+  const fixed = id === 'principal' || (kind === 'gear' && !placed.gear.some(g => g.id === id)), flat = kind === 'sign' || kind === 'board' || o.on === 'mur' || (kind === 'rack' && o.type === 'mural'), along = kind === 'furniture' || isWindow(o.type) || (kind === 'rack' && o.on === 'sol' && !flat), piled = kind === 'rack' && !!below(layout, o);
+  const push = (dx, dy) => change(n => { const o = itemOf(n, id).o, r = placed.racks.find(r => r.id === id), q = r?.loc || r; if (kind === 'rack' && flat && o.on !== 'mur') Object.assign(rehome(o, 'mur'), { x: q.x, y: q.y, ...(r.loc && { side: true }) }); o.x += dx; if (dy) { if (flat) o.y -= dy; else o.z += dy; } }, null, id), arrow = (t, n, x, y) => el('button', { className: 'icon', textContent: t, ariaLabel: tl`${n} de 5 cm`, onclick: () => push(x, y) });
   if (!fixed && !piled) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Déplacer') }, el('span', { textContent: tl('Déplacer') }), arrow('◀', tl('À gauche'), -0.5, 0), ...(along ? [] : [arrow('▲', flat ? tl('Plus haut') : tl('Vers le mur'), 0, -0.5), arrow('▼', flat ? tl('Plus bas') : tl('Vers l’avant'), 0, 0.5)]), arrow('▶', tl('À droite'), 0.5, 0)));
   if (!fixed && !held(it)) form.push(el('div', { className: 'line', role: 'group', ariaLabel: tl('Pivoter') }, el('span', { textContent: tl('Pivoter') }), ...[['↺', tl('Pivoter vers la gauche'), -1], ['↻', tl('Pivoter vers la droite'), 1]].map(([t, n, d]) => el('button', { className: 'icon', textContent: t, ariaLabel: n, onclick: () => spin(id, d) })), el('small', { textContent: tl('ou touches ← →') })));
   const out = () => { const mine = layout.printers.filter(p => p.on === id).length; if (mine && !confirm(mine > 1 ? tl`Retirer ${nameOf(id)} et ses imprimantes ? Les bobines seront reposées ailleurs.` : tl`Retirer ${nameOf(id)} et son imprimante ? Les bobines seront reposées ailleurs.`)) return; pick3d = null; change(n => { if (kind === 'board') n.board = { out: true }; else if (kind === 'printer') n[LISTS[kind]] = n[LISTS[kind]].filter(q => q.id !== id); else drop(n, id); const left = new Set([...n.furniture, ...n.printers, ...n.racks, ...n.gear].map(q => q.id).concat(LAMPS)); if (n.power) n.power = Object.fromEntries(Object.entries(n.power).filter(([k]) => left.has(k))); }); }; // un identifiant libéré est réutilisé : son intensité part avec l'objet
@@ -691,7 +698,7 @@ document.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => tab(b.d
 function showItem(id, fly) { pick3d = id; showPlan(true); drawPlan(); $('#p-all').scrollTop = 0; if (fly && id) { $('#i-see').click(); } }
 // contour de l'objet choisi
 const mark = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry()), new THREE.LineBasicMaterial({ color: 0xff8a3c, toneMapped: false })); mark.visible = false; scene.add(mark);
-function frameItem() { const t = things.get(pick3d); mark.visible = !!t && !photo && !$('#plan').hidden; stale = true; if (!mark.visible) return; const b = new THREE.Box3(); t.group.children.forEach(o => { if (!o.userData.loose) b.expandByObject(o); }); const c = b.getCenter(new THREE.Vector3()); b.getSize(mark.scale).addScalar(0.12); mark.userData.off = c.sub(t.group.position); mark.position.copy(t.group.position).add(mark.userData.off); }
+function frameItem() { const t = things.get(pick3d); mark.visible = !!t && !photo && !$('#plan').hidden; stale = true; if (!mark.visible) return; t.group.updateMatrixWorld(true); const b = new THREE.Box3(); t.group.children.forEach(o => { if (!o.userData.loose) b.expandByObject(o); }); const c = b.getCenter(new THREE.Vector3()); b.getSize(mark.scale).addScalar(0.12); mark.userData.off = c.sub(t.group.position); mark.position.copy(t.group.position).add(mark.userData.off); }
 // Pièce : murs, plateaux, lumière, qualité
 function drawRoom() {
   const wall = field(tl('Murs'), 'color', roomPrefs.wall || '#74827e', e => Object.assign(e, { onchange: () => setRoom({ wall: e.value }) })), list = o => Object.entries(o).map(([k, v]) => [k, v.name || v]);
@@ -727,7 +734,7 @@ async function resume() {
 }
 
 // ── Souris : clic = fiche, glisser = déplacer. Panneau « Aménager » ouvert, tout se déplace ; fermé, les bobines et les appareils ──
-const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FRONT = new THREE.Vector3(0, 0, 1);
+const RIGHT = new THREE.Vector3(1, 0, 0), ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), plane = new THREE.Plane(), hit = new THREE.Vector3();
 let press = null, hover = null;
 const aim = (x, y) => { ptr.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ptr, camera); }, onPlane = (n, d) => ray.ray.intersectPlane(plane.set(n, -d), hit), editing = () => !$('#plan').hidden;
 const pick = e => { aim(e.clientX, e.clientY); return ray.intersectObjects(spools.map(s => s.proxy), false)[0]?.object.userData.spool || null; };
@@ -746,7 +753,7 @@ function grab(e) {
   const s = pick(e), sl = s && slotById.get(s.data.slot); if (s && !(editing() && !sl.pile && things.has(sl.own))) return { s };
   if (s) return { id: sl.own, kind: things.get(sl.own).kind }; return thingAt();
 }
-const board = g => { const p = g.screen.geometry.parameters, o = g.group.position; if (!onPlane(FRONT, o.z + 0.145)) return null; return { u: (hit.x - o.x) / p.width + 0.5, v: (hit.y - o.y) / p.height + 0.5 }; };
+const board = g => { const p = g.screen.geometry.parameters, o = g.group.position, side = !!g.o.loc; if (!onPlane(side ? RIGHT : FRONT, (side ? o.x : o.z) + 0.145)) return null; return { u: (side ? o.z - hit.z : hit.x - o.x) / p.width + 0.5, v: (hit.y - o.y) / p.height + 0.5 }; };
 let carry = null, paint = null; // objet tenu ; geste sur le nuancier
 // Hors « Aménager », aucun objet ne se déplace (seules les bobines se déplacent). En aménagement, un tapis se choisit d'abord d'un clic.
 const movable = id => editing() && (!GEAR[gear.get(id)?.o.type]?.flat || pick3d === id);
@@ -757,41 +764,54 @@ function paintMove() {
   else if (paint.kind === 'l') zone = { ...zone, a: Math.min(p, zone.b - 0.04) }; else if (paint.kind === 'r') zone = { ...zone, b: Math.max(p, zone.a + 0.04) };
   else { const w = paint.b - paint.a, a = Math.max(0, Math.min(1 - w, paint.a + p - s)); zone = { ...zone, a, b: a + w }; } refresh();
 }
+// Mur visé pendant un déplacement : vrai pour le mur gauche. depth : profondeur d'un objet accroché
+function aimsLeft(id, kind, o, depth) {
+  if (isWindow(o.type)) return true;
+  if (depth !== undefined) return onPlane(FRONT, depth) ? hit.x < depth - 10 && camera.position.x > depth - 10 : ray.ray.direction.x < 0;
+  const floor = onPlane(UP, 0) && { x: hit.x, z: hit.z }; if (kind === 'furniture') return !!floor && floor.z > 3 && floor.x + 10 < floor.z;
+  if (GEAR[o.type]?.floor) return false;
+  let best = Infinity, left = null; const box = new THREE.Box3(), try3 = (q, x0, x1, y0, y1, z0, z1) => { if (q.loc) [x0, x1, z0, z1] = [z0 - 10, z1 - 10, -x1, -x0]; box.min.set(x0, y0, z0); box.max.set(x1, y1, z1); const p = ray.ray.intersectBox(box, new THREE.Vector3()), d = p && p.distanceTo(ray.ray.origin); if (p && d < best) { best = d; left = !!q.loc; } };
+  for (const f of placed.furniture) { const x = (f.loc || f).x; try3(f, x - f.w / 2, x + f.w / 2, 0, f.h, -4, f.front); }
+  for (const r of placed.racks) if (r.id !== id && r.type !== 'mural') { const q = r.loc || r, [w, h, d] = q.size; try3(r, q.x - w / 2, q.x + w / 2, r.y, r.y + h, q.z - d / 2, q.z + d / 2); }
+  return left ?? (kind === 'rack' && !!floor && floor.x < -6.5 && floor.z > 4.2);
+}
 // L'objet suit la souris ; à chaque pas tout l'atelier est recalculé autour de lui, et rien n'est enregistré avant le lâcher
 function carryMove(e) {
   const { id } = carry, t = things.get(id); if (!t) return; carry.base ??= draft();
   if (!carry.grip) { const p = screen(t.group.position); carry.grip = [p[0] - carry.x, p[1] - carry.y]; if (editing() && pick3d !== id) { pick3d = id; drawPlan(); } }
   aim(e.clientX + carry.grip[0], e.clientY + carry.grip[1]);
-  const { kind, o } = itemOf(carry.base, id), flat = kind === 'sign' || kind === 'board' || (kind === 'gear' ? GEAR[o.type].wall : o.type === 'mural'), tries = [];
-  const desk = () => { let z = 9; if (onPlane(UP, DESK)) z = hit.z; if (z > 3.4 && z < 9) return { x: hit.x, z: 3.4, out: hit.z > 4.2 }; if (z === 9 || z < -3.6) { if (!onPlane(FRONT, -3.6)) return null; return { x: hit.x, z: -3.6 }; } return { x: hit.x, z, low: z >= 9 }; }; // au-delà du bord, l'objet reste au bord ; low : on vise sous le plateau
-  const near = x => placed.furniture.reduce((a, f) => Math.abs((carry.p || placed).furniture.find(q => q.id === f.id).x - x) - f.w / 2 < Math.abs((carry.p || placed).furniture.find(q => q.id === a.id).x - x) - a.w / 2 ? f : a), midOf = id => (carry.p || placed).furniture.find(f => f.id === id).x;
-  if (flat) { if (onPlane(FRONT, t.rest.z)) { const { x, y } = hit; tries.push(o => Object.assign(o, kind === 'sign' || kind === 'board' ? { x, y } : { on: 'mur', x, y })); } }
-  else if (kind === 'furniture') { if (onPlane(FRONT, 0)) { const { x } = hit; tries.push(o => { o.x = x; }); } }
+  const { kind, o } = itemOf(carry.base, id), flat = kind === 'sign' || kind === 'board' || (kind === 'gear' ? GEAR[o.type].wall : o.type === 'mural'), tries = [], depth = o.type === 'mural' ? -2.55 : -4, left = aimsLeft(id, kind, o, flat ? depth : undefined), onWall = q => { if (left) q.side = true; else delete q.side; return q; };
+  const [desks, racks, items] = [placed.furniture, placed.racks, placed.gear].map(l => l.filter(q => !!q.loc === left).map(q => q.loc || q));
+  if (left) { const { origin: a, direction: b } = ray.ray; a.set(-a.z, a.y, a.x + 10); b.set(-b.z, b.y, b.x); } // tout ce qui suit se calcule dans le repère du mur visé
+  const tall = desks.filter(f => f.h === DESK), desk = () => { const f = desks.find(f => f.h < DESK && onPlane(UP, f.h) && Math.abs(hit.x - f.x) < f.w / 2 && hit.z > -4 && hit.z < f.front + 0.4); if (f) return { x: hit.x, z: hit.z, f }; let z = 9; if (onPlane(UP, DESK)) z = hit.z; if (z > 3.4 && z < 9) return { x: hit.x, z: 3.4, out: hit.z > 4.2 }; if (z === 9 || z < -3.6) { if (!onPlane(FRONT, -3.6)) return null; return { x: hit.x, z: -3.6 }; } return { x: hit.x, z, low: z >= 9 }; }; // au-delà du bord, l'objet reste au bord ; low : on vise sous le plateau ; f : la table basse visée
+  const midOf = id => { const f = (carry.p || placed).furniture.find(f => f.id === id); return (f.loc || f).x; }, near = (x, list = desks) => list.reduce((a, f) => Math.abs(midOf(f.id) - x) - f.w / 2 < Math.abs(midOf(a.id) - x) - a.w / 2 ? f : a, list[0]);
+  if (flat) { if (onPlane(FRONT, depth)) { const { x, y } = hit; tries.push(o => Object.assign(onWall(o), kind === 'sign' || kind === 'board' ? { x, y } : { on: 'mur', x, y })); } }
+  else if (kind === 'furniture') { if (left ? onPlane(UP, 0) : onPlane(FRONT, 0)) { const { x } = hit; tries.push(o => { onWall(o).x = x; }); } }
   else {
     const d = desk();
     if (kind === 'rack') {
       const over = q => { while (q) { if (q.id === id) return true; q = below(carry.base, q); } return false; };
-      for (const q of [...placed.racks].sort((a, b) => b.y + b.size[1] - a.y - a.size[1])) { // au-dessus d'un autre rangement : empilé
+      for (const q of [...racks].sort((a, b) => b.y + b.size[1] - a.y - a.size[1])) { // au-dessus d'un autre rangement : empilé
         if (over(q) || cannotStack(o, q) || occupied(carry.base, q.id, id) || !onPlane(UP, q.y + q.size[1])) continue;
         if (Math.abs(hit.x - q.x) < q.size[0] / 2 && Math.abs(hit.z - q.z) < q.size[2] / 2) { tries.push(o => rehome(o, q.id)); break; }
       }
-      if (d && !d.out) { const f = near(d.x), gap = Math.abs(midOf(f.id) - d.x) - f.w / 2; if (gap < 0) tries.push(o => Object.assign(o, { on: f.id, x: d.x - midOf(f.id), z: d.z })); }
+      if (d && !d.out) { const f = d.f || near(d.x, tall), mid = f && (d.f ? f.x : midOf(f.id)); if (f && Math.abs(mid - d.x) < f.w / 2) tries.push(o => Object.assign(rehome(o, f.id), { x: d.x - mid, z: d.z })); } // une table basse se vise là où elle était : l'objet tenu au ras du sol la pousse
       if (!d || d.out || d.low) { // on vise sous un plateau : le sol entre les pieds, ou le vide au-dessus si le regard est bas
         const floor = onPlane(UP, 0) ? { x: hit.x, z: hit.z } : null, at = floor && floor.z > -4.2 ? floor.z < 4.5 && floor : onPlane(FRONT, 0) && hit.y > 0 && hit.y < DESK - 0.4 && { x: hit.x }, f = at && near(at.x);
         if (f && Math.abs(midOf(f.id) - at.x) < f.w / 2) tries.push(o => Object.assign(rehome(o, `sous:${f.id}`), { ...at, x: at.x - midOf(f.id) }));
       }
-      if (onPlane(FRONT, -2)) { let x = hit.x; if (onPlane(UP, 0) && hit.z > -4 && hit.z < 12) x = hit.x; tries.push(o => { rehome(o, 'sol').x = x; }); }
+      if (onPlane(FRONT, -2)) { let x = hit.x; if (onPlane(UP, 0) && hit.z > -4 && hit.z < 12) x = hit.x; tries.push(o => { onWall(rehome(o, 'sol')).x = x; }); }
     } else {
-      const free = kind === 'gear' && GEAR[o.type].free, onDesk = d && !d.out && !d.low && placed.furniture.some(f => Math.abs(midOf(f.id) - d.x) < f.w / 2);
-      if (free && !GEAR[o.type].floor) for (const g of placed.gear.filter(g => GEAR[g.type].top && !bears(carry.base, g, id)).map(g => ({ ...g, up: (g.y ?? DESK) + GEAR[g.type].h * (g.k || 1) })).sort((a, b) => b.up - a.up)) if (!(onDesk && g.up < DESK) && onPlane(UP, g.up) && hit.x > g.rect[0] && hit.x < g.rect[1] && hit.z > g.rect[2] && hit.z < g.rect[3]) { const { x, z } = hit; tries.push(o => Object.assign(o, { on: g.id, x: x - g.x, z: z - g.z })); break; } // sur un carton, sauf s'il est caché sous le plateau visé
-      if (kind === 'printer' || (free && !GEAR[o.type].floor)) for (const q of [...placed.racks].sort((a, b) => b.y + b.size[1] - a.y - a.size[1])) if ((kind === 'printer' ? holds : flatTop)(q.type) && !carry.base.racks.some(r => r.on === q.id) && onPlane(UP, q.y + q.size[1]) && Math.abs(hit.x - q.x) < q.size[0] / 2 && Math.abs(hit.z - q.z) < q.size[2] / 2) { const { x, z } = hit; const at = { x: x - q.x, z: z - q.z }; tries.push((o, n) => kind === 'printer' ? settleOn(n, id, q.id, at) : Object.assign(o, { on: q.id, ...at })); break; }
-      if (free && (GEAR[o.type].floor || !onDesk) && onPlane(UP, 0)) { const { x, z } = hit; tries.push(o => Object.assign(o, { on: 'sol', x, z })); }
-      if (d && !GEAR[o.type]?.floor) { const f = near(d.x); tries.push(o => Object.assign(o, { on: f.id, x: d.x - midOf(f.id), z: d.z })); }
+      const free = kind === 'gear' && GEAR[o.type].free, onDesk = d && !d.out && !d.low && (!!d.f || tall.some(f => Math.abs(midOf(f.id) - d.x) < f.w / 2));
+      if (free && !GEAR[o.type].floor) for (const g of items.filter(g => GEAR[g.type].top && !bears(carry.base, g, id)).map(g => ({ ...g, up: (g.y ?? DESK) + GEAR[g.type].h * (g.k || 1) })).sort((a, b) => b.up - a.up)) if (!(onDesk && g.up < (d.f?.h ?? DESK)) && onPlane(UP, g.up) && hit.x > g.rect[0] && hit.x < g.rect[1] && hit.z > g.rect[2] && hit.z < g.rect[3]) { const { x, z } = hit; tries.push(o => Object.assign(o, { on: g.id, x: x - g.x, z: z - g.z })); break; } // sur un carton, sauf s'il est caché sous le plateau visé
+      if (kind === 'printer' || (free && !GEAR[o.type].floor)) for (const q of [...racks].sort((a, b) => b.y + b.size[1] - a.y - a.size[1])) if ((kind === 'printer' ? holds : flatTop)(q.type) && !carry.base.racks.some(r => r.on === q.id) && onPlane(UP, q.y + q.size[1]) && Math.abs(hit.x - q.x) < q.size[0] / 2 && Math.abs(hit.z - q.z) < q.size[2] / 2) { const { x, z } = hit; const at = { x: x - q.x, z: z - q.z }; tries.push((o, n) => kind === 'printer' ? settleOn(n, id, q.id, at) : Object.assign(o, { on: q.id, ...at })); break; }
+      if (free && (GEAR[o.type].floor || !onDesk) && onPlane(UP, 0)) { const x = left ? hit.z - 10 : hit.x, z = left ? -hit.x : hit.z; tries.push(o => Object.assign(o, { on: 'sol', x, z })); } // par terre : toujours dans le repère de la pièce
+      if (d && !GEAR[o.type]?.floor && desks.length) { const f = d.f || near(d.x, tall.length ? tall : desks), mid = d.f ? f.x : midOf(f.id); tries.push(o => Object.assign(o, { on: f.id, x: d.x - mid, z: d.z })); }
     }
   }
   let error = ''; for (const set of tries) {
     const n = structuredClone(carry.base); set(itemOf(n, id).o, n); const p = plan(n, id); if (p.error) { error ||= p.error; continue; } if (placed.gear.some(g => !p.gear.some(q => q.id === g.id))) { error ||= tl('Pas assez de place ici'); continue; }
-    carry.next = n; carry.p = p; error = ''; preview(p); gliding = true; stale = true; break;
+    carry.next = n; carry.p = p; error = ''; preview(p); if (left !== carry.left) { carry.left = left; frameItem(); } gliding = true; stale = true; break;
   }
   if (error) toast(error);
 }
@@ -888,7 +908,7 @@ function step(dt) {
   moving = false; settle();
   if (gliding) { // l'aménagement glisse vers ses nouvelles places, bobines comprises
     gliding = glide(calm ? 9 : dt); moving = stale = true; const t = things.get(pick3d); if (t && mark.visible) mark.position.copy(t.group.position).add(mark.userData.off);
-    for (const s of spools) if (!s.path && s !== dragging && s !== selected) { const sl = slotById.get(s.data.slot); s.group.position.copy(restPose(s, sl).p).add(slide(sl)); } phantoms.forEach(m => m.position.copy(m.userData.rest).add(slide(m.userData.slot))); warns.forEach(m => m.position.copy(warnSpot(m.userData.slot)).add(slide(m.userData.slot)));
+    for (const s of spools) if (!s.path && s !== dragging && s !== selected) { const sl = slotById.get(s.data.slot); const { p, q } = restPose(s, sl); s.group.position.copy(slide(sl, p)); s.group.quaternion.copy(q).premultiply(twist(sl)); } phantoms.forEach(m => m.position.copy(slide(m.userData.slot, m.userData.rest.clone()))); warns.forEach(m => m.position.copy(slide(m.userData.slot, warnSpot(m.userData.slot))));
   }
   for (const s of spools) {
     if (s === dragging && s.goal) { s.group.position.lerp(s.goal, 1 - Math.exp(-dt * 18)); s.group.quaternion.slerp(outPose(s).q, 1 - Math.exp(-dt * 10)); continue; }

@@ -1,5 +1,5 @@
-import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b14";
-import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b14";
+import { ttLang, ttTranslate } from "/tigertag_static/i18n/i18n.js?v=3.10.0b15";
+import DICT from "/tigertag_static/i18n/small.js?v=3.10.0b15";
 const tr = (hass, s, vars) => ttTranslate(DICT, hass, s, vars);
 /**
  * TigerTag — panneau « Appareils mobiles » (v2)
