@@ -24,7 +24,7 @@ Bu Home Assistant entegrasyonu, [TigerTag](https://tigertag.io) filament makaras
 
 ## Özellikler
 
-- 📦 **Eşitlenen envanter** — tüm TigerTag makaralarınız HA'da, canlı olarak güncellenir (güvenlik için 5 dakikada bir tam yenileme + elle yenileme düğmesi)
+- 📦 **Eşitlenen envanter** — tüm TigerTag makaralarınız HA'da, canlı olarak güncellenir (yalnızca canlı bağlantı kesilirse tam yenileme + elle yenileme düğmesi)
 - ⚖️ **Ağırlık değiştirme** — kalan ağırlığı doğrudan karttan veya bir HA hizmetiyle değiştirin
 - 🔗 **Twin Tag** — 2 RFID çipli makaraların otomatik tekilleştirilmesi, raf/ağırlık her iki UID'ye de aktarılır
 - 🖼️ **Ürün görselleri** — TigerTag+ için resmi fotoğraf, klasik TigerTag için dinamik renkli SVG
@@ -93,7 +93,7 @@ GitHub'da bulunan [TigerTag-Token 1.1.0.exe](https://github.com/Kenny3231/tigert
 
 | Seçenek | Varsayılan | Açıklama |
 |---------|------------|----------|
-| Yenileme aralığı | 5 dk | Değişiklikler canlı geldiği için güvenlik amaçlı tam yenileme. En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi) |
+| Yenileme aralığı | 5 dk | Yalnızca canlı bağlantı kesildiğinde kullanılır: aksi halde hiçbir şey yeniden okunmaz. En az 5 dk (Firestore yükünü sınırlamak için TigerTag önerisi) |
 | Düşük stok eşiği | 250 g | İstatistik sensörü ve kartlar tarafından kullanılır |
 | Sosyal ve oyunlaştırma özelliklerini etkinleştir | devre dışı | Görevler, TigerSquad, XP, çipler, destek, kupalar, arkadaşlar, bildirimler (“TigerTag Social” cihazı) |
 | 3D atölyeyi kenar çubuğunda göster (beta) | etkin | Kenar çubuğuna raflarınızın, makaralarınızın ve yazıcılarınızın 3B görünümünü ekler. Beta özelliği: buradan istediğiniz zaman kapatabilirsiniz. |
@@ -201,7 +201,7 @@ Her TigerTag makarası için:
 |--------|----------|
 | `sensor.tigertag_statistiques` | Genel istatistikler + raf verileri |
 | `sensor.tigertag_a_racheter`, `_valeur_stock` | Stok yenileme ve stok değeri |
-| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listeler, sepet, favoriler, TigerScale |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listeler, sepet, favoriler, TigerScale (şimdilik okunmuyor) |
 | `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Sosyal seçenek |
 
 Otomasyonlarınız için olaylar (sosyal seçenek): `tigertag_new_trophy`, `tigertag_friend_request`.

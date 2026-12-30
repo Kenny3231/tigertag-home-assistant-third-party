@@ -370,7 +370,7 @@ async def test_account_sensors_and_new_request_event(hass: HomeAssistant, mock_a
     state = lambda key: hass.states.get(f"sensor.tigertag_{key}").state
     assert (state("puces"), state("trophees"), state("amis"), state("tigersquad")) == ("42", "1", "1", "Or")
     assert state("notifications") == "unavailable" and not events
-    assert state("balances") == "1"
+    assert state("balances") == "unavailable"             # balances non lues
     assert not _is_exposed(hass.states.get("sensor.tigertag_amis"))
     assert _is_exposed(hass.states.get("sensor.tigertag_statistiques"))
 

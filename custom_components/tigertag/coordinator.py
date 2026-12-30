@@ -13,15 +13,24 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.loader import async_get_integration
 
 from .account import summaries
 from .api import (
+    ACCOUNT_LISTS,
+    PRODUCT_FIELDS,
+    PROFILE_FIELDS,
+    STATS_FIELDS,
     TigerTagApiClient,
     TigerTagApiClientAuthenticationError,
     TigerTagApiClientError,
+    parse_doc,
+    parse_fields,
     parse_inventory_doc,
+    parse_item,
     parse_printer_doc,
     parse_rack_doc,
+    parse_squad_doc,
 )
 from . import live
 from .helpers import (
@@ -51,6 +60,13 @@ from .storage import TigerTagStorage
 
 _LOGGER = logging.getLogger(__name__)
 
+# Données reçues en direct, gardées sur disque avec le point de reprise
+_SNAPSHOT_KEYS = (
+    "inventory", "racks", "printers", "printer_links", "products", "container_overrides", "stats",
+    "daily_quest", "squad", "account",
+)
+_SNAPSHOT_DELAY = 900   # secondes entre deux écritures ; l'arrêt de HA écrit aussi
+
 
 class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """
@@ -73,6 +89,11 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._failed_optional: set[str] = set()
         self._local_rev = 0
         self.live = False                 # écoute directe de TigerTag établie
+        self._cursor = live.Cursor()      # reprise de l'écoute sans tout relire
+        self._restored = False            # état repris du disque : rien à lire au démarrage
+        self._snapshot_due = False        # écriture du dernier état déjà prévue
+        self._version = ""
+        self._read_all = False            # relecture complète demandée par l'utilisateur
         self.write_lock = asyncio.Lock()  # une action HA en plusieurs écritures ne se mêle pas à l'écoute
         self.pending_ams: dict[str, CALLBACK_TYPE] = {}   # slot vide → annule l'envoi en attente
         self.settling: set[str] = set()   # bobines tout juste assignées : l'imprimante ne les affiche pas encore
@@ -103,8 +124,49 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # ── Init ────────────────────────────────────────────────────────────────
 
     async def async_setup(self) -> None:
-        """Charge le stockage local (références, emplacements AMS, profils)."""
+        """Charge le stockage local (références, emplacements AMS, profils, dernier état reçu)."""
         await self.storage.async_load()
+        self._version = str((await async_get_integration(self.hass, DOMAIN)).version)
+        saved = await self.storage.snapshot_store.async_load()
+        try:
+            self._restored = bool(saved) and self._restore(saved)
+        except (KeyError, TypeError, ValueError, AttributeError) as err:
+            _LOGGER.warning("Copie locale TigerTag illisible, relecture complète : %r", err)
+
+    def _restore(self, saved: dict[str, Any]) -> bool:
+        """Reprend l'état d'avant l'arrêt ; l'écoute ne demandera que ce qui a changé depuis."""
+        # Autre compte, ou autre version (champs lus différents) : on relit tout
+        if not self.client.firebase_uid or (saved["uid"], saved["version"]) != (self.client.firebase_uid, self._version):
+            return False
+        cursor = live.Cursor(saved["targets"], saved["token"], set(saved["docs"]))
+        data = {key: saved["data"][key] for key in _SNAPSHOT_KEYS}
+        self.client.restore_known(saved["known"])
+        if not cursor.token or cursor.targets != self._live_targets():   # option sociale changée
+            return False
+        self._cursor = cursor
+        self.data = {**data, "bambu_profiles": {}}
+        return True
+
+    @callback
+    def _snapshot(self) -> dict[str, Any]:
+        self._snapshot_due = False
+        cursor = self._cursor
+        return {
+            "uid": self.client.firebase_uid, "version": self._version,
+            "targets": cursor.targets, "token": cursor.token, "docs": sorted(cursor.docs),
+            "known": self.client.known, "data": {key: (self.data or {}).get(key) for key in _SNAPSHOT_KEYS},
+        }
+
+    @callback
+    def _save_later(self) -> None:
+        """Une seule écriture prévue à la fois : elle prendra l'état du moment, même à l'arrêt de HA."""
+        if self._cursor.token and not self._snapshot_due:
+            self._snapshot_due = True
+            self.storage.snapshot_store.async_delay_save(self._snapshot, _SNAPSHOT_DELAY)
+
+    async def async_save_snapshot(self) -> None:
+        if self._cursor.token and self.data:
+            await self.storage.snapshot_store.async_save(self._snapshot())
 
     def _persist_rotated_token(self) -> None:
         """Si Firebase a fait tourner le refresh token, on met à jour la config entry."""
@@ -171,14 +233,45 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._local_rev += 1
         super().async_set_updated_data(data)
 
+    async def async_read_all(self) -> None:
+        """Bouton « Actualiser » : relit TigerTag même si le direct est établi."""
+        self._read_all = True
+        await self.async_request_refresh()
+
     async def _async_update_data(self) -> dict[str, Any]:
-        """Relit tout si une action locale a eu lieu pendant la lecture : elle serait annulée à l'écran."""
+        """
+        Direct établi, ou état repris du disque : TigerTag n'est pas relu. Sinon, relit tout, et recommence si une
+        action locale a eu lieu pendant la lecture : elle serait annulée à l'écran.
+        """
+        read_all, self._read_all = self._read_all, False
+        restored, self._restored = self._restored, False
+        if (self.live or restored) and not read_all:
+            return await self._async_upkeep()
         for _ in range(3):
             rev = self._local_rev
             data = await self._async_fetch()
             if rev == self._local_rev:
-                break
-        return data
+                return data
+        return await self._async_upkeep() if self.live else data
+
+    async def _async_upkeep(self) -> dict[str, Any]:
+        """Entretien local ; seules les références et les photos d'amis sont lues, une fois par jour."""
+        await self._refresh_references_if_needed()
+        if self.social_enabled and (account := (self.data or {}).get("account")):
+            await self._optional("account", lambda: self.client.enrich_account(account))
+        self._persist_rotated_token()
+        await self.async_learn_custom_profiles()
+        async with self.write_lock:
+            self._align_twins(self.data["inventory"])
+            slots = await self._sync_studio_printer_locations(self.data["inventory"], self.data.get("printers") or [])
+            # Plus aucune attente ensuite : un changement reçu entre-temps n'est pas perdu
+            data = {
+                **self.data, "printer_slots": slots, "references": self.storage.references,
+                "locations": dict(self.storage.locations), "low_stock_threshold": self.low_stock_threshold,
+            }
+            data["account_summaries"] = summaries(data, time.time())
+            self._save_later()
+            return data
 
     async def _async_fetch(self) -> dict[str, Any]:
         social = self.social_enabled
@@ -196,12 +289,10 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise UpdateFailed(f"Mise à jour TigerTag échouée : {exc}") from exc
 
         prev = self.data or {}
-        # Données rapides (chaque cycle) en parallèle
         has_get_printers = hasattr(self.client, "get_printers")
-        printers_res, scales_res = await asyncio.gather(
+        printers_res = await (
             self._optional("printers", self.client.get_printers) if has_get_printers
-            else self._optional("printer_links", self.client.get_printer_links),
-            self._optional("scales", self.client.get_scales),
+            else self._optional("printer_links", self.client.get_printer_links)
         )
         if has_get_printers and isinstance(printers_res, list) and (not printers_res or "units" in printers_res[0]):
             printers_list = printers_res
@@ -212,7 +303,6 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         extras: dict[str, Any] = {
             "printers":      printers_list,
             "printer_links": links_list,
-            "scales":        scales_res,
         }
 
         # Données lentes (toutes les 15 min) en parallèle : limite la charge Firestore
@@ -367,15 +457,14 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_listen(self) -> None:
         """
         Reçoit les changements faits ailleurs (Studio, app mobile, balance) dès qu'ils arrivent.
-        La lecture périodique continue : elle couvre les coupures et les données non écoutées.
+        Tant que le direct est établi, TigerTag n'est plus relu ; la lecture périodique couvre les coupures.
         """
         delay, warned = LISTEN_RETRY_MIN, False
         while True:
             started = time.monotonic()
             try:
-                collections = ["inventory", "racks", *(f"printers/{b}/devices" for b in self.client.printer_brands)]
-                async for changes in live.stream(self.client, collections):
-                    await self._apply_live(changes)
+                async for snapshot in live.stream(self.client, self._live_targets(), self._cursor):
+                    await self._apply_live(snapshot)
                     self._set_live(True)
                     warned = False
             except Exception as err:  # noqa: BLE001
@@ -393,14 +482,52 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.live = value
             self.async_update_listeners()
 
-    async def _apply_live(self, changes: list[live.Change]) -> None:
+    def _live_targets(self) -> list[str]:
+        """Tout sauf les balances : elles écrivent toutes les 30 s, chaque écriture serait une lecture."""
+        targets = [
+            "inventory", "racks", *(f"printers/{b}/devices" for b in self.client.printer_brands),
+            "products", "containerOverrides", "stats/current", "lists",
+        ]
+        if self.social_enabled:
+            targets += [name for name, _ in ACCOUNT_LISTS.values() if name != "lists"]
+            targets += ["", "quests/daily", f"/userProfiles/{self.client.firebase_uid}"]
+        return targets
+
+    async def _live_extras(self, snapshot: live.Snapshot) -> dict[str, Any]:
+        """Données hors inventaire modifiées par ce lot, avec le compte complété."""
+        data = self.data or {}
+        extras = {
+            "products": snapshot.collection(
+                "products", data.get("products"), lambda doc: parse_fields(doc, PRODUCT_FIELDS)),
+            "container_overrides": snapshot.collection(
+                "containerOverrides", data.get("container_overrides"), parse_doc),
+            "stats":       snapshot.document("stats/current", lambda doc: parse_fields(doc, STATS_FIELDS)),
+            "daily_quest": snapshot.document("quests/daily", parse_doc),
+            "squad":       snapshot.document(f"/userProfiles/{self.client.firebase_uid}", parse_squad_doc),
+        }
+        account = data.get("account") or {}
+        fresh: dict[str, Any] = {"profile": snapshot.document("", lambda doc: parse_fields(doc, PROFILE_FIELDS))}
+        for part, (name, fields) in ACCOUNT_LISTS.items():
+            items = snapshot.collection(
+                name, {i["id"]: i for i in account.get(part) or []}, lambda doc, f=fields: parse_item(doc, f))
+            fresh[part] = None if items is None else list(items.values())
+        fresh = {k: v for k, v in fresh.items() if v is not None}
+        if fresh.keys() & {"trophies", "friends", "requests"}:
+            await self.client.enrich_account(fresh)
+        if fresh:
+            extras["account"] = self._merge_account(data.get("account"), fresh)
+        return {k: v for k, v in extras.items() if v is not None}
+
+    async def _apply_live(self, snapshot: live.Snapshot) -> None:
         """Applique les seuls documents modifiés, sans relire le reste."""
+        extras = await self._live_extras(snapshot)   # peut lire une photo d'ami : hors du verrou
         async with self.write_lock:
             data = self.data or {}
-            inventory = dict(data.get("inventory") or {})
-            racks     = dict(data.get("racks") or {})
-            printers  = list(data.get("printers") or [])
-            for path, doc in changes:
+            full = snapshot.full
+            inventory = {} if "inventory" in full else dict(data.get("inventory") or {})
+            racks     = {} if "racks" in full else dict(data.get("racks") or {})
+            printers  = [p for p in data.get("printers") or [] if f"printers/{p.get('brand')}/devices" not in full]
+            for path, doc in snapshot.changes:
                 collection, _, doc_id = path.rpartition("/")
                 if collection == "inventory":
                     spool = parse_inventory_doc(doc) if doc else None
@@ -424,10 +551,12 @@ class TigerTagDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             slots = await self._sync_studio_printer_locations(inventory, printers)
             self._local_rev += 1
             self.data = {
-                **data, "inventory": inventory, "racks": racks, "printers": printers, "printer_slots": slots,
+                **(self.data or {}), **extras, "inventory": inventory, "racks": racks, "printers": printers, "printer_slots": slots,
                 "printer_links": [link for p in printers for link in printer_links(p["brand"], p)],
                 "locations": dict(self.storage.locations),
             }
+            self.data["account_summaries"] = summaries(self.data, time.time())
+            self._save_later()
             # async_set_updated_data repousserait sans fin la lecture périodique
             self.async_update_listeners()
 

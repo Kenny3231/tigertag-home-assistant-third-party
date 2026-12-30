@@ -24,7 +24,7 @@ Ela inclui:
 
 ## Funcionalidades
 
-- 📦 **Inventário sincronizado** — todos os seus carretéis TigerTag no HA, atualizados ao vivo (atualização completa a cada 5 min por segurança + botão manual)
+- 📦 **Inventário sincronizado** — todos os seus carretéis TigerTag no HA, atualizados ao vivo (atualização completa somente se a conexão ao vivo cair + botão manual)
 - ⚖️ **Alteração de peso** — altere o peso restante diretamente pelo cartão ou por um serviço HA
 - 🔗 **Twin Tag** — desduplicação automática dos carretéis com 2 chips RFID, propagação de estante/peso para os dois UIDs
 - 🖼️ **Imagens de produto** — foto oficial para os TigerTag+, SVG colorido dinâmico para os TigerTag clássicos
@@ -93,7 +93,7 @@ Cole o refresh token do Firebase obtido com o aplicativo [TigerTag-Token 1.1.0.e
 
 | Opção | Padrão | Descrição |
 |-------|--------|-----------|
-| Intervalo de atualização | 5 min | Atualização completa de segurança, já que as alterações chegam ao vivo. Mínimo de 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
+| Intervalo de atualização | 5 min | Usado somente quando a conexão ao vivo cai: caso contrário, nada é lido novamente. Mínimo de 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
 | Limite de estoque baixo | 250 g | Usado pelo sensor de estatísticas e pelos cartões |
 | Ativar recursos sociais e de gamificação | desativada | Missões, TigerSquad, XP, chips, apoio, troféus, amigos, notificações (dispositivo “TigerTag Social”) |
 | Mostrar a oficina 3D na barra lateral (beta) | ativada | Adiciona à barra lateral uma visão 3D das suas estantes, carretéis e impressoras. Recurso beta: você pode desativá-lo aqui a qualquer momento. |
@@ -201,7 +201,7 @@ Para cada carretel TigerTag:
 |----------|-----------|
 | `sensor.tigertag_statistiques` | Estatísticas globais + dados das estantes |
 | `sensor.tigertag_a_racheter`, `_valeur_stock` | Reposição e valor do estoque |
-| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listas, carrinho, favoritos, TigerScale |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listas, carrinho, favoritos, TigerScale (não lido por enquanto) |
 | `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Opção social |
 
 Eventos para as suas automações (opção social): `tigertag_new_trophy`, `tigertag_friend_request`.

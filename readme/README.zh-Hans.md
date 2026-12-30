@@ -24,7 +24,7 @@
 
 ## 功能
 
-- 📦 **库存同步** — 您的所有 TigerTag 料盘都在 HA 中，实时更新（为安全起见每 5 分钟完整刷新一次 + 手动按钮）
+- 📦 **库存同步** — 您的所有 TigerTag 料盘都在 HA 中，实时更新（仅在实时连接中断时完整刷新 + 手动按钮）
 - ⚖️ **修改重量** — 直接在卡片中或通过 HA 服务修改剩余重量
 - 🔗 **Twin Tag** — 自动合并带 2 个 RFID 芯片的料盘，货架/重量同步到两个 UID
 - 🖼️ **产品图片** — TigerTag+ 使用官方照片，普通 TigerTag 使用动态彩色 SVG
@@ -93,7 +93,7 @@ Firebase 会话令牌：它**从不保存**在 Home Assistant 中（自 v3 起�
 
 | 选项 | 默认值 | 说明 |
 |------|--------|------|
-| 刷新间隔 | 5 min | 完整的安全刷新，因为更改会实时到达。最少 5 分钟（TigerTag 的建议，以限制 Firestore 负载） |
+| 刷新间隔 | 5 min | 仅在实时连接中断时使用：否则不会重新读取任何数据。最少 5 分钟（TigerTag 的建议，以限制 Firestore 负载） |
 | 库存不足阈值 | 250 g | 供统计传感器和卡片使用 |
 | 启用社交和游戏化功能 | 停用 | 任务、TigerSquad、XP、芯片、支持、奖杯、好友、通知（“TigerTag Social”设备） |
 | 在侧边栏显示 3D 工作室（测试版） | 启用 | 在侧边栏添加料架、料盘和打印机的 3D 视图。测试功能：可随时在此处关闭。 |
@@ -201,7 +201,7 @@ TigerHome NFC Flutter 应用（≥ 1.6.0）在一个私有本地仓库中维护�
 |------|------|
 | `sensor.tigertag_statistiques` | 全局统计 + 货架数据 |
 | `sensor.tigertag_a_racheter`, `_valeur_stock` | 补货和库存价值 |
-| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | 清单、购物车、收藏、TigerScale |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | 清单、购物车、收藏、TigerScale (暂不读取) |
 | `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | 社交选项 |
 
 用于自动化的事件（社交选项）：`tigertag_new_trophy`、`tigertag_friend_request`。

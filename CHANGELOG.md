@@ -7,6 +7,37 @@ et ce projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [3.10.0b16] — 2026-12-30 (bêta)
+
+> **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).
+
+Reprend la version 3.9.7 : toutes les données en direct, beaucoup moins de lectures et redémarrage immédiat. L'Atelier 3D ne change pas.
+
+---
+
+## [3.9.7] — 2026-12-30
+
+> **Après la mise à jour :** redémarrez Home Assistant.
+
+### Réactivité
+- Toutes les données TigerTag arrivent maintenant en direct : aux bobines, racks et imprimantes s'ajoutent les produits, listes, supports, valeur du stock, trophées, amis, demandes d'ami, notifications, quêtes, XP et TigerSquad.
+- Redémarrage de Home Assistant : l'inventaire s'affiche aussitôt depuis une copie locale (`/config/.storage/tigertag_snapshot.json`), puis seuls les changements sont demandés. Tout est relu une fois après une mise à jour de l'intégration, un changement de compte ou de l'option sociale.
+
+### Beaucoup moins de lectures
+- Tant que le direct est établi, TigerTag n'est plus relu toutes les 5 minutes. La lecture périodique ne sert plus qu'en cas de coupure, et le bouton « Actualiser » relit l'inventaire à la demande.
+- À la reconnexion (environ toutes les heures, à l'expiration du jeton Firebase), seuls les changements sont retransmis au lieu de tout l'inventaire.
+- Photos et pseudos des amis : relus une fois par jour, ou à l'ajout d'un ami.
+
+### Fiabilité et sécurité
+- Une bobine supprimée pendant une coupure est repérée à la reconnexion : un écart déclenche une seule relecture complète.
+- L'écoute se ferme et se rouvre avant l'expiration du jeton de connexion, au lieu de risquer une coupure en cours de route.
+- E-mail, nom réel, clés d'accès et secrets des imprimantes sont écartés dès la réception. La copie locale ne contient ni mot de passe ni jeton de connexion, et n'est jamais reprise pour un autre compte.
+
+### À savoir
+- Balances TigerScale : elles ne sont plus lues pour le moment ; `sensor.tigertag_balances` est indisponible. Le poids pesé arrive toujours avec la bobine.
+
+---
+
 ## [3.10.0b15] — 2026-12-30 (bêta)
 
 > **Après la mise à jour :** redémarrez Home Assistant, puis rechargez la page (Ctrl+F5).

@@ -404,7 +404,7 @@ async def _handle_toggle_lock(call: ServiceCall) -> None:
 
 
 async def _handle_refresh(call: ServiceCall) -> None:
-    await get_coordinator(call.hass).async_request_refresh()
+    await get_coordinator(call.hass).async_read_all()
 
 
 async def _handle_nfc_scan(call: ServiceCall) -> None:

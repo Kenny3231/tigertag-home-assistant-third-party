@@ -244,4 +244,5 @@ def _cleanup_orphan_entities(
 
 async def async_unload_entry(hass: HomeAssistant, entry: TigerTagConfigEntry) -> bool:
     """Décharge un compte TigerTag (les services restent enregistrés au niveau du domaine)."""
+    await entry.runtime_data.async_save_snapshot()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

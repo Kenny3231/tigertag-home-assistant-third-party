@@ -113,5 +113,8 @@ async def test_denied_brand_skipped_and_friend_avatars_enriched() -> None:
     assert alice["color"] == "#112233"
     assert alice["squadTier"] == "gold"
 
+    await client.get_account(include_social=True)
+    assert sum(u.endswith("/userProfiles/friendUID1") for u in calls) == 1   # une lecture par jour
+
     core_only = await client.get_account(include_social=False)
     assert set(core_only) == {"lists"}
