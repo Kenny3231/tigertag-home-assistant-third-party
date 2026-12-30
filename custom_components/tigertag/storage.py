@@ -1,4 +1,4 @@
-"""Persistance locale TigerTag : références, emplacements AMS, profils Bambu.
+"""Persistance locale TigerTag : références, emplacements AMS, profils Bambu, dernier état reçu.
 
 Les fichiers vivent dans /config/.storage (accès réservé à Home Assistant).
 - La tare n'est plus stockée localement : `container_weight` Firestore est la
@@ -35,6 +35,7 @@ class TigerTagStorage:
         self._profile_store = Store(hass, _STORE_VERSION, f"{DOMAIN}_spool_profiles.json")
         self._custom_store  = Store(hass, _STORE_VERSION, f"{DOMAIN}_custom_profiles.json")
         self._ui_store      = Store(hass, _STORE_VERSION, f"{DOMAIN}_ui_settings.json")
+        self.snapshot_store = Store(hass, _STORE_VERSION, f"{DOMAIN}_snapshot.json")   # dernier état reçu en direct
 
         self._references:      dict[str, Any] = {}
         self._locations:       dict[str, str] = {}

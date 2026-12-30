@@ -15,6 +15,7 @@ import re
 import socket
 import time
 from collections.abc import Iterable
+from functools import partial
 from typing import Any
 
 import aiohttp
@@ -41,6 +42,21 @@ _RETRY_STATUSES = (429, 500, 502, 503, 504)
 _MAX_ATTEMPTS   = 3
 _TIMEOUT_S      = 20
 PRINTER_FIELDS  = ("printerName", "serialNumber", "units")
+
+# Champs gardés, en lecture comme en direct : écarte e-mail, nom réel, clés d'accès et secrets
+PRODUCT_FIELDS = ("label", "minStockSpools", "onOrder", "orderQty", "savedForLater", "liked", "favorite", "buyUrl")
+STATS_FIELDS   = ("valueHt", "currency", "materialsPriced", "materialsUnpriced")
+PROFILE_FIELDS = ("xpPoints", "tigerTagCount", "certifiedPlusCount", "supporter")
+SQUAD_FIELDS   = ("tigerSquad", "displayName", "photoURL", "color", "colorStyle")
+# partie du compte → (sous-collection, champs)
+ACCOUNT_LISTS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "lists":         ("lists", ("name", "emoji", "itemKeys", "itemQty")),
+    "trophies":      ("trophies", ("earnedAt",)),
+    "friends":       ("friends", ("displayName", "color", "addedAt")),
+    "requests":      ("friendRequests", ("displayName", "requestedAt")),
+    "notifications": ("notifications", ("type", "fromName", "createdAt", "read")),
+}
+_PUBLIC_PROFILE_S = 86400   # photo et pseudo d'un ami : relus une fois par jour
 
 # Codes d'erreur Firebase Auth qui signifient « identifiants refusés »
 # (renvoyés en HTTP 400 par identitytoolkit / securetoken).
@@ -100,9 +116,25 @@ def _fs_val(field: dict) -> Any:
     return None
 
 
-def _parse_doc(doc: dict) -> dict[str, Any]:
+def parse_doc(doc: dict) -> dict[str, Any]:
     """Convertit un document Firestore REST en dict Python natif."""
     return {k: _fs_val(v) for k, v in doc.get("fields", {}).items()}
+
+
+def parse_fields(doc: dict, fields: tuple[str, ...]) -> dict[str, Any]:
+    """Document Firestore réduit aux champs utiles."""
+    return {k: v for k, v in parse_doc(doc).items() if k in fields}
+
+
+def parse_item(doc: dict, fields: tuple[str, ...]) -> dict[str, Any]:
+    return {**parse_fields(doc, fields), "id": doc.get("name", "").rsplit("/", 1)[-1]}
+
+
+def parse_squad_doc(doc: dict) -> dict[str, Any]:
+    """Niveau TigerSquad + avatar/pseudo d'un profil public."""
+    parsed = parse_doc(doc)
+    return {**(parsed.get("tigerSquad") or {}),
+            **{k: parsed[k] for k in SQUAD_FIELDS[1:] if parsed.get(k) is not None}}
 
 
 def _to_fs_int(value: int) -> dict:
@@ -148,7 +180,7 @@ def parse_inventory_doc(doc: dict) -> dict[str, Any] | None:
                   l'objet `rack` est absent (recommandation officielle).
     Retourne None pour une bobine supprimée (soft delete).
     """
-    fields = _parse_doc(doc)
+    fields = parse_doc(doc)
     if fields.get("deleted") is True:
         return None
 
@@ -184,7 +216,7 @@ def parse_inventory_doc(doc: dict) -> dict[str, Any] | None:
 def parse_rack_doc(doc: dict) -> dict[str, Any]:
     """Normalise un document rack (capacité + slots verrouillés)."""
     rack_id = doc.get("name", "").rsplit("/", 1)[-1]
-    fields  = _parse_doc(doc)
+    fields  = parse_doc(doc)
     # "étage:position" (colonne entière, ancien format) ou "étage:position:profondeur".
     locked  = []
     for entry in fields.get("lockedSlots") or []:
@@ -259,6 +291,7 @@ class TigerTagApiClient:
         self._denied_brands: set[str] = set()
         self._trophy_cards: dict[str, Any] = {}
         self._trophy_events: dict[str, Any] = {}
+        self._public_profiles: dict[str, tuple[float, dict[str, Any]]] = {}   # uid → (lu à, profil)
         self._session       = session
         self._refresh_token = refresh_token
         self._firebase_uid  = firebase_uid
@@ -281,6 +314,21 @@ class TigerTagApiClient:
     @property
     def id_token(self) -> str:
         return self._id_token
+
+    @property
+    def token_seconds_left(self) -> float:
+        return self._token_expires - time.time()
+
+    @property
+    def known(self) -> dict[str, Any]:
+        """Ce qu'il est inutile de redemander à TigerTag après un redémarrage."""
+        return {"denied": sorted(self._denied_brands), "profiles": self._public_profiles,
+                "cards": self._trophy_cards, "events": self._trophy_events}
+
+    def restore_known(self, known: dict[str, Any]) -> None:
+        self._denied_brands   = set(known["denied"])
+        self._public_profiles = {uid: (at, doc) for uid, (at, doc) in known["profiles"].items()}
+        self._trophy_cards, self._trophy_events = dict(known["cards"]), dict(known["events"])
 
     @property
     def printer_brands(self) -> list[str]:
@@ -574,38 +622,29 @@ class TigerTagApiClient:
     async def get_products(self) -> dict[str, dict[str, Any]]:
         """Fiches produit (stock minimum, commandes en cours), indexées par productKey."""
         docs = await self._list_documents(
-            "products", INVENTORY_PAGE_SIZE,
-            ("label", "minStockSpools", "onOrder", "orderQty", "savedForLater", "liked", "favorite", "buyUrl"),
+            "products", INVENTORY_PAGE_SIZE, PRODUCT_FIELDS,
         )
-        return {d.get("name", "").rsplit("/", 1)[-1]: _parse_doc(d) for d in docs}
+        return {d.get("name", "").rsplit("/", 1)[-1]: parse_doc(d) for d in docs}
 
     async def get_container_overrides(self) -> dict[str, dict[str, Any]]:
         """Réglages Studio par support : {container_id: {containerWeight?, favorite?}}."""
         docs = await self._list_documents("containerOverrides", INVENTORY_PAGE_SIZE)
-        return {d.get("name", "").rsplit("/", 1)[-1]: _parse_doc(d) for d in docs}
+        return {d.get("name", "").rsplit("/", 1)[-1]: parse_doc(d) for d in docs}
 
     async def get_daily_quest(self) -> dict[str, Any]:
         """Quêtes du jour (écrites par le serveur, jamais par HA)."""
         await self.ensure_valid_token()
         url  = f"{FIRESTORE_BASE_URL}/{self._db_root()}/{self._user_path('quests', 'daily')}"
         data = await self._request("GET", url)
-        return _parse_doc(data) if isinstance(data, dict) else {}
+        return parse_doc(data) if isinstance(data, dict) else {}
 
     async def get_squad(self) -> dict[str, Any]:
         """Niveau TigerSquad + avatar/pseudo du profil public ({} si absent)."""
         await self.ensure_valid_token()
         self._user_path()   # valide l'UID
         url = f"{FIRESTORE_BASE_URL}/{self._db_root()}/userProfiles/{self._firebase_uid}"
-        mask = ("tigerSquad", "displayName", "photoURL", "color", "colorStyle")
-        data = await self._request("GET", url, params=[("mask.fieldPaths", f) for f in mask])
-        if not isinstance(data, dict):
-            return {}
-        parsed = _parse_doc(data)
-        squad = dict(parsed.get("tigerSquad") or {})
-        for k in ("displayName", "photoURL", "color", "colorStyle"):
-            if parsed.get(k) is not None:
-                squad[k] = parsed[k]
-        return squad
+        data = await self._request("GET", url, params=[("mask.fieldPaths", f) for f in SQUAD_FIELDS])
+        return parse_squad_doc(data) if isinstance(data, dict) else {}
 
     async def set_container(self, doc_ids: list[str], container_id: str, tare_g: int) -> None:
         """Support de la bobine et sa tare — bobine + twin dans le même commit."""
@@ -617,9 +656,8 @@ class TigerTagApiClient:
         """Statistiques calculées par le serveur TigerTag (valeur du stock HT)."""
         await self.ensure_valid_token()
         url  = f"{FIRESTORE_BASE_URL}/{self._db_root()}/{self._user_path('stats', 'current')}"
-        fields = ("valueHt", "currency", "materialsPriced", "materialsUnpriced")
-        data = await self._request("GET", url, params=[("mask.fieldPaths", f) for f in fields])
-        return _parse_doc(data) if isinstance(data, dict) else {}
+        data = await self._request("GET", url, params=[("mask.fieldPaths", f) for f in STATS_FIELDS])
+        return parse_doc(data) if isinstance(data, dict) else {}
 
     # ── Compte (lecture seule) ──────────────────────────────────────────────
 
@@ -629,31 +667,29 @@ class TigerTagApiClient:
             "GET", f"{FIRESTORE_BASE_URL}/{self._db_root()}/{path}",
             params=[("mask.fieldPaths", f) for f in mask],
         )
-        return _parse_doc(data) if isinstance(data, dict) else {}
+        return parse_doc(data) if isinstance(data, dict) else {}
 
     async def _get_items(self, collection: str, mask: tuple[str, ...]) -> list[dict[str, Any]]:
         docs = await self._list_documents(collection, RACKS_PAGE_SIZE, mask)
-        return [{**_parse_doc(d), "id": d.get("name", "").rsplit("/", 1)[-1]} for d in docs]
-
-    async def get_scales(self) -> list[dict[str, Any]]:
-        """Balances TigerScale (lues à chaque cycle : leur présence change vite)."""
-        return await self._get_items(
-            "scales", ("display_name", "last_heartbeat_at", "power_state", "battery_percent", "fw_version"))
+        return [parse_item(d, mask) for d in docs]
 
     async def _get_public_profiles(self, uids: list[str]) -> dict[str, dict[str, Any]]:
-        """Avatars et badges TigerSquad publics (`userProfiles/{uid}`), bornés à 50 profils."""
+        """Avatars et badges TigerSquad publics (`userProfiles/{uid}`), bornés à 50 profils, relus chaque jour."""
         valid = [u for u in dict.fromkeys(uids) if is_valid_doc_id(u)][:50]
-        if not valid:
-            return {}
-        mask = ("displayName", "photoURL", "color", "colorStyle", "tigerSquad")
+        now = time.time()
 
-        async def _one(uid: str) -> tuple[str, dict[str, Any]]:
+        async def _one(uid: str) -> None:
+            known = self._public_profiles.get(uid)
+            if known and now - known[0] < _PUBLIC_PROFILE_S:
+                return
             try:
-                return uid, await self._get_doc(f"userProfiles/{uid}", mask)
+                doc = await self._get_doc(f"userProfiles/{uid}", SQUAD_FIELDS)
             except TigerTagApiClientError:
-                return uid, {}
+                doc = known[1] if known else {}
+            self._public_profiles[uid] = (now, doc)
 
-        return {uid: doc for uid, doc in await asyncio.gather(*(_one(u) for u in valid)) if doc}
+        await asyncio.gather(*(_one(u) for u in valid))
+        return {uid: self._public_profiles[uid][1] for uid in valid if self._public_profiles[uid][1]}
 
     async def get_account(self, *, include_social: bool = True) -> dict[str, Any]:
         """
@@ -663,22 +699,14 @@ class TigerTagApiClient:
         """
         async def profile() -> dict:
             self._user_path()   # valide l'UID
-            return await self._get_doc(
-                f"users/{self._firebase_uid}",
-                ("xpPoints", "tigerTagCount", "certifiedPlusCount", "supporter"),
-            )
+            return await self._get_doc(f"users/{self._firebase_uid}", PROFILE_FIELDS)
 
         parts: dict[str, Any] = {
-            "lists": lambda: self._get_items("lists", ("name", "emoji", "itemKeys", "itemQty")),
+            part: partial(self._get_items, *source)
+            for part, source in ACCOUNT_LISTS.items() if include_social or part == "lists"
         }
         if include_social:
-            parts.update({
-                "profile":  profile,
-                "trophies": lambda: self._get_items("trophies", ("earnedAt",)),
-                "friends":  lambda: self._get_items("friends", ("displayName", "color", "addedAt")),
-                "requests": lambda: self._get_items("friendRequests", ("displayName", "requestedAt")),
-                "notifications": lambda: self._get_items("notifications", ("type", "fromName", "createdAt", "read")),
-            })
+            parts["profile"] = profile
 
         async def _safe(name: str, fetch) -> tuple[str, Any]:
             try:
@@ -689,33 +717,37 @@ class TigerTagApiClient:
 
         account = dict(await asyncio.gather(*(_safe(n, f) for n, f in parts.items())))
         if include_social:
-            social_uids = [
-                item["id"]
-                for key in ("friends", "requests")
-                for item in (account.get(key) or [])
-                if item.get("id")
-            ]
-            (cards, events), profiles = await asyncio.gather(
-                self._trophy_details(account.get("trophies") or []),
-                self._get_public_profiles(social_uids),
-            )
-            account["cards"], account["events"] = cards, events
-            for key in ("friends", "requests"):
-                for item in account.get(key) or []:
-                    pub = profiles.get(item.get("id") or "")
-                    if not pub:
-                        continue
-                    if pub.get("displayName"):
-                        item["displayName"] = pub["displayName"]
-                    if pub.get("photoURL"):
-                        item["photoURL"] = pub["photoURL"]
-                    if pub.get("color"):
-                        item["color"] = pub["color"]
-                    if pub.get("colorStyle"):
-                        item["colorStyle"] = pub["colorStyle"]
-                    if isinstance(pub.get("tigerSquad"), dict):
-                        item["squadTier"] = pub["tigerSquad"].get("tier")
+            await self.enrich_account(account)
         return account
+
+    async def enrich_account(self, account: dict[str, Any]) -> None:
+        """Complète les trophées et les amis ; ne lit que ce qui n'est pas déjà connu."""
+        social_uids = [
+            item["id"]
+            for key in ("friends", "requests")
+            for item in (account.get(key) or [])
+            if item.get("id")
+        ]
+        (cards, events), profiles = await asyncio.gather(
+            self._trophy_details(account.get("trophies") or []),
+            self._get_public_profiles(social_uids),
+        )
+        account["cards"], account["events"] = cards, events
+        for key in ("friends", "requests"):
+            for item in account.get(key) or []:
+                pub = profiles.get(item.get("id") or "")
+                if not pub:
+                    continue
+                if pub.get("displayName"):
+                    item["displayName"] = pub["displayName"]
+                if pub.get("photoURL"):
+                    item["photoURL"] = pub["photoURL"]
+                if pub.get("color"):
+                    item["color"] = pub["color"]
+                if pub.get("colorStyle"):
+                    item["colorStyle"] = pub["colorStyle"]
+                if isinstance(pub.get("tigerSquad"), dict):
+                    item["squadTier"] = pub["tigerSquad"].get("tier")
 
     async def _trophy_details(self, earned: list[dict]) -> tuple[dict, dict]:
         """Art et textes des trophées gagnés (fonction `trophyCards`, mis en cache)."""

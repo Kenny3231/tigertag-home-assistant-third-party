@@ -24,7 +24,7 @@ Inclui:
 
 ## Funcionalidades
 
-- 📦 **Inventário sincronizado** — todas as suas bobinas TigerTag no HA, atualizadas em direto (atualização completa a cada 5 min por segurança + botão manual)
+- 📦 **Inventário sincronizado** — todas as suas bobinas TigerTag no HA, atualizadas em direto (atualização completa apenas se a ligação em direto falhar + botão manual)
 - ⚖️ **Alteração do peso** — altere o peso restante diretamente no cartão ou através de um serviço HA
 - 🔗 **Twin Tag** — desduplicação automática das bobinas com 2 chips RFID, propagação de estante/peso aos dois UID
 - 🖼️ **Imagens de produto** — foto oficial para as TigerTag+, SVG colorido dinâmico para as TigerTag clássicas
@@ -92,7 +92,7 @@ Cole o refresh token Firebase obtido com a aplicação [TigerTag-Token 1.1.0.exe
 
 | Opção | Predefinição | Descrição |
 |-------|--------------|-----------|
-| Intervalo de atualização | 5 min | Atualização completa de segurança, uma vez que as alterações chegam em direto. Mínimo 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
+| Intervalo de atualização | 5 min | Usado apenas quando a ligação em direto falha: caso contrário, nada é lido de novo. Mínimo 5 min (recomendação da TigerTag para limitar a carga no Firestore) |
 | Limite de stock baixo | 250 g | Utilizado pelo sensor de estatísticas e pelos cartões |
 | Ativar as funções sociais e de gamificação | desativada | Missões, TigerSquad, XP, chips, apoio, troféus, amigos, notificações (dispositivo «TigerTag Social») |
 
@@ -199,7 +199,7 @@ Para cada bobina TigerTag:
 |----------|-----------|
 | `sensor.tigertag_statistiques` | Estatísticas globais + dados das estantes |
 | `sensor.tigertag_a_racheter`, `_valeur_stock` | Reabastecimento e valor do stock |
-| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listas, cesto, favoritos, TigerScale |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Listas, cesto, favoritos, TigerScale (não lido por agora) |
 | `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Opção social |
 
 Eventos para as suas automatizações (opção social): `tigertag_new_trophy`, `tigertag_friend_request`.

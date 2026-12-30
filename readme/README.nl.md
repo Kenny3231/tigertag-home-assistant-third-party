@@ -24,7 +24,7 @@ Ze bevat:
 
 ## Functies
 
-- 📦 **Gesynchroniseerde voorraad** — al uw TigerTag-spoelen in HA, live bijgewerkt (volledige verversing om de 5 min als vangnet + handmatige knop)
+- 📦 **Gesynchroniseerde voorraad** — al uw TigerTag-spoelen in HA, live bijgewerkt (volledige verversing alleen als de liveverbinding wegvalt + handmatige knop)
 - ⚖️ **Gewicht aanpassen** — pas het resterende gewicht rechtstreeks in de kaart of via een HA-service aan
 - 🔗 **Twin Tag** — automatische ontdubbeling van spoelen met 2 RFID-chips, rek/gewicht wordt op beide UID's doorgevoerd
 - 🖼️ **Productafbeeldingen** — officiële foto voor TigerTag+, dynamische gekleurde SVG voor klassieke TigerTags
@@ -92,7 +92,7 @@ Plak het Firebase-refreshtoken dat u verkrijgt met de toepassing [TigerTag-Token
 
 | Optie | Standaard | Beschrijving |
 |-------|-----------|--------------|
-| Verversingsinterval | 5 min | Volledige veiligheidsverversing, aangezien wijzigingen live binnenkomen. Minimaal 5 min (aanbeveling van TigerTag om de Firestore-belasting te beperken) |
+| Verversingsinterval | 5 min | Alleen gebruikt als de liveverbinding is weggevallen: anders wordt niets opnieuw gelezen. Minimaal 5 min (aanbeveling van TigerTag om de Firestore-belasting te beperken) |
 | Drempel lage voorraad | 250 g | Gebruikt door de statistiekensensor en de kaarten |
 | Sociale functies & gamification inschakelen | uitgeschakeld | Quests, TigerSquad, XP, chips, steun, trofeeën, vrienden, meldingen (apparaat ‘TigerTag Social’) |
 
@@ -199,7 +199,7 @@ Voor elke TigerTag-spoel:
 |----------|--------------|
 | `sensor.tigertag_statistiques` | Algemene statistieken + rekgegevens |
 | `sensor.tigertag_a_racheter`, `_valeur_stock` | Bijbestellen en voorraadwaarde |
-| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Lijsten, winkelwagen, favorieten, TigerScale |
+| `sensor.tigertag_listes`, `_panier`, `_favoris`, `_balances` | Lijsten, winkelwagen, favorieten, TigerScale (voorlopig niet gelezen) |
 | `sensor.tigertag_quetes`, `_tigersquad`, `_xp`, `_puces`, `_puces_certifiees`, `_soutien`, `_trophees`, `_amis`, `_demandes_ami`, `_notifications` | Sociale optie |
 
 Gebeurtenissen voor uw automatiseringen (sociale optie): `tigertag_new_trophy`, `tigertag_friend_request`.

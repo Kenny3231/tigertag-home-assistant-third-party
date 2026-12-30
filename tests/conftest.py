@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
-
 import sys
 from collections.abc import Generator
 from typing import Any
@@ -137,8 +135,6 @@ def mock_api() -> Generator[dict[str, AsyncMock]]:
             "cards": {}, "events": {}, "lists": [], "friends": [{"id": "f", "displayName": "Ami"}],
             "requests": [], "notifications": None,
         })) as account,
-        patch(f"{base}.get_scales", new=AsyncMock(side_effect=lambda: [
-            {"id": "s", "last_heartbeat_at": datetime.now(timezone.utc).isoformat()}])),
         patch(f"{base}.set_weight", new=AsyncMock()) as set_weight,
         patch(f"{base}.set_rack_assignments", new=AsyncMock()) as set_racks,
         patch(f"{base}.set_container_weight", new=AsyncMock()) as set_tare,
