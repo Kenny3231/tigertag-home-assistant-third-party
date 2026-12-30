@@ -110,20 +110,20 @@ function clock(g, { color }) {
 
 // Fenêtres du mur gauche, origine au centre, mur en z = 0 ; panes : trous du mur [x0, x1, y0, y1]. L'ancienne baie garde son dessin.
 const HIT = new THREE.MeshBasicMaterial();
-const sill = (g, m, w, y) => box(g, m, w, 0.14, 1.2, 0, y, 0.1, 0.04);
 const target = (g, w, h) => { const t = new THREE.Mesh(new THREE.PlaneGeometry(w, h), HIT); t.visible = false; g.add(t); }; // le vide se saisit aussi ; jamais dessiné
 function bigWindow(g, o) {
   const m = plastic(o.color); for (const x of [-8, 0, 8]) for (const [w, h, u, y] of [[0.3, 16.5, x - 3.65, 0.1], [0.3, 16.5, x + 3.65, 0.1], [7.6, 0.3, x, -8], [7.6, 0.3, x, 8.2], [7.6, 0.22, x, 2.55]]) box(g, m, w, h, 0.35, u, y, -0.35, 0.04);
-  sill(g, m, 24.4, -8.23); target(g, 23.6, 16.5); return {};
+  box(g, m, 24.4, 0.14, 1.2, 0, -8.23, 0.1, 0.04); target(g, 23.6, 16.5); return {};
 }
-const frenchWindow = (W, H, n) => (g, o) => { // PVC à la française : dormant, un ou deux ouvrants, poignée, tablette
+const W = 12, H = 12.5; // même taille pour la simple et la double
+const frenchWindow = n => (g, o) => { // PVC à la française : dormant, un ou deux ouvrants, poignée
   const m = plastic(o.color), pane = glass(0xdfeaf0, 0.1), ring = (w, h, t, d, x, z) => { for (const s of [-1, 1]) { box(g, m, t, h, d, x + s * (w - t) / 2, 0, z, 0.03); box(g, m, w - 2 * t + 0.04, t, d, x, s * (h - t) / 2, z, 0.03); } };
   ring(W, H, 0.45, 0.6, 0, -0.35); const w = (W - 0.6) / n, h = H - 0.6;
   for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w; ring(w, h, 0.62, 0.55, x, -0.2); const p = new THREE.Mesh(new THREE.PlaneGeometry(w - 1.2, h - 1.2), pane); p.position.set(x, 0, -0.25); reg(p, false); g.add(p); for (const y of [-h / 2 + 1, h / 2 - 1]) rod(g, m, 0.07, 0.5, 'y', (n === 1 || !i ? -1 : 1) * (W / 2 - 0.3), y, 0.1, 14); }
   if (n > 1) box(g, m, 0.5, h, 0.12, 0, 0, 0.13, 0.04); const k = n > 1 ? 0 : W / 2 - 0.61, z = n > 1 ? 0.2 : 0.09; box(g, m, 0.3, 0.7, 0.1, k, 0, z, 0.04); rod(g, m, 0.09, 0.4, 'z', k, 0.1, z + 0.2, 16); box(g, m, 0.2, 1.25, 0.14, k, -0.42, z + 0.42, 0.06);
-  sill(g, m, W + 0.6, -H / 2 - 0.07); return {};
+  return {};
 };
-const pane = (W, H, y, n) => ({ window: true, wall: true, high: true, build: frenchWindow(W, H, n), size: () => [W + 0.6, H + 0.4], panes: [[-W / 2, W / 2, -H / 2, H / 2]], y, c: ['#f1f1ee'], names: [tl('Couleur')] });
+const pane = n => ({ window: true, wall: true, high: true, build: frenchWindow(n), size: () => [W + 0.4, H + 0.4], panes: [[-W / 2, W / 2, -H / 2, H / 2]], y: 15.25, c: ['#f1f1ee'], names: [tl('Couleur')] });
 
 const C1 = [tl('Couleur')], C2 = [tl('Coque'), tl('Façade')], wall = { wall: true, high: true };
 export const DECORS = Object.fromEntries(Object.entries({
@@ -142,8 +142,8 @@ export const DECORS = Object.fromEntries(Object.entries({
   peinture: { name: tl('Pot de peinture'), build: tin, rect: [-0.76, 0.76, -0.76, 0.76], h: 1.62, free: true, c: ['#2e6b8a'], names: C1 },
   pneus: { name: tl('Pneus'), build: tyres, rect: [-4, 4, -1.9, 2.2], h: 6.3, free: true, floor: true, c: [], names: [] },
   // Fenêtres courantes en France, haut à 2,15 m du sol comme les portes : deux vantaux 120 × 125 cm (allège 90 cm), un vantail 80 × 105 cm (allège 110 cm)
-  fenetre1: { name: tl('Fenêtre simple'), ...pane(8, 10.5, 16.25, 1) },
-  fenetre2: { name: tl('Fenêtre double'), ...pane(12, 12.5, 15.25, 2) },
+  fenetre1: { name: tl('Fenêtre simple'), ...pane(1) },
+  fenetre2: { name: tl('Fenêtre double'), ...pane(2) },
   baie: { name: tl('Grande baie vitrée'), window: true, wall: true, high: true, build: bigWindow, size: () => [24.2, 17.3], panes: [-8, 0, 8].map(x => [x - 3.8, x + 3.8, -8.15, 8.35]), y: 16.65, c: ['#e9e9e6'], names: C1 },
   horloge: { name: tl('Horloge'), build: clock, ...wall, size: o => [1.4 * (o.k || 1), 1.4 * (o.k || 1)], grow: [0.6, 4], c: ['#e9e9e6'], names: C1 },
 }).map(([k, t]) => [k, { turn: 0, ...t, decor: true }]));
